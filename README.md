@@ -1,2 +1,140 @@
-# gran-theft-babana-
-d
+# Gran Theft Banana
+
+A GTA-style open-world game where you play a monkey on the run in Port Mango: steal, drive, climb, swing, fight
+Animal Control and pull off heists, across a city, wilds and islands.
+
+**Play it in your browser:** https://btbeep-luftikuss.github.io/gran-theft-babana-/ (once GitHub Pages is on; the
+site's front page opens the game too, whichever folder GitHub Pages publishes from: the repository root or `/docs`).
+
+Everything here was made with AssetForge: the hero sculpt, the rigs, the vehicles, the prop kit, the city
+layout, and the game that loads them. The design bible is in `GDD.md`, and `FEATURES.md` lists the features
+borrowed from other games.
+
+![Ocean Drive at golden hour](renders/game-ocean-drive.png)
+
+## Play it
+
+`docs/index.html` is the whole game in one file (WebGL2; Chrome, Edge, Firefox or Safari 15+). To rebuild it from
+`game/src`, run `python3 game/build.py` and copy `game/dist/primate-suspect.html` over `docs/index.html`.
+Open it, click PLAY, and the mouse locks to the game.
+
+| | |
+|---|---|
+| Move / sprint / jump | WASD (runs on all fours) · Shift sprints, hold it half a second to break into a full gallop · Space |
+| Slide / dash / swing | C or Ctrl while sprinting · Q · R near lamps, palms, cranes, signs |
+| Climb | run or jump into any wall and hold toward it; WASD on the wall, Space wall-jumps |
+| Steal | E behind pedestrians, at shop doors, trucks, houses, mansions, ATMs; E grabs loose loot |
+| Fight | left click melee combo, click while falling = dive kick, right click aims the slingshot, 1-5 ammo, G throws |
+| Vehicles | V enter/exit (hold E to hotwire parked cars), Space handbrake, H horn |
+| Monkey mode | F (act like a normal monkey; Animal Control loses interest) |
+| Movement extras | hold Space while falling = leaf glider (after your first viewpoint) · Ctrl in mid-air = ground pound · Q while aiming in mid-air = bullet time |
+| Combat | officers flash red before a pole swing; dash (Q) at the last moment for slow motion, then click to counter · click a downed enemy to finish · hit from behind unseen = silent takedown |
+| Cars | Shift = nitro · drift, near-miss and slipstream for cash and nitro · R = radio station · B = side job (taxi fares, scooter pizza runs, airboat island tours) or a time trial at a ⚑ start line |
+| Out in the world | E at viewpoints ◆ (sync), ziplines ⇘, fishing spots on piers, the groomer ✂, businesses $ for sale, chests, boat rentals ⛵ · type cheat codes (see FEATURES.md) |
+| Phone / map / photo | Tab (the Journal tab has challenges, progress, achievements) · M: drag to pan, wheel to zoom, click to set a GPS waypoint, fast travel from owned hideouts · P (Enter takes a photo; some subjects pay bounties) |
+| Online | O opens the online menu (players, PvP slaps, Banana Tag, private session codes, Go to) · T chat · Y wave |
+| Pause | Esc (quality, shadows, sound, save) |
+
+## Online play
+
+When the game is opened as a claude.ai artifact, every player who has it open lands in one public lobby, and
+nobody needs to set anything up. A private session code puts you in a separate room with only the people who
+type the same code. Friends need the game shared with them first (Share button on the artifact page).
+
+- Each player's monkey, its outfit, its moves (gallop, climb, swing, rolls, melee) and the car they drive are
+  sent about ten times a second and smoothed 150 ms behind. Your car can bump into theirs.
+- Chat (T) shows a speech bubble over the speaker. Y waves. Name tags show wanted stars and who is IT.
+- PvP slaps and car knockdowns only happen when both players have PvP turned on.
+- In Banana Tag, whoever is IT wears a spinning golden banana. Touch another player to pass it on; you can't
+  tag straight back for 3 seconds.
+- Go to warps you next to a player. It is blocked while you are wanted or when they are indoors.
+- Traffic, pedestrians, Animal Control, money and missions stay local to each player.
+- Online play only works in the claude.ai version. Here on GitHub Pages, or opened as a plain file, the game plays
+  solo and the online menu says so.
+
+## The source files (all `forge.py` sources)
+
+The asset sources need AssetForge (`forge.py`, `forge3d.py` and friends), which is not part of this repository.
+The game itself (`game/` and `docs/`) needs nothing else.
+
+| File | What |
+|---|---|
+| `pockets.model.py` | Pockets, the flagship sculpt (`forge.py hero` bakes it) **and** the game rig: `rig(p)` returns one sculpt per bone with pivots at the joints; `outfit_bones()` adds the cap, bandana, shades, chain and vest. A white-faced capuchin: black cap and coat, cream mantle over the face, throat and shoulders, bare pink face with a flat nose and lidded brown eyes, opposable thumbs and big toes, long tail. `FUR_LEN` gives each paint its coat length for the game's shell fur. The old cartoon Pockets is gone. |
+| `human.model.py` | The human rig: pedestrians and Animal Control wranglers (cap + vest), Containment Unit (helmet + armour), tourists (hat), shades. Shirt / pants / skin are tinted per NPC in the game. |
+| `city.model.py` | Port Mango's architecture: Art Deco hotels (pastel stucco, eyebrow ledges over window bands, rounded corner towers, a stepped fin with the hotel's name in neon), glass towers with setbacks / crowns / antennas, apartment blocks with balconies and water tanks, shop rows, the mainland skyline across the bay, a container ship, grass clumps and street palms. Window glass is dark by day; lit windows live only in the emissive map. |
+| `animals.model.py` | Raccoon, pigeon, seagull, dog, cat, alligator, iguana — tiny body/head/tail rigs. |
+| `vehicles.model.py` | The Animal Control van (hard-surface sculpt), sedan / taxi / SUV bodies from the City kit with wheels split out, scooter, golf cart, delivery truck, airboat, dart drone. `WHEELS[kind]` is what the game uses. |
+| `props.model.py` | Hideouts (treehouse, storm drain, water tower, billboard), loot (handbag, phone, jewel box, watch, briefcase, trophy, laptop, golden banana…), tools (slingshot, catch pole, net launcher, net, dart), city dressing (containers, crane, warehouse, pier, lifeguard tower, umbrellas, stalls, houses, mansions, pools, fences, dumpsters, ATMs, vending machines, neon banana sign, highway deck and pillars, bus stop, boardwalk, mangrove, banyan). `text_tex()` makes square sign textures with a text band. |
+| `district.model.py` | A slice of the city composed from the real layout and kit, with cameras — `forge.py view … --camera street --light sunset`. |
+| `rigkit.py` | `Rig` / `Bone`: a rig is a list of bones with pivots and sculpt builders; `whole()` blends them for `look` / `hero`, `export()` meshes them one by one for the game. |
+| `ps_kit.py` | The registry the game export reads: every model id, its builder, collision boxes, swing anchors, pick-up values. Building archetypes (`bld_deco_*`, `bld_tower_*`, `bld_apt_*`, `bld_shops_*`) come from `city.model.py`; the generators return their own colliders and anchors. |
+| `ps_world.py` | Port Mango's layout: streets, blocks (fronts face the street), Ocean Drive's hotel row, palm-lined boulevards, districts, hideouts, markets, loot, the highway and its causeways, the terrain height function (the island sinks into the sea past ~540 m). Deterministic (seed 7). |
+| `export_game.py` | Bakes everything to `game/assets.js` (gallery mesh transport: float16 positions / normals / colours, data-URI textures, per-material groups, rigs with bone offsets). `python3 examples/primate-suspect/export_game.py` (about a minute). `splice_world.py` regenerates only the layout. |
+| `game/src/*.js` | The game: `engine.js` (WebGL2 renderer: HDR into 4x MSAA, GGX sun + sky reflections, two stabilised shadow cascades, procedural sky with clouds / sun / moon / stars, screen-space refraction water with foam, SSAO, bloom, sun shafts, ACES + grading, instancing, GPU skinning, dynamic resolution), `rig.js` (bone hierarchy, skinned or per-bone), `world.js` (splat-textured terrain, curbed sidewalks, crosswalks, roads, the sea, frustum culling, colliders, anchors), `player.js` (movement tech + procedural animation), `npc.js` (pedestrians, Animal Control, goons, animals, combat), `vehicles.js`, `systems.js` (economy, stealing, ransom, markets, hideouts, capture level, missions, save), `ui.js`, `audio.js`, `main.js`. `python3 game/build.py` inlines them into `game/dist/primate-suspect.html`. |
+| `game/shot.py` | Headless Chrome test harness (Playwright + SwiftShader) used to screenshot and script the game. |
+
+Review the assets the usual way:
+
+```
+python3 forge.py look examples/primate-suspect/pockets.model.py --all-variants
+python3 forge.py hero examples/primate-suspect/pockets.model.py          # flagship sheet, LODs, turntable
+python3 forge.py look examples/primate-suspect/vehicles.model.py --variant truck
+python3 forge.py gallery examples/primate-suspect/ --light sunset --bg '#1b2a44'
+python3 forge.py view examples/primate-suspect/district.model.py --camera drone --light night --size 1280x720
+```
+
+## How a character gets from a sculpt into the game
+
+1. `rig(p, tintable=True)` builds every bone as a sculpt in world rest space. Regions the game recolours per instance
+   (fur, belly, shirt, pants, skin) are painted near-white and carry a mask value in the paint's `metal` channel
+   (~0.35 tint A, ~0.55 tint B, ~0.9 tint C).
+2. `export_game.pack_skinned_rig()` blends the bones into one body, adds fur detail, and hero-bakes it
+   (`forge_sculpt.hero`): a QEM-simplified mesh with one atlas (albedo, a normal map with every sculpted strand, ORM with
+   the masks in blue). Each vertex is weighted to its four nearest bones by distance to the bones' own sculpts (eyes are
+   exclusive, so they can look around). Outfit bones stay rigid meshes the game toggles. With `fur_len`, each vertex
+   also gets a coat length from its paint (it tapers to nothing toward bare skin) and the group gets a strand density,
+   and the renderer draws the coat as up to 18 shells of strands over the body (fewer with distance, none past 50 m).
+3. The game's `RigInstance` multiplies the hierarchy every frame from per-bone Euler targets set by the animation code
+   (`player.js animate()`); `draw()` turns them into skinning matrices (`world_i * T(-pivot_i)`) for the GPU.
+
+The same path works for any new character: add a `.model.py` with `rig()` and register it in `ps_kit.GAME_RIGS`
+(`pack_rig()` is still there for simple per-bone rigs such as the animals).
+
+## Beyond the city
+
+The map is about twice the size it was. The highway's causeways used to run out over open sea; now each one lands
+somewhere:
+
+- **West: the Monkey Mountain Wilds.** About a square kilometre of hills, with:
+  - Mt. Primate and Howler Peak
+  - Lake Bonobo and two rivers
+  - forests and dirt roads
+  - Camp Kumbaya, a ranger station with a fire lookout, the hermit's hut, the old banana mine, a crashed bush
+    plane, the summit radio mast, and Strait Beach with a boat rental
+- **East: Lighthouse Key**, with the lighthouse and the keeper's cottage.
+- **South: Skull Key**, with Skull Rock (a cave) and the wreck of the Salty Banana.
+
+Three more islands can only be reached by boat or by swimming:
+
+- Ruins Isle, with the Temple of the Golden Ape
+- Coconut Cay
+- Gull Rock
+
+Everything out there is generated by the game at load time:
+
+- `game/src/wild.js` builds the terrain, roads, lake and rivers.
+- `game/src/outdoors.js` builds the procedural trees, rocks and buildings, decides where they go, and adds their
+  interiors.
+- Distant forests are drawn as one merged mesh per 100 m cell.
+
+Every building in the game has an interior. Banks have a vault heist with guards, cameras and tellers.
+`FEATURES.md` lists the 50 features borrowed from other games and how each one connects to cash, heat, the map, the
+phone and the save file.
+
+## How the city is built
+
+`city.model.py` generators return `(model, colliders, anchors)`. `ps_kit` registers a few dozen archetypes from them;
+`ps_world.fill_block()` picks archetypes by district (towers in Neon Mile, apartments / shops / Deco in Midtown, a
+continuous row of Deco hotels on Ocean Drive) and gives every instance a pastel wall tint, a trim tint and a neon colour
+(`"#trim:#neon"`, packed into the instance data). The renderer lights windows only after dusk and multiplies neon up
+at night.

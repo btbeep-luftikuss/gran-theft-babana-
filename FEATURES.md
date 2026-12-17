@@ -1,0 +1,84 @@
+# Gran Theft Banana — features borrowed from other games
+
+Every feature hooks into the game's existing systems: cash, heat (capture level), XP and levels, the flow meter,
+the map and minimap, the phone (Journal tab), and the save file.
+
+## Movement and combat
+1. **Velocity-steered running** (Mario Odyssey / Spider-Man). Tight turns keep your momentum. A hard reversal
+   at speed plants your feet and skids.
+2. **Floaty apex, quick fall, landing dip, camera auto-recenter** (Mario Odyssey).
+3. **Coyote time and jump buffering** (Celeste). Already in the game; tuned further.
+4. **Leaf glider** (Zelda: Breath of the Wild). Hold Space while falling. Unlocked by syncing your first viewpoint.
+5. **Ground pound** (Super Mario). Press Ctrl in mid-air. The shockwave floors people and scatters props.
+6. **Haystack leaps of faith** (Assassin's Creed). Land in hay from any height with no stun. Doing it out of
+   sight also cools your heat.
+7. **Bullet-time dive** (Max Payne). Dash (Q) in mid-air while aiming.
+8. **Telegraphed attacks, attack tokens, perfect dodge into a counter** (Batman: Arkham). Officers flash red
+   before they swing, and only one swings at a time. Dash in the last moment for slow motion and a counter.
+9. **Hit-stop** (fighting games).
+10. **Finishers on downed enemies** (God of War).
+11. **Silent takedowns from behind** (Splinter Cell). Nobody raises the alarm unless someone sees it.
+12. **Ziplines** (Far Cry / Just Cause). Five of them: summit → lake, lookout → camp, lighthouse → cove,
+    temple → pier, tallest tower → Banyan Park.
+
+## Driving
+13. **Nitro** (Need for Speed). Hold Shift in a car. It refills from drifts, near misses, slipstreams and jumps.
+14. **Drift scoring** (Forza / NFS). Banked as cash.
+15. **Near misses** (Burnout).
+16. **Slipstream** (racing games). Tuck in behind traffic.
+17. **Unique stunt jumps** (GTA). Eight ramps across the map, with slow motion off the lip.
+18. **Time trials** (Forza / Mario Kart). The Port Mango Sprint and the Mt. Primate Rally, with medals and saved
+    records.
+19. **Physics props** (GTA / Half-Life):
+    - Cones, bins and benches fly.
+    - Lamp posts and traffic lights topple.
+    - Hydrants burst into geysers you can ride.
+    - ATMs spill cash (and raise your heat).
+20. **Banana-peel traps** (Mario Kart). Slingshot ammo. People slip on them and cars spin out.
+21. **Car radio** (GTA). Press R in a vehicle. Three synthesised stations, including a talk station.
+
+## World, jobs and economy
+22. **Viewpoints that reveal the map** (Assassin's Creed).
+23. **Discovering places** (Skyrim). Each new place gives XP and a map marker.
+24. **Waypoint and GPS route** (GTA). Click the pause map; a purple route appears on the minimap.
+25. **Draggable, zoomable pause map** covering the whole world (GTA).
+26. **Weather** (GTA): clear, cloudy, rain or storm, with lightning and thunder. Rain makes roads slick and
+    sends pedestrians indoors.
+27. **Fur groomer** (GTA's Pay 'n' Spray). New fur, and your heat is cleared if nobody saw you go in.
+28. **Taxi fares** (Crazy Taxi). Press B in a taxi.
+29. **Pizza runs** (scooter delivery jobs). Press B on a scooter.
+30. **Island boat tours** (GTA side jobs). Press B in an airboat.
+31. **Boat rentals** (GTA). At Sunburn Beach, Strait Beach and Ruins Isle.
+32. **Businesses that pay daily** (GTA). Last Stop, the boat rental, Camp Kumbaya, Suds & Bucks, the B&B.
+33. **Daily challenges** (Fortnite). Three new ones every in-game day.
+34. **Achievements** (Xbox / PlayStation). 21 of them, listed in the phone's Journal tab.
+35. **Fishing with a line-tension minigame** (Red Dead Redemption 2 / Animal Crossing). Fish at the piers, the
+    lake and the swamp; the catches are sellable.
+36. **Park rangers instead of vans in the wilds** (RDR2-style law).
+37. **Pet dog** (Fable). Feed a stray a banana or a donut. He follows you and bites officers who catch you.
+38. **Interiors for every building** (Yakuza-style). The new wilderness buildings have them too.
+
+## Secrets and collectibles
+39. **Hidden golden bananas** (Mario's stars). Nineteen in the world, plus one grown into the mine's rock.
+40. **Buried pirate treasure with a map** (Sea of Thieves). The map is a page in the lighthouse keeper's logbook.
+41. **Temple idol escape** (Indiana Jones / Uncharted). Take the idol and you have 16 seconds to get out.
+42. **Treasure chests** (Zelda). In the crashed plane, the wreck, Coconut Cay and the smuggler's cave.
+43. **Gold vein in the old mine** (Minecraft).
+44. **Graffiti tags** (Jet Set Radio). Twelve spots around the city.
+45. **Photo bounties** (Pokémon Snap). Photograph Bigfoot, a gator, the lighthouse at night, Skull Rock, the
+    temple, the fireworks.
+46. **Bigfoot** (GTA / RDR2 myths). Some nights, below Howler Peak.
+47. **Midnight fireworks** over the bay every in-game night (Animal Crossing New Year).
+48. **Cheat codes** (GTA). Just type them:
+    - BANANARAMA, NOCOPS, MOONJUMP, RAINDANCE, SUNNYDAY
+    - BIGHEADS, FASTFORWARD, GOLDFINGER, PARTYTIME
+49. **Big-head mode** (GoldenEye / NBA Jam). This is the BIGHEADS cheat.
+50. **Lighthouse stair-climb to the gallery** and a lighthouse beam that sweeps the sea at night.
+
+## Online play (added later)
+- **Shared world lobby** (GTA Online free roam). Everyone with the game open sees each other.
+- **Private sessions** (invite-only lobbies). Players join a room by typing the same code.
+- **Chat bubbles and emotes** (Sea of Thieves / Fortnite).
+- **Banana Tag** (playground tag / Fall Guys).
+- **Opt-in PvP slaps** (passive mode in GTA Online).
+- **Warp to a friend** (Go to in the online menu).

@@ -1,0 +1,27 @@
+<!doctype html><html><head><meta charset="utf-8"><style>body{margin:0;background:#000}canvas{display:block}</style></head><body>
+<canvas id="c" width="960" height="600"></canvas>
+<script src="src/engine.js"></script><script src="src/geom.js"></script><script src="src/rig.js"></script><script src="assets_pockets.js"></script>
+<script>
+const R = new Renderer(document.getElementById('c'));
+R.loadTextures(PS_ASSETS.tex, () => {});
+const type = new RigType(R, 'pockets', PS_ASSETS.rigs.pockets);
+const mk = new RigInstance(type); mk.tintA = [0.29, 0.2, 0.14, 0]; mk.tintB = [0.55, 0.42, 0.3, 0];
+mk.show('cap', true); mk.show('bandana', true);
+const mk2 = new RigInstance(type); mk2.pos = [1.2, 0, -0.5]; mk2.yaw = 0.6; mk2.tintA = [0.78, 0.6, 0.28, 0]; mk2.tintB = [0.9, 0.84, 0.65, 0];
+mk2.show('shades', true); mk2.show('chain', true); mk2.show('vest', true);
+const gb = new MeshBuilder(); gb.group('ground'); gb.grid(-20, -20, 20, 20, 8, 8, () => 0, (x, z) => ((Math.floor(x) + Math.floor(z)) & 1) ? [0.5, 0.55, 0.45] : [0.42, 0.47, 0.38]); const ground = gb.build(R, 'ground');
+const bb = new MeshBuilder(); bb.group('wall'); bb.box([-4, 0, -4], [-2, 3, -2], [0.8, 0.5, 0.4]); const blk = bb.build(R, 'blk');
+let t = 0; const I = M4.ident();
+function frame() { t += 1 / 60;
+  skyRig(0.45, R.light); R.light.fogD = 0.01;
+  mk.resetTargets(); mk.set('uarm_l', 0, 0, 0.2 + Math.sin(t * 2) * 0.1); mk.set('uarm_r', 0, 0, -0.2 - Math.sin(t * 2) * 0.1);
+  mk.set('head', Math.sin(t) * 0.1, Math.sin(t * 0.7) * 0.3, 0); mk.set('jaw', 0.2 + Math.sin(t * 6) * 0.2, 0, 0); mk.set('tail1', 0, 0, Math.sin(t * 2) * 0.4);
+  mk.set('tail2', 0, 0, Math.sin(t * 2 + 1) * 0.5); mk.set('tail3', 0, 0, Math.sin(t * 2 + 2) * 0.5); mk.set('brow_l', -0.3, 0, 0); mk.set('brow_r', -0.3, 0, 0.1);
+  mk.update(1 / 60); mk2.update(1 / 60);
+  R.begin(); mk.draw(R); mk2.draw(R); R.push(ground, I); R.push(blk, I); R.upload();
+  const eye = [2.2, 1.6, 3.0], at = [0.3, 0.8, 0]; const V = M4.lookAt(eye, at, [0, 1, 0]); const P = M4.persp(0.9, 960 / 600, 0.1, 200); const VP = M4.mul(P, V);
+  R.shadowPass(0, [0, 0.6, 0], 6, R.light.L, t); R.shadowPass(1, [0, 0.6, 0], 30, R.light.L, t);
+  R.mainPass(VP, eye, t, 960, 600); R.skyPass(M4.invert(VP), eye, t, R.light.day);
+  window.__frames = (window.__frames || 0) + 1; requestAnimationFrame(frame); }
+frame();
+</script></body></html>
