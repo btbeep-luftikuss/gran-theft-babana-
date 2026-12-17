@@ -88,3 +88,12 @@ the map and minimap, the phone (Journal tab), and the save file.
   (open-world map growth, like GTA's later islands).
 - **Twenty new vehicles.** From go-karts to a monster truck, an ice cream truck with its own tune and a speedboat
   (GTA's garage variety).
+
+## Aircraft, submarines and a city that breaks (added later)
+- **Ten aircraft and an airfield** (GTA's planes and helicopters, Just Cause's parachute).
+- **Five submarines with a murky underwater world** (GTA V's Submersible).
+- **Breakable buildings** (Red Faction, Teardown, Battlefield's Levolution).
+- **Dragged out of your car by the law** (GTA's police pulling you from a stopped car).
+- **Graphics presets picked for your hardware** (PC ports' auto-detect).
+- **A map with a filterable key** (GTA V's pause map).
+- **Highway on-ramps.**

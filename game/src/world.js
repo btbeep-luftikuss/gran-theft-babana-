@@ -78,13 +78,16 @@ class World {
     this.statics = []; this.cells = new Map(); this.colliders = []; this.hash = new Map(); this.anchors = []; this.points = this.world.points;
     this.pickups = []; this.vehicles = []; this.dynamics = []; this.time = 0; this.seaY = this.world.sea_y ?? -1.9;
     // meshes for every asset
+    this._models = data.models;
     for (const id in data.models) { const m = data.models[id]; if (!m) continue; if (/^bld_tower_/.test(id)) for (const g of m.groups) if (g.mat === 'windows') g.flags = (g.flags || 0) | 256;   // towers: procedural curtain-wall windows
       if (/^bld_(apt|shops)_/.test(id)) for (const g of m.groups) if (g.mat === 'facade') g.flags = (g.flags || 0) | 512;   // apartments and shops: punched windows on the upper floors
       this.meshes[id] = R.addMesh(id, m, { icap: 64, wind: m.wind || 0 }); if (m.noshadow) this.meshes[id].noShadow = true; }
     this.rigTypes = {}; for (const id in data.rigs) this.rigTypes[id] = new RigType(R, id, data.rigs[id]);
     this.waterTris = []; this.waterZones = [];
     if (typeof genOutdoors === 'function') genOutdoors(this);          // the wilds and the islands add their own assets and placements (outdoors.js)
+    if (typeof buildRamps === 'function') buildRamps(this);          // roads up onto the highway bridges (ramps.js)
     this.buildRoads(); this.buildGround(); this.buildStreetscape(); this.place(); this.buildWater(); if (this.afterPlace) this.afterPlace();
+    if (typeof openRampJoins === 'function') openRampJoins(this);
   }
   // ---------------------------------------------------------------- ground: one splat-textured terrain mesh
   buildGround() {
@@ -210,7 +213,8 @@ class World {
       const M = M4.trs([x, y, z], yaw, sc);
       const c = M4.xformP(M, mesh.center);
       const s = { asset: aid, mesh, M, x, y, z, yaw, scale: sc, tA: tint(tintA), tB: tint(tintB), meta, r: mesh.radius * sc, cx: c[0], cy: c[1], cz: c[2],
-        far: !!asset.far || !!(meta && meta.far), grass: !!asset.grass, noShadow: !!mesh.noShadow };
+        far: !!asset.far || !!(meta && meta.far), grass: !!asset.grass, noShadow: !!mesh.noShadow,
+        decor: !!asset.grass || /^(od_fern|od_flowers|od_reeds|grass_clump|bush|od_boulder|od_log|rock)/.test(aid), hsh: _hh(Math.round(x * 3.1), Math.round(z * 2.7)) };
       this.statics.push(s);
       const key = Math.floor(x / CELL) + ',' + Math.floor(z / CELL);
       if (!this.cells.has(key)) this.cells.set(key, { x: (Math.floor(x / CELL) + 0.5) * CELL, z: (Math.floor(z / CELL) + 0.5) * CELL, items: [], r: 0 });
@@ -245,10 +249,12 @@ class World {
   // highest walkable surface under (x, z) at or below y + step, considering terrain + box tops that contain the point
   groundAt(x, z, y, step, tmp, ignore) { let best = terrainH(x, z), bestCol = null; const cols = this.nearColliders(x, z, 0.5, tmp);
     for (const c of cols) { if (c.kind === 'soft' || (ignore && c === ignore)) continue; /* ignore: a vehicle's own box (low ones would climb it) */ const [lx, lz] = c.toLocal(x, z); if (Math.abs(lx) <= c.hx + 0.02 && Math.abs(lz) <= c.hz + 0.02) { if (c.top <= y + step && c.top > best) { best = c.top; bestCol = c; } } }
+    if (this.slopes) for (const S of this.slopes) { const h = slopeAt(S, x, z, y, step); if (h > best) { best = h; bestCol = null; } }          // the bridge ramps (ramps.js)
     return { y: best, col: bestCol }; }
   // push a sphere out of the boxes; returns list of contacts {nx, nz, ny, col}
-  resolveSphere(p, r, tmp, contacts, ignore) { const cols = this.nearColliders(p[0], p[2], r + 0.5, tmp);
+  resolveSphere(p, r, tmp, contacts, ignore, stepTop) { const cols = this.nearColliders(p[0], p[2], r + 0.5, tmp);
     for (const c of cols) { if (c.kind === 'soft' || c.kind === 'curb' || c === ignore || (c.owner && c.owner === ignore)) continue;
+      if (stepTop != null && c.top <= stepTop) continue; /* low enough for wheels to roll onto (a deck's edge level with the road) */
       if (p[1] + r < c.bottom || p[1] - r > c.top) continue;
       const [lx, lz] = c.toLocal(p[0], p[2]); const ly = p[1] - c.cy;
       const qx = Math.max(Math.abs(lx) - c.hx, 0), qy = Math.max(Math.abs(ly) - c.hy, 0), qz = Math.max(Math.abs(lz) - c.hz, 0);
@@ -278,21 +284,27 @@ class World {
   surfaceY(x, z, tmp) { return this.groundAt(x, z, terrainH(x, z) + 0.3, 0.4, tmp).y; }
   // ---------------------------------------------------------------- drawing (frustum + distance culling, shadow-only casters)
   drawStatics(R, eye, planes, shC, shR, nC, nR) {
-    // small things vanish sooner; shadows only from what can reach a cascade (and the near one only near the player)
-    const lim = (s) => s.lim ? s.lim : s.far ? 1e12 : s.grass ? 4900 : s.r < 1.2 ? 12000 : s.r < 2.5 ? 22000 : s.r < 9 ? 90000 : 810000;
+    // small things vanish sooner; shadows only from what can reach a cascade (and the near one only near the player).
+    // The settings scale the distances (draw distance, grass distance) and thin out the decoration (foliage density).
+    const vm = this.viewMul ?? 1, gm = this.grassMul ?? 1, fol = this.foliage ?? 1;
+    const lim = (s) => s.lim ? s.lim : s.far ? 1e12 : s.grass ? 4900 * gm : (s.r < 1.2 ? 12000 : s.r < 2.5 ? 22000 : s.r < 9 ? 90000 : 810000) * vm;
     const I = this.I || (this.I = M4.ident());
     for (const cell of this.cells.values()) {
       const dx = cell.x - eye[0], dz = cell.z - eye[2];
       const cd = Math.max(0, Math.hypot(dx, dz) - cell.r);
-      const ffar = cell.ff && cd > 330; if (ffar && cd < 2100 && sphereVisible(planes, cell.x, cell.fy, cell.z, cell.fr)) R.push(cell.ff, I, null, null, 1);      // distant forest: one merged mesh per cell
-      if (cd > 900 && !cell.hasFar) { let anyFar = false; for (const s of cell.items) if (s.far) { anyFar = true; break; } cell.hasFar = anyFar; if (!anyFar) continue; }
+      const ffar = cell.ff && cd > 330 * Math.min(1, vm + 0.2); if (ffar && cd < 2100 && sphereVisible(planes, cell.x, cell.fy, cell.z, cell.fr)) R.push(cell.ff, I, null, null, 1);      // distant forest: one merged mesh per cell
+      if (cd > 900 * Math.sqrt(vm) && !cell.hasFar) { let anyFar = false; for (const s of cell.items) if (s.far) { anyFar = true; break; } cell.hasFar = anyFar; if (!anyFar) continue; }
+      // whole cells: skip one that's out of view and can't throw a shadow into either cascade (most of the city, most frames)
+      if (cell.ylo == null) { let lo = 1e9, hi = -1e9; for (const s of cell.items) { lo = Math.min(lo, s.cy - s.r); hi = Math.max(hi, s.cy + s.r); } cell.ylo = lo; cell.yhi = hi; }
+      const cy = (cell.ylo + cell.yhi) / 2, cr = Math.hypot(cell.r, (cell.yhi - cell.ylo) / 2);
+      if (!sphereVisible(planes, cell.x, cy, cell.z, cr)) { if (!shC) continue; const hx = cell.x - shC[0], hz = cell.z - shC[2]; if (hx * hx + hz * hz > (shR + cell.r) * (shR + cell.r)) continue; }
       for (const s of cell.items) {
-        if ((ffar && s.wt) || s.hidden) continue;
+        if ((ffar && s.wt) || s.hidden || (s.decor && s.hsh > fol)) continue;
         const sx = s.cx - eye[0], sz = s.cz - eye[2], d2 = sx * sx + sz * sz;
         if (d2 > lim(s)) continue;
         const vis = sphereVisible(planes, s.cx, s.cy, s.cz, s.r);
         let sh = false, near = false; if (!s.noShadow && shC) { const hx = s.cx - shC[0], hz = s.cz - shC[2]; sh = hx * hx + hz * hz < (shR + s.r) * (shR + s.r);
-          if (sh && nC) { const nx = s.cx - nC[0], nz = s.cz - nC[2]; near = nx * nx + nz * nz < (nR + s.r) * (nR + s.r); } }
+          if (sh && nC) { const nx = s.cx - nC[0], nz = s.cz - nC[2]; near = nx * nx + nz * nz < (nR + s.r) * (nR + s.r); } if (sh && !near && nC && s.r < 1.4) sh = false; }
         if (vis) R.push(s.mesh, s.M, s.tA, s.tB, sh ? (near || !nC ? 3 : 11) : 1); else if (sh) R.push(s.mesh, s.M, s.tA, s.tB, near || !nC ? 2 : 10);
       }
     }

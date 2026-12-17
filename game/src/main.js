@@ -51,8 +51,8 @@ class Camera {
     { let r = Math.min(dt, 0.1); while (r > 0) { const h = Math.min(r, 1 / 120); this.dipV = (this.dipV || 0) + (-(this.dip || 0) * 110 - (this.dipV || 0) * 13) * h; this.dip = clamp((this.dip || 0) + this.dipV * h, -0.45, 0.25); r -= h; } }   // landing dip spring
     const aiming = player.aiming; this.aimZoom = smooth(this.aimZoom, aiming ? 1 : 0, dt, 12);
     const veh = mode === 'vehicle' ? player.vehicle : null, vk = veh ? clamp(Math.abs(veh.speed) / veh.spec.maxS, 0, 1) : 0;
-    const dist = lerp(veh ? (5.2 + veh.spec.len * 1.15) * (1 + vk * 0.22) : this.dist * (W.game && W.game.interiors && W.game.interiors.inside ? 0.72 : 1), 2.0, this.aimZoom) * (player.quad ? 1.1 : 1) * (mode === 'vehicle' ? 1 : 1 - 0.34 * (player.posture || 0));   // closer when it's down on all fours
-    const tgt = [player.pos[0], player.pos[1] + (veh ? 1.1 + veh.spec.seatY * 0.55 : 1.05 - 0.32 * (player.posture || 0)), player.pos[2]];
+    const dist = lerp(veh ? (5.2 + veh.spec.len * 1.15 + (veh.spec.camD || 0)) * (1 + vk * 0.22) : this.dist * (W.game && W.game.interiors && W.game.interiors.inside ? 0.72 : 1), 2.0, this.aimZoom) * (player.quad ? 1.1 : 1) * (mode === 'vehicle' ? 1 : 1 - 0.34 * (player.posture || 0));   // closer when it's down on all fours
+    const tgt = [player.pos[0], player.pos[1] + (veh ? 1.1 + veh.spec.seatY * 0.55 + (veh.spec.camY || 0) : 1.05 - 0.32 * (player.posture || 0)), player.pos[2]];
     if (veh) { tgt[0] += veh.vel[0] * 0.1; tgt[2] += veh.vel[1] * 0.1; }          // look a little ahead of the car
     else tgt[1] += this.dip || 0;
     if (aiming) { const rx = Math.cos(this.yaw), rz = -Math.sin(this.yaw); tgt[0] += rx * 0.55; tgt[2] += rz * 0.55; tgt[1] += 0.2; }
@@ -87,17 +87,19 @@ class Game {
     this.player = new Player(this, this.W, this.W.rigTypes.pockets);
     const sp = this.W.points.find(p => p.type === 'spawn'); this.player.pos = [sp.x, terrainH(sp.x, sp.z) + 0.1, sp.z]; this.cam.yaw = Math.PI;
     this.npcs = new NPCs(this); this.vehicles = new Vehicles(this); this.combat = new Combat(this); this.systems = new Systems(this); this.missions = new Missions(this); this.heists = new Heists(this); this.interiors = new Interiors(this); this.wild = new Wild(this); this.props = new Props(this); this.features = new Features(this); this.online = new Online(this);
+    this.destruct = new Destruction(this);          // breakable buildings (destruct.js)
     this.mode = 'play'; this.paused = false; this.frames = 0; this.fps = 60; this.quality = 1; this.resScale = 1; this.dynAnchors = [];
     this.autoLevel = 0; this.perfAcc = 0; this.perfFrames = 0; this.lastLevelChange = 0; this.errs = new Map(); this.lastGood = null; this.ctxLost = false;
     canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); this.onContextLost(); });
     canvas.addEventListener('webglcontextrestored', () => { try { location.reload(); } catch (e) { } });
     this.R.loadTextures(data.tex, data.roles || data.tex.map(() => 'srgb'), () => { this.texturesReady = true; });
     if (data.terrain) this.R.loadTerrain(data.terrain.layers, data.terrain.normals, data.terrain.size);
+    this.settings = new Settings(this); this.settings.apply(true);          // graphics settings: saved, or picked for this computer (settings.js)
     this.systems.load(); this.resize(); addEventListener('resize', () => this.resize());
     this.last = performance.now(); this.loop = this.loop.bind(this); requestAnimationFrame(this.loop);
     this.started = false; this.input.wantLock = false; const title = document.getElementById('title'); title.style.display = '';
     const start = () => { if (this.started) return; this.started = true; title.style.display = 'none'; document.body.classList.remove('title'); document.body.classList.add('playing'); this.missions.setActive('m1'); this.input.wantLock = true; try { const r = this.canvas.requestPointerLock && this.canvas.requestPointerLock(); if (r && r.catch) r.catch(() => { this.input.noLock = true; }); } catch (e) { this.input.noLock = true; }
-      setTimeout(() => { if (!this.input.locked) this.ui.toast('Mouse look works without pointer lock here: keep the cursor over the game.', 5); }, 1500); this.audio.init(); this.audio.resume(); this.audio.setMusic(0, true); this.ui.toast('Welcome to Port Mango. Try not to get caught.', 5); this.cam.snap = true; };
+      setTimeout(() => { if (!this.input.locked) this.ui.toast('Mouse look works without pointer lock here: keep the cursor over the game.', 5); }, 1500); this.audio.init(); this.audio.resume(); this.audio.setMusic(0, true); this.ui.toast('Welcome to Port Mango. Try not to get caught.', 5); if (this.settings && this.settings.firstRun) setTimeout(() => this.ui.toast('Graphics set to ' + this.settings.preset.toUpperCase() + ' for this computer. Change it in Esc → Settings.', 6), 2500); this.cam.snap = true; };
     document.getElementById('start').addEventListener('click', start); title.addEventListener('click', e => { if (e.target.id === 'start') return; }); addEventListener('keydown', e => { if (!this.started && (e.code === 'Enter' || e.code === 'Space')) start(); });
   }
   resize() { const d = Math.min(window.devicePixelRatio || 1, 1.25) * this.quality; this.canvas.width = Math.floor(innerWidth * d); this.canvas.height = Math.floor(innerHeight * d); this.canvas.style.width = innerWidth + 'px'; this.canvas.style.height = innerHeight + 'px'; }
@@ -106,7 +108,8 @@ class Game {
   loop(now) {
     requestAnimationFrame(this.loop);
     if (this.ctxLost) return;
-    const real = (now - this.last) / 1000; let dt = Math.min(window.__slow ? 0.25 : 0.05, Math.max(0, real)); this.last = now; this.frames++; this.fps = lerp(this.fps, 1 / Math.max(real, 1e-3), 0.05);
+    if (this.settings && this.settings.skip(now)) return;          // the frame-rate cap
+    const real = (now - this.last) / 1000; if (this.settings) this.settings.frame(now, real); let dt = Math.min(window.__slow ? 0.25 : 0.05, Math.max(0, real)); this.last = now; this.frames++; this.fps = lerp(this.fps, 1 / Math.max(real, 1e-3), 0.05);
     let input; try { input = this.input.frame(); } catch (e) { return; } window.__frames = this.frames;
     if (this.frames > 2 && !this.audio.ctx && (input.jumpPressed || input.meleePressed || input.interact || this.input.locked)) this.safe('audio', () => this.audio.init());
     this.safe('ui.input', () => this.ui.handleInput(input));
@@ -131,6 +134,7 @@ class Game {
     this.safe('props', () => this.props.update(dt));
     this.safe('features', () => { this.features.update(dt, input); this.features.postPlayer(dt); });
     this.safe('online', () => { this.online.update(dt); this.online.postPlayer(dt); });
+    this.safe('destruct', () => { if (this.destruct) this.destruct.update(dt); });
     this.guardPlayer();
     this.safe('cam', () => this.cam.update(dt, this.player, input, this.W, this.player.vehicle ? 'vehicle' : 'play'));
     this.safe('ui', () => this.ui.update(dt, input));
@@ -148,6 +152,7 @@ class Game {
   spawnPos() { const sp = this.W.points.find(p => p.type === 'spawn'); return [sp.x, terrainH(sp.x, sp.z) + 0.1, sp.z]; }
   // resolution: never reallocates every frame. If the game stays slow it steps the 3D resolution down (twice at most).
   watchPerf(real) {
+    if (this.settings) return;          // settings.js runs dynamic resolution now
     if (real > 0.5 || document.hidden) { this.perfAcc = 0; this.perfFrames = 0; return; }
     this.perfAcc += real; this.perfFrames++;
     if (this.perfAcc < 4) return;
@@ -158,8 +163,8 @@ class Game {
   }
   // automatic quality steps: 0 full, 1 lighter fur, 2 lower resolution + 2x MSAA, 3 lower again without SSAO / sun shafts
   applyAutoLevel() { const R = this.R, l = this.autoLevel, q = this.quality >= 1;
-    R.setMSAA(l >= 2 ? 2 : q ? 4 : 2); R.aoOn = this.userAO !== false && l < 3; R.shaftsOn = this.userShafts !== false && l < 3; }
-  renderScale() { const W = this.canvas.width, H = this.canvas.height; const cap = Math.min(1, Math.sqrt(2.1e6 / Math.max(1, W * H))); return cap * (this.mode === 'photo' ? 1 : [1, 0.92, 0.8, 0.68][this.autoLevel]); }
+    R.setMSAA(R.msaaUser != null ? Math.min(R.msaaUser, l >= 2 ? 2 : 4) : l >= 2 ? 2 : q ? 4 : 2); R.aoOn = this.userAO !== false && l < 3; R.shaftsOn = this.userShafts !== false && l < 3; }
+  renderScale() { const W = this.canvas.width, H = this.canvas.height; const cap = Math.min(1, Math.sqrt(2.1e6 / Math.max(1, W * H))); return cap * (this.mode === 'photo' ? 1 : [1, 0.92, 0.8, 0.68][this.autoLevel] * (this.settings ? this.settings.dynScale : 1)); }
   onContextLost() { this.ctxLost = true; try { this.systems.save(); } catch (e) { }
     let o = document.getElementById('ctxlost'); if (!o) { o = document.createElement('div'); o.id = 'ctxlost'; document.body.appendChild(o); }
     o.innerHTML = '<div><b>The graphics driver reset.</b><br>Your progress was saved.<br><span class="btn big" id="ctxreload">RELOAD</span></div>';
@@ -178,15 +183,17 @@ class Game {
     for (const it of W.pickups) it.taken = false;
     this.skills = new Skills(this);
     this.player = new Player(this, W, W.rigTypes.pockets); this.player.pos = this.spawnPos(); this.lastGood = null;
+    if (this.destruct) for (const e of this.destruct.list) if (e.state !== 'ok') this.destruct.rebuild(e);
     this.npcs = new NPCs(this); this.vehicles = new Vehicles(this); this.combat = new Combat(this); this.systems = new Systems(this); this.missions = new Missions(this); this.heists = new Heists(this); this.interiors = new Interiors(this); this.wild = new Wild(this); this.props = new Props(this); this.features = new Features(this);
+    this.destruct = new Destruction(this);
     this.dayTime = 0.665; this.time = 0; this.cam.yaw = Math.PI; this.cam.snap = true; this.noSave = false;
     this.ui.closeAll(); this.missions.setActive('m1'); this.ui.toast('New game. Welcome to Port Mango.', 4);
   }
   render(dt) {
     const R = this.R, W = this.W, cam = this.cam, outW = this.canvas.width, outH = this.canvas.height;
-    const rs = this.resScale = this.renderScale(); R.furQuality = [1, 0.7, 0.6, 0.45][this.autoLevel || 0];
+    const rs = this.resScale = this.renderScale(); R.furQuality = [1, 0.7, 0.6, 0.45][this.autoLevel || 0] * (R.furBase ?? 1);
     R.ensureTargets(Math.max(320, Math.round(outW * rs)), Math.max(180, Math.round(outH * rs)));
-    skyRig(this.dayTime, R.light); if (this.features) this.features.applyWeather(R.light); R.time = this.time;
+    skyRig(this.dayTime, R.light); if (this.features) this.features.applyWeather(R.light); if (typeof underwaterLight === 'function') underwaterLight(this, R.light); R.time = this.time;
     R.pointLights = this.collectLights();
     const near = 0.25, far = 2500;
     const V = cam.view(), P = M4.persp(cam.fov, outW / outH, near, far), VP = M4.mul(P, V);
@@ -198,9 +205,9 @@ class Game {
     R.begin();
     this.planes = planes; this.shadowNear = c0;
     const inside = this.interiors && this.interiors.inside;          // indoors: the street isn't drawn at all
-    if (!inside) { W.drawStatics(R, cam.eye, planes, c1, 165, c0, 30); this.wild.draw(R); this.props.draw(R); this.features.draw(R); } else this.interiors.draw(R);
+    if (!inside) { if (R.shadowsOn === false) W.drawStatics(R, cam.eye, planes, null, 0, null, 0); else if (R.shadowFar === false) W.drawStatics(R, cam.eye, planes, c0, 30, null, 0); else W.drawStatics(R, cam.eye, planes, c1, 165, c0, 30); this.wild.draw(R); this.props.draw(R); this.features.draw(R); } else this.interiors.draw(R);
     this.player.rig.draw(R); if (this.online) this.online.draw(R);
-    this.npcs.draw(R); if (!inside) this.vehicles.draw(R); this.combat.draw(R); this.systems.draw(R);
+    this.npcs.draw(R); if (!inside) { this.vehicles.draw(R); if (this.destruct) this.destruct.draw(R); } this.combat.draw(R); this.systems.draw(R);
     R.upload();
     // the sun's position on screen (for god rays)
     const L = R.light.L; const sp = [cam.eye[0] + L[0] * 1000, cam.eye[1] + L[1] * 1000, cam.eye[2] + L[2] * 1000];
@@ -228,5 +235,7 @@ class Game {
 window.addEventListener('DOMContentLoaded', () => {
   const canvas = document.getElementById('c');
   try { window.game = new Game(canvas, window.PS_ASSETS); window.__frames = 0; }
-  catch (e) { document.getElementById('loader').innerHTML = '<div class="err">Could not start: ' + (e.message || e) + '<br><small>Gran Theft Banana needs a WebGL2 browser (Chrome, Edge, Firefox, Safari 15+).</small></div>'; console.error(e); }
+  catch (e) { const gl2 = (() => { try { return !!document.createElement('canvas').getContext('webgl2'); } catch (q) { return false; } })();
+    document.getElementById('loader').innerHTML = '<div class="err">Could not start: ' + String(e.message || e).replace(/[<>&]/g, '') + '<br><small>' + (gl2 ? 'This computer has WebGL2 but ran out of graphics memory or hit a driver problem. Close other tabs and reload; the game will start on Low settings.' : 'Gran Theft Banana needs WebGL2. Try the latest Chrome, Edge or Firefox, and make sure hardware acceleration is on (Chrome: Settings → System → Use graphics acceleration when available). On school computers WebGL can be turned off by the administrator.') + '</small></div>';
+    try { if (gl2) localStorage.setItem('ps-settings', JSON.stringify({ preset: 'low', v: SET_PRESETS.low })); } catch (q) { } console.error(e); }
 });

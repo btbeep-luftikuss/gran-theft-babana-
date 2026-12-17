@@ -26,6 +26,8 @@ Open it, click PLAY, and the mouse locks to the game.
 | Steal | E behind pedestrians, at shop doors, trucks, houses, mansions, ATMs; E grabs loose loot |
 | Fight | left click melee combo, click while falling = dive kick, right click aims the slingshot, 1-5 ammo, G throws |
 | Vehicles | V enter/exit (hold E to hotwire parked cars), Space handbrake, H horn |
+| Aircraft | V enter/exit (bail out up high = parachute) · helicopters, the Sky Scooter and the blimp: Space climb, C descend, W/S fly, A/D turn · planes: W/S throttle, A/D bank, Space pull up, C dive, Shift afterburner (jet) · balloon: Space burner, C vent |
+| Submarines | W/S thrust, A/D turn, Space rise, C dive; they can't leave the water |
 | Monkey mode | F (act like a normal monkey; Animal Control loses interest) |
 | Movement extras | hold Space while falling = leaf glider (after your first viewpoint) · Ctrl in mid-air = ground pound · Q while aiming in mid-air = bullet time |
 | Combat | officers flash red before a pole swing; dash (Q) at the last moment for slow motion, then click to counter · click a downed enemy to finish · hit from behind unseen = silent takedown |
@@ -33,7 +35,7 @@ Open it, click PLAY, and the mouse locks to the game.
 | Out in the world | E at viewpoints ◆ (sync), ziplines ⇘, fishing spots on piers, the groomer ✂, businesses $ for sale, chests, boat rentals ⛵ · type cheat codes (see FEATURES.md) |
 | Phone / map / photo | Tab (the Journal tab has challenges, progress, achievements) · M: drag to pan, wheel to zoom, click to set a GPS waypoint, fast travel from owned hideouts · P (Enter takes a photo; some subjects pay bounties) |
 | Online | O opens the online menu (players, PvP slaps, Banana Tag, private session codes, Go to) · T chat · Y wave |
-| Pause | Esc (quality, shadows, sound, save) |
+| Pause | Esc: Settings (graphics presets Low / Medium / High / Ultra and a dozen individual options, FPS counter), sound, save |
 
 ## Online play
 
@@ -82,6 +84,35 @@ type the same code. Friends need the game shared with them first (Share button o
 
 ![The new vehicles](renders/new-vehicles.jpg)
 ![Lit windows after dark](renders/night-windows.jpg)
+
+## Airfield, aircraft, submarines, on-ramps and breakable buildings
+
+![Port Mango Airfield](renders/airfield.jpg)
+
+- **Port Mango Airfield**, a concrete platform out over the sea east of the Docks (you can drive straight onto it):
+  a runway with lights and markings, three hangars, a control tower, two helipads and a windsock.
+- **10 aircraft:** the Bananacopter (on a rooftop helipad downtown), the Animal Control Chopper (stealing it raises
+  your capture level), the Sky Scooter hoverbike, the Coconut Cub, the Barnstormer biplane, the Lagoon Hopper
+  seaplane (takes off from the water), the Silverback Jet (Shift = afterburner), the Gyrocopter (Banana Ridge), a hot
+  air balloon (Sunburn Beach) and the Banana Blimp. Planes stall when slow, land softly or crash; helicopters spool
+  up; anything left in the air falls. Bail out up high and the monkey opens a parachute.
+- **5 submarines:** the Banana Sub and the Sea Scooter at the Docks, the Coral Explorer at Coconut Cay, the
+  Barracuda off Lighthouse Key and the Deep Grouper by Ruins Isle. Under water the world turns blue-green and murky.
+- **On-ramps to the highway:** three ramps climb from the streets onto the elevated highway (the beach east of
+  Ocean Drive, under the Skull Key bridge, and the west end of the estates).
+- **Breakable buildings:** houses, apartments, shops, warehouses and cabins take damage from crashes, explosions
+  and fists; they crack, shake and collapse into rubble with dust and debris, raise your capture level, and are
+  rebuilt a few minutes later. Banks, hideouts and mission buildings can't be knocked down.
+- **Animal Control arrests you in a car:** stop or crawl along near officers and they run to the driver's door and
+  drag you out (catch pole on), unless you drive off first.
+- **Settings and optimisation:** Esc → Settings picks a graphics preset automatically for your computer (Low on
+  weak or software graphics) and lets you change render scale, dynamic resolution, frame cap, anti-aliasing,
+  shadows, ambient occlusion, sun shafts, bloom, view distance, foliage, grass, traffic, crowds and fur quality.
+- **A better map:** hill shading and contour lines, smooth coastlines, the highway, ramps and airfield drawn in,
+  aircraft and submarine markers, a key where you click a marker type to hide or show it, hover labels with
+  distances, a scale bar, a compass, and zoom / centre buttons.
+
+![A submarine at the bottom of the sea](renders/submarine.jpg)
 
 ## The source files (all `forge.py` sources)
 

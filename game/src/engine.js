@@ -667,6 +667,8 @@ class Renderer {
     const put = (tex, i, src) => { const im = new Image(); im.onload = () => { cx.clearRect(0, 0, size, size); cx.drawImage(im, 0, 0, size, size); const px = cx.getImageData(0, 0, size, size);
         gl.bindTexture(gl.TEXTURE_2D_ARRAY, tex); gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i, size, size, 1, gl.RGBA, gl.UNSIGNED_BYTE, px.data); gl.generateMipmap(gl.TEXTURE_2D_ARRAY); }; im.src = src; };
     layers.forEach((s, i) => put(this.terrA, i, s)); normals.forEach((s, i) => put(this.terrN, i, s)); }
+  setShadowRes(res) { if (!this.shadow || this.shadow[0].res === res) return; const gl = this.gl; for (const s of this.shadow) { try { gl.deleteTexture(s.tex); gl.deleteFramebuffer(s.fb); } catch (e) { } }
+    const old = this.shadow; this.shadow = [this.mkShadow(res), this.mkShadow(Math.max(1024, res))]; this.shadow.forEach((s, i) => { s.VP = old[i].VP; s.next = old[i].next; s.center = old[i].center; s.radius = old[i].radius; s.texel = 1 / s.res; }); this.shadowStale = true; }
   mkShadow(res) { const gl = this.gl; const tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, res, res, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
@@ -875,7 +877,7 @@ class Renderer {
     const gl = this.gl, T = this.T, L = this.light; const w = T.w, h = T.h;
     // shadows
     if (this.shadowsOn && L.L[1] > -0.05) { this.commitCascade(0); this.shadowPass(0);
-      if (this.frameNo % 2 === 0 || this.shadowStale) { this.commitCascade(1); this.shadowPass(1); this.shadowStale = false; } }   // the far cascade: every other frame
+      if (this.shadowFar !== false && (this.frameNo % 2 === 0 || this.shadowStale)) { this.commitCascade(1); this.shadowPass(1); this.shadowStale = false; } }   // the far cascade: every other frame (settings can turn it off)
     else if ((this.shadowStale = true) && this.frameNo % 30 === 0) { for (const s of this.shadow) { gl.bindFramebuffer(gl.FRAMEBUFFER, s.fb); gl.viewport(0, 0, s.res, s.res); gl.clear(gl.DEPTH_BUFFER_BIT); } }
     // opaque + sky into MSAA
     gl.bindFramebuffer(gl.FRAMEBUFFER, T.msaa); gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clearDepth(1); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LESS);
@@ -903,9 +905,10 @@ class Renderer {
     let p = this.progBright; gl.useProgram(p.p); gl.bindFramebuffer(gl.FRAMEBUFFER, T.bloom[0].fb); gl.viewport(0, 0, hw, hh);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, T.cA); gl.uniform1i(p.u.uSrc, 0); gl.uniform2f(p.u.uTexel, 0.5 / w, 0.5 / h); gl.uniform1f(p.u.uThresh, L.bloomThresh || 1.6); this.full();
     p = this.progDown; gl.useProgram(p.p); gl.uniform1i(p.u.uSrc, 0);
-    for (let i = 1; i < T.bloom.length; i++) { const s = T.bloom[i - 1], d = T.bloom[i]; gl.bindFramebuffer(gl.FRAMEBUFFER, d.fb); gl.viewport(0, 0, d.w, d.h); gl.bindTexture(gl.TEXTURE_2D, s.tex); gl.uniform2f(p.u.uTexel, 1 / s.w, 1 / s.h); this.full(); }
+    const bloomN = this.bloomOn === false ? 2 : T.bloom.length;          // bloom off: only the first step (sun rays read it)
+    for (let i = 1; i < bloomN; i++) { const s = T.bloom[i - 1], d = T.bloom[i]; gl.bindFramebuffer(gl.FRAMEBUFFER, d.fb); gl.viewport(0, 0, d.w, d.h); gl.bindTexture(gl.TEXTURE_2D, s.tex); gl.uniform2f(p.u.uTexel, 1 / s.w, 1 / s.h); this.full(); }
     p = this.progUp; gl.useProgram(p.p); gl.uniform1i(p.u.uSrc, 0); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
-    for (let i = T.bloom.length - 1; i > 0; i--) { const s = T.bloom[i], d = T.bloom[i - 1]; gl.bindFramebuffer(gl.FRAMEBUFFER, d.fb); gl.viewport(0, 0, d.w, d.h); gl.bindTexture(gl.TEXTURE_2D, s.tex); gl.uniform2f(p.u.uTexel, 1 / s.w, 1 / s.h); gl.uniform1f(p.u.uWeight, 1.0); this.full(); }
+    if (this.bloomOn !== false) for (let i = T.bloom.length - 1; i > 0; i--) { const s = T.bloom[i], d = T.bloom[i - 1]; gl.bindFramebuffer(gl.FRAMEBUFFER, d.fb); gl.viewport(0, 0, d.w, d.h); gl.bindTexture(gl.TEXTURE_2D, s.tex); gl.uniform2f(p.u.uTexel, 1 / s.w, 1 / s.h); gl.uniform1f(p.u.uWeight, 1.0); this.full(); }
     gl.disable(gl.BLEND);
     // sun shafts
     const shafts = this.shaftsOn && sunUV && L.L[1] > -0.02 && L.day > 0.05;
@@ -918,7 +921,7 @@ class Renderer {
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, T.bloom[0].tex); gl.uniform1i(p.u.uBloom, 1);
     gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, T.ao2); gl.uniform1i(p.u.uAO, 2);
     gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, T.shafts); gl.uniform1i(p.u.uShafts, 3);
-    gl.uniform1f(p.u.uExposure, L.exposure); gl.uniform1f(p.u.uBloomStr, L.bloom); gl.uniform1f(p.u.uAOStr, 0.7); gl.uniform1f(p.u.uVig, 0.5); gl.uniform1f(p.u.uGrain, 0.012);
+    gl.uniform1f(p.u.uExposure, L.exposure); gl.uniform1f(p.u.uBloomStr, this.bloomOn === false ? 0 : L.bloom); gl.uniform1f(p.u.uAOStr, 0.7); gl.uniform1f(p.u.uVig, 0.5); gl.uniform1f(p.u.uGrain, 0.012);
     gl.uniform1f(p.u.uTime, this.time || 0); gl.uniform1f(p.u.uSat, L.sat); gl.uniform1f(p.u.uContrast, L.contrast); gl.uniform3fv(p.u.uShadowTint, L.shadowTint); gl.uniform3fv(p.u.uHighTint, L.highTint);
     gl.uniform1f(p.u.uCA, 0.012); gl.uniform2f(p.u.uRes, outW, outH); gl.uniform1i(p.u.uUseAO, this.aoOn ? 1 : 0); gl.uniform1i(p.u.uUseShafts, shafts ? 1 : 0); gl.uniform1i(p.u.uFilter, this.filter || 0);
     this.full(); gl.bindVertexArray(null); gl.enable(gl.DEPTH_TEST);

@@ -162,7 +162,7 @@ function buildOutdoorAssets(W) {
 
 // ---------------------------------------------------------------- placement
 function genOutdoors(W) {
-  buildOutdoorAssets(W); buildNewVehicles(W); W.afterPlace = () => finishOutdoors(W);
+  buildOutdoorAssets(W); buildNewVehicles(W); buildAirVehicles(W); W.afterPlace = () => finishOutdoors(W);
   for (let i = W.world.places.length - 1; i >= 0; i--) if (W.world.places[i][0] === 'skyline') W.world.places.splice(i, 1);          // the old painted backdrop: there's a real world out there now
   const P = W.world.places, put = (aid, x, z, yaw, sc, meta, y) => { P.push([aid, x, y != null ? y : terrainH(x, z), z, (yaw || 0) * 180 / Math.PI, sc || 1, null, null, meta || null]); };
   const doorAt = (x, z, yaw, dz) => [x + Math.sin(yaw) * dz, z + Math.cos(yaw) * dz];
@@ -241,6 +241,7 @@ function genOutdoors(W) {
   { const pier = W.world.places.find(r => r[0] === 'pier'); if (pier) { const yaw = pier[4] * Math.PI / 180; W.rentals.push({ id: 'city', name: 'Sunburn Beach Boat Rental', x: pier[1] - Math.sin(yaw) * 11, z: pier[3] - Math.cos(yaw) * 11, spawn: [pier[1] + Math.sin(yaw) * 16 + Math.cos(yaw) * 5, pier[3] + Math.cos(yaw) * 16 - Math.sin(yaw) * 5], yaw }); poi('cityboats', 'Sunburn Beach Boat Rental', pier[1], pier[3], '⛵', 'city', { known: 1 }); } }
 
   genBay(W, put, door, poi, keep, shore, face);          // Banana Bay (bay.js)
+  placeAirVehicles(W, poi, keep);          /* aircraft, subs and the airfield (aircraft.js) */
   placeNewVehicles(W); for (const r of W.world.places) if (r[8] && r[8].car && r[0].startsWith('veh_') && Math.max(Math.abs(r[1]), Math.abs(r[3])) > 540) keep(r[1], r[3], 6);          // the twenty new vehicles (vehicles2.js)
   // ---- vegetation: forests (pines up high, oaks and the odd banyan lower, palms on the beaches), bushes, boulders, grass, logs
   const near = (x, z) => { for (const c of clear) if (Math.hypot(x - c[0], z - c[1]) < c[2]) return true; return false; };

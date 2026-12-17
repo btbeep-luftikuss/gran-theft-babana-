@@ -134,13 +134,14 @@ class Vehicle {
     const rx = f[2], rz = -f[0], probes = this._probes || (this._probes = [[-0.6, 0, r], [0.6, 0, r], [0.97, 0.88, 0.22], [0.97, -0.88, 0.22], [-0.97, 0.88, 0.22], [-0.97, -0.88, 0.22]]);
     for (const [kk, ss, pr] of probes) { const ox = f[0] * s.len * kk + rx * s.wid * ss, oz = f[2] * s.len * kk + rz * s.wid * ss;
       const c = [this.pos[0] + ox, this.pos[1] + 0.7, this.pos[2] + oz]; const b0 = c[0], b2 = c[2]; const nc = this.contacts.length;
-      this.g.W.resolveSphere(c, pr, this.tmp, this.contacts, this); const dx = c[0] - b0, dz = c[2] - b2; const L = Math.hypot(dx, dz); if (L < 1e-5) continue;
+      this.g.W.resolveSphere(c, pr, this.tmp, this.contacts, this, this.air ? null : this.pos[1] + 0.3); const dx = c[0] - b0, dz = c[2] - b2; const L = Math.hypot(dx, dz); if (L < 1e-5) continue;
       const nx = dx / L, nz = dz / L; this.pos[0] += dx; this.pos[2] += dz;
-      const other = this.contacts.slice(nc).map(q => q.col && q.col.vehicle).find(o => o && o !== this);
+      let other = null; for (let qi = nc; qi < this.contacts.length; qi++) { const o = this.contacts[qi].col && this.contacts[qi].col.vehicle; if (o && o !== this) { other = o; break; } }          /* no per-probe arrays */
       // velocity of this contact point (includes spin)
       const pvx = this.vel[0] + this.w * oz, pvz = this.vel[1] - this.w * ox;
       let rvx = pvx, rvz = pvz; if (other) { rvx -= other.vel[0]; rvz -= other.vel[1]; }
       const vn = rvx * nx + rvz * nz; if (vn >= 0) continue; worst = Math.max(worst, -vn);
+      if (!other && -vn > 7 && this.g.destruct && !this.remote && (this.player || -vn > 10)) for (let qi = nc; qi < this.contacts.length; qi++) { const cc = this.contacts[qi].col; if (cc && cc.owner && this.g.destruct.vehicleHit(cc.owner, -vn, this, [b0, this.pos[1] + 1, b2])) break; }          /* buildings take the hit (destruct.js) */
       const e = 0.18, im1 = 1 / P.mass, im2 = other ? 1 / other.P.mass : 0;
       const rn = oz * nx - ox * nz, angTerm = rn * rn / P.I;          // torque arm of the contact about the car's centre
       const j = -(1 + e) * vn / (im1 + im2 + angTerm);
@@ -309,7 +310,7 @@ class Vehicles {
   // ---------------------------------------------------------------- draw
   draw(R) { const W = this.g.W, eye = this.g.cam.eye, planes = this.g.planes, nC = this.g.shadowNear, night = R.light.nightMix || 0;
     for (const v of this.list) { if (!v.alive) continue; const d = Math.hypot(v.pos[0] - eye[0], v.pos[2] - eye[2]); if (d > 300) continue;
-      const seen = !planes || sphereVisible(planes, v.pos[0], v.pos[1] + 1, v.pos[2], 3.5), shadow = d < 140; if (!seen && !shadow) continue;   // off screen and too far to throw a shadow into view
+      const seen = !planes || sphereVisible(planes, v.pos[0], v.pos[1] + (v.spec.cullY || 1), v.pos[2], v.spec.cullR || 3.5), shadow = d < 140; if (!seen && !shadow) continue;   // off screen and too far to throw a shadow into view
       const near = nC && Math.hypot(v.pos[0] - nC[0], v.pos[2] - nC[2]) < 34, vis = (seen ? 1 : 0) | (shadow ? (near ? 2 : 10) : 0);
       // body: yaw, then the ground's slope and the suspension's lean
       const M = M4.trs([v.pos[0], v.pos[1] + v.lift, v.pos[2]], v.yaw, 1);

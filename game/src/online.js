@@ -31,7 +31,8 @@ class RemotePlayer {
     // their car: a kinematic copy that local cars can bump into
     const c = s.car; if (c && VEH[c[1]] && g.W.meshes[c[0]]) { if (!this.car || this.car.kind !== c[1] || !g.vehicles.list.includes(this.car)) { this.dropCar(); const v = new Vehicle(g, c[0], c[1], s.p, +c[2] || 0, Array.isArray(c[5]) ? c[5].slice(0, 3).map(Number) : null); v.remote = true; v.parked = false; v.locked = true; v.alive = true; g.vehicles.list.push(v); this.car = v; }
       const v = this.car, prevYaw = v.yaw; v.pos = [s.p[0], s.p[1], s.p[2]]; v.yaw = +c[2] || 0; v.vel = [s.vel[0], s.vel[2]]; v.speed = v.speedOut = (+c[3] || 0); v.steer = clamp(+c[4] || 0, -1, 1); v.w = wrapAngle(v.yaw - prevYaw) / Math.max(dt, 1e-3);
-      v.wheelRot += v.speed * dt / 0.35; v.col.move(v.pos[0], v.pos[1], v.pos[2], v.yaw); P.vehicle = v; }
+      v.wheelRot += v.speed * dt / 0.35; v.col.move(v.pos[0], v.pos[1], v.pos[2], v.yaw); P.vehicle = v;
+      if (v.spec.fly || v.spec.sub) { v.slopeP = clamp(+c[6] || 0, -1.5, 1.5); v.slopeR = clamp(+c[7] || 0, -1.5, 1.5); v.eng = clamp(+c[8] || 0, 0, 1); v.burn = !!c[9]; v.air = true; } }
     else { this.dropCar(); P.vehicle = null; }
     // the monkey
     const oldYaw = P.yaw; P.pos = [s.p[0], s.p[1], s.p[2]]; P.vel = s.vel; P.yaw = s.y; P.turnRate = wrapAngle(s.y - oldYaw) / Math.max(dt, 1e-3);
@@ -69,7 +70,7 @@ class Online {
     this.unsub = room.onPeers(ch => this.onPeers(ch), () => { if (room === this.session) this.leaveSession(true); else { this.status = 'offline'; this.renderHud(); } }); }
   onPeers(ch) { const now = Date.now();
     for (const pe of ch.peers) { if (pe.isMe && pe.sameTab) { this.myPeer = pe.peer; continue; } if (pe.kind !== 'viewer') continue; const pr = pe.presence || {};
-      let r = this.remotes.get(pe.peer); if (!r && pr.v === 1 && Array.isArray(pr.p)) { r = new RemotePlayer(this, pe); r.last = pr; this.remotes.set(pe.peer, r); for (const k of ['say', 'em', 'hit', 'tag']) if (Array.isArray(pr[k])) r.seen[k] = pr[k][0];          /* what they did before you arrived is old news */ this.toast(`${r.name()} joined`); this.resolveNames(); }
+      let r = this.remotes.get(pe.peer); if (!r && pr.v === 1 && Array.isArray(pr.p)) { r = new RemotePlayer(this, pe); r.last = pr; this.remotes.set(pe.peer, r); for (const k of ['say', 'em', 'hit', 'tag', 'bd']) if (Array.isArray(pr[k])) r.seen[k] = pr[k][0];          /* what they did before you arrived is old news */ this.toast(`${r.name()} joined`); this.resolveNames(); }
       if (r && pe !== r.peerObj) { r.peerObj = pe; r.push(pr, pe.updatedAt || now); this.events(r, pr); } }
     for (const pe of ch.left) { const r = this.remotes.get(pe.peer); if (r) { this.toast(`${r.name()} left`); r.remove(); this.remotes.delete(pe.peer); } }
     for (const [k, r] of this.remotes) if (!ch.peers.some(pe => pe.peer === k) || !(r.last && Array.isArray(r.last.p))) { r.remove(); this.remotes.delete(k); }
@@ -79,6 +80,7 @@ class Online {
   events(r, pr) { const g = this.g, p = g.player, fresh = (k, ev) => Array.isArray(ev) && Number.isFinite(ev[0]) && ev[0] !== r.seen[k] && ((r.seen[k] = ev[0]), true);
     if (fresh('say', pr.say)) { const t = cleanText(pr.say[1]); if (t) { r.bubble = t; r.bubbleT = 6; this.addChat(r.name(), t); } }
     if (fresh('em', pr.em) && pr.em[1] === 'wave') r.waveT = 2;
+    if (fresh('bd', pr.bd) && g.destruct) for (const i of pr.bd.slice(1, 6)) if (Number.isInteger(i) && i >= 0 && i < g.W.statics.length) g.destruct.collapseIdx(i, true, r.name());          /* a building they brought down */
     if (fresh('hit', pr.hit) && pr.hit[1] === this.myPeer && this.opts.pvp && pr.pvp && !p.vehicle) { const d = Math.hypot(r.p.pos[0] - p.pos[0], r.p.pos[2] - p.pos[2]); if (d < 5) { const dx = clamp(+pr.hit[2] || 0, -1, 1), dz = clamp(+pr.hit[3] || 0, -1, 1);
         p.vel = [dx * 8, 5, dz * 8]; p.onGround = false; p.state = 'air'; p.stunT = 0.6; g.cam.shake = 0.3; g.audio.play('hit'); g.combat.hitFx([p.pos[0], p.pos[1] + 1.2, p.pos[2]]); this.toast(`${r.name()} slapped you!`); } }
     if (fresh('tag', pr.tag) && pr.tag[1] === this.myPeer && this.opts.tag && !this.it && !(this.noTagFrom === r.peer && this.noTagT > 0)) { this.it = true; this.itT = 0; this.noTagFrom = r.peer; this.noTagT = 3; this.toast(`${r.name()} tagged you — you're IT! 🍌`); this.g.audio.play('alert'); } }
@@ -88,9 +90,9 @@ class Online {
     const inside = g.interiors && g.interiors.inside;
     return { v: 1, id: this.myId || null, nm: this.nick || null, p: [r(p.pos[0], 100), r(p.pos[1], 100), r(p.pos[2], 100)], y: r(p.yaw, 1000), st: p.state, a: fl, fl: p.flowTier || 0,
       m: p.melee ? [p.melee.kind, 0, r(p.melee.dur || 0.35, 100), p.melee.seq || 0] : 0, sw: p.swing && p.swing.a ? [r(p.swing.a.x, 100), r(p.swing.a.y, 100), r(p.swing.a.z, 100)] : 0,
-      car: v ? [v.aid, v.kind, r(v.yaw, 1000), r(v.speed, 10), r(v.steer || 0, 100), v.tint ? v.tint.slice(0, 3).map(q => r(q, 100)) : 0] : 0,
+      car: v ? [v.aid, v.kind, r(v.yaw, 1000), r(v.speed, 10), r(v.steer || 0, 100), v.tint ? v.tint.slice(0, 3).map(q => r(q, 100)) : 0, r(v.slopeP || 0, 100), r(v.slopeR || 0, 100), r(v.eng || 0, 10), v.burn ? 1 : 0] : 0,
       f: c.fur, b: c.belly, c: c.cloth, o: (o.cap ? 1 : 0) | (o.bandana ? 2 : 0) | (o.shades ? 4 : 0) | (o.chain ? 8 : 0) | (o.vest ? 16 : 0),
-      say: this.say || 0, em: this.emote || 0, hit: this.hit || 0, tag: this.tagEv || 0, pvp: this.opts.pvp ? 1 : 0, tg: this.opts.tag ? 1 : 0, it: this.opts.tag && this.it ? 1 : 0,
+      say: this.say || 0, em: this.emote || 0, hit: this.hit || 0, tag: this.tagEv || 0, bd: this.bd || 0, pvp: this.opts.pvp ? 1 : 0, tg: this.opts.tag ? 1 : 0, it: this.opts.tag && this.it ? 1 : 0,
       w: g.systems.captureLevel || 0, rg: inside ? 'inside' : districtAt(p.pos[0], p.pos[2]) }; }
   // ---------------------------------------------------------------- per frame
   update(dt) { const g = this.g, now = Date.now(); if (g.player.melee && !g.player.melee.seq) g.player.melee.seq = ++this.seq;

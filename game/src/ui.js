@@ -58,8 +58,8 @@ class UI {
       case 'newgame': this.confirmNew = true; this.renderPause(); break;
       case 'newgame_yes': this.confirmNew = false; this.el.pause.innerHTML = '<div class="panel"><h1>STARTING OVER…</h1></div>'; g.newGame(); break;
       case 'newgame_no': this.confirmNew = false; this.renderPause(); break;
-      case 'quality': g.quality = g.quality >= 1 ? 0.6 : 1; g.R.setMSAA(g.quality >= 1 ? 4 : 2); g.autoLevel = 0; g.resize(); this.renderPause(); break;
-      case 'shadows': g.R.shadowsOn = g.R.shadowsOn === false ? true : false; this.renderPause(); break;
+      case 'settings': this.settingsOpen = true; g.settings.render(this.el.pause); break;
+      case 'set_preset': case 'set_toggle': case 'set_choice': case 'set_back': g.settings.action(act, arg); break;
       case 'volume': g.audio.setVolume(g.audio.vol > 0.1 ? 0 : 0.7); this.renderPause(); break;
       case 'mission': g.missions.setActive(arg); this.renderPhone(); break;
       case 'ransom_accept': S.ransomAction(+arg, 'accept'); this.renderPhone(); break;
@@ -110,7 +110,7 @@ class UI {
       this.el.reticle.style.display = p.aiming ? '' : 'none';
       const m = g.missions.active; this.setH(this.el.center, m ? `<div class="mission"><b>${m.title}</b>${m.objText()}</div>` : '');
       this.drawMinimap();
-      if (p.vehicle) { const v = p.vehicle; this.setH(this.el.vehicle, `<b>${v.name}</b> &nbsp;${Math.round(v.speed * 3.6)} km/h<br><span class="dim">V exit · Space brake · H horn</span>`); this.el.vehicle.style.display = ''; } else this.el.vehicle.style.display = 'none';
+      if (p.vehicle) { const v = p.vehicle, grab = p.carGrab > 0.02 ? `<br><span style="color:#ff6a5a"><b>⚠ ANIMAL CONTROL AT THE DOOR ${Math.round(p.carGrab * 100)}%</b> — drive!</span>` : ''; this.setH(this.el.vehicle, ((typeof airHud === 'function' && airHud(v)) || `<b>${v.name}</b> &nbsp;${Math.round(v.speed * 3.6)} km/h<br><span class="dim">V exit · Space brake · H horn</span>`) + grab); this.el.vehicle.style.display = ''; } else this.el.vehicle.style.display = 'none';
     }
   }
   clock() { const h = Math.floor(this.g.dayTime * 24), m = Math.floor((this.g.dayTime * 24 - h) * 60); return `${String(h).padStart(2, '0')}:${String(Math.floor(m / 10) * 10).padStart(2, '0')}`; }
@@ -119,15 +119,24 @@ class UI {
     const W = this.g.W, B = { x0: -1840, x1: 1550, z0: -1560, z1: 1350 }, k = 0.93, ox = -B.x0, oz = -B.z0;
     const c = document.createElement('canvas'); c.width = Math.round((B.x1 - B.x0) * k); c.height = Math.round((B.z1 - B.z0) * k); const x = c.getContext('2d');
     const T = (px, pz) => [(px + ox) * k, (pz + oz) * k]; this.mapB = B;
-    const sw = Math.round((B.x1 - B.x0) / 4.3), sh = Math.round((B.z1 - B.z0) / 4.3), img = new ImageData(sw, sh), sea = W.seaY;
+    // terrain: heights first, then colour with hill shading (light from the north-west), faint 25 m contours in the hills,
+    // water by depth, and coastlines blended over half a metre of height so they stay smooth when the map is zoomed in
+    const st = 3.6, sw = Math.round((B.x1 - B.x0) / st), sh = Math.round((B.z1 - B.z0) / st), img = new ImageData(sw, sh), sea = W.seaY, Hh = new Float32Array(sw * sh);
+    for (let j = 0; j < sh; j++) for (let i = 0; i < sw; i++) Hh[j * sw + i] = terrainH(B.x0 + (i + 0.5) / sw * (B.x1 - B.x0), B.z0 + (j + 0.5) / sh * (B.z1 - B.z0));
     const cols = [[96, 150, 78], [232, 214, 160], [150, 150, 146], [96, 92, 62]];
-    for (let j = 0; j < sh; j++) for (let i = 0; i < sw; i++) { const wx = B.x0 + (i + 0.5) / sw * (B.x1 - B.x0), wz = B.z0 + (j + 0.5) / sh * (B.z1 - B.z0), h = terrainH(wx, wz), o = (j * sw + i) * 4;
-      let r, gg, b;
-      if (h < sea) { const dpt = clamp((sea - h) / 6, 0, 1); r = lerp(90, 30, dpt); gg = lerp(190, 110, dpt); b = lerp(205, 170, dpt); }
-      else if (Math.abs(wx) > 560 || Math.abs(wz) > 560) { const f = sstep(-0.25, 0.35, fbm(wx / 260 + 5, wz / 260 - 2, 3));        // the wilds and islands: sand, meadow, forest, bare rock
-        if (h < 1.6) { r = 228; gg = 210; b = 158; } else if (h > 98) { r = 150; gg = 146; b = 140; } else { r = lerp(104, 46, f); gg = lerp(156, 104, f); b = lerp(80, 52, f); } const sh2 = clamp(h / 140, 0, 1) * 30; r += sh2; gg += sh2; b += sh2; }
-      else { const w = splatAt(wx, wz, h); r = 0; gg = 0; b = 0; for (let q = 0; q < 4; q++) { r += cols[q][0] * w[q]; gg += cols[q][1] * w[q]; b += cols[q][2] * w[q]; }
-        const swz = W.waterZones.find(z => z.kind === 'swamp' && wx >= z.x0 && wx <= z.x1 && wz >= z.z0 && wz <= z.z1); if (swz && h < swz.y) { r = 64; gg = 96; b = 74; } }
+    for (let j = 0; j < sh; j++) for (let i = 0; i < sw; i++) { const wx = B.x0 + (i + 0.5) / sw * (B.x1 - B.x0), wz = B.z0 + (j + 0.5) / sh * (B.z1 - B.z0), o = (j * sw + i) * 4, h = Hh[j * sw + i];
+      const hA = Hh[j * sw + Math.max(0, i - 1)], hB = Hh[j * sw + Math.min(sw - 1, i + 1)], hC = Hh[Math.max(0, j - 1) * sw + i], hD = Hh[Math.min(sh - 1, j + 1) * sw + i];
+      const city = Math.abs(wx) <= 560 && Math.abs(wz) <= 560;
+      let r = 0, gg = 0, b = 0;
+      if (h > sea - 0.4) {
+        if (!city) { const f = sstep(-0.25, 0.35, fbm(wx / 260 + 5, wz / 260 - 2, 3));        // the wilds and islands: sand, meadow, forest, bare rock
+          if (h < 1.6) { r = 228; gg = 210; b = 158; } else if (h > 98) { r = 150; gg = 146; b = 140; } else { r = lerp(104, 46, f); gg = lerp(156, 104, f); b = lerp(80, 52, f); } const sh2 = clamp(h / 140, 0, 1) * 30; r += sh2; gg += sh2; b += sh2; }
+        else { const w = splatAt(wx, wz, h); for (let q = 0; q < 4; q++) { r += cols[q][0] * w[q]; gg += cols[q][1] * w[q]; b += cols[q][2] * w[q]; }
+          const swz = W.waterZones.find(z => z.kind === 'swamp' && wx >= z.x0 && wx <= z.x1 && wz >= z.z0 && wz <= z.z1); if (swz && h < swz.y) { r = 64; gg = 96; b = 74; } }
+        const slope = ((hB - hA) + (hD - hC)) / (2 * st), shade = clamp(1 + slope * 0.55, 0.62, 1.32); r *= shade; gg *= shade; b *= shade;
+        if (!city && h > 3 && (Math.floor(h / 25) !== Math.floor(hB / 25) || Math.floor(h / 25) !== Math.floor(hD / 25))) { r *= 0.86; gg *= 0.86; b *= 0.86; } }
+      if (h < sea + 0.4) { const d = sea - h, k2 = sstep(0, 22, d), wr = lerp(118, 26, k2), wg = lerp(208, 98, k2), wb = lerp(212, 160, k2), foam = d < 0.7 ? (0.7 - Math.max(0, d)) * 0.5 : 0;
+        const land = clamp((h - sea) / 0.8 + 0.5, 0, 1); r = lerp(wr + foam * 120, r, land); gg = lerp(wg + foam * 60, gg, land); b = lerp(wb + foam * 40, b, land); }
       img.data[o] = r; img.data[o + 1] = gg; img.data[o + 2] = b; img.data[o + 3] = 255; }
     const tmp = document.createElement('canvas'); tmp.width = sw; tmp.height = sh; tmp.getContext('2d').putImageData(img, 0, 0);
     x.imageSmoothingEnabled = true; x.drawImage(tmp, 0, 0, c.width, c.height);
@@ -137,8 +146,21 @@ class UI {
     x.strokeStyle = '#3c3f45'; x.lineWidth = R * k; for (const r of Wd.roads) { x.beginPath(); if (r[0] === 'ns') { const a = T(r[1], r[2]), b = T(r[1], r[3]); x.moveTo(a[0], a[1]); x.lineTo(b[0], b[1]); } else { const a = T(r[2], r[1]), b = T(r[3], r[1]); x.moveTo(a[0], a[1]); x.lineTo(b[0], b[1]); } x.stroke(); }
     x.lineCap = 'round'; x.lineJoin = 'round'; x.strokeStyle = '#a8825a'; x.lineWidth = 7 * k; for (const rd of [...WILD_ROADS, ...BAY_ROADS, ...ISLANDS.flatMap(I => I.roads || [])]) { x.beginPath(); rd.forEach((p, i) => { const q = T(p[0], p[1]); if (i) x.lineTo(q[0], q[1]); else x.moveTo(q[0], q[1]); }); x.stroke(); }
     const hx = Wd.hwy_ns_x ?? 232, hz = Wd.hwy_ew_z ?? 180; x.lineCap = 'butt';
-    x.strokeStyle = '#5c6068'; x.lineWidth = 15 * k; x.beginPath(); let a = T(-1315, hz), b = T(1295, hz); x.moveTo(a[0], a[1]); x.lineTo(b[0], b[1]); a = T(hx, -1315); b = T(hx, hz); x.moveTo(a[0], a[1]); x.lineTo(b[0], b[1]); x.stroke();
-    x.strokeStyle = '#e8c860'; x.lineWidth = 1.2; x.setLineDash([6, 6]); x.beginPath(); a = T(-1315, hz); b = T(1295, hz); x.moveTo(a[0], a[1]); x.lineTo(b[0], b[1]); a = T(hx, -1315); b = T(hx, hz); x.moveTo(a[0], a[1]); x.lineTo(b[0], b[1]); x.stroke(); x.setLineDash([]);
+    // the elevated highway: a dark casing, an amber deck, a dashed centre line; the on-ramps the same way
+    const hwyPath = () => { x.beginPath(); let a = T(-1315, hz), b = T(1295, hz); x.moveTo(a[0], a[1]); x.lineTo(b[0], b[1]); a = T(hx, -1315); b = T(hx, hz); x.moveTo(a[0], a[1]); x.lineTo(b[0], b[1]); };
+    const rampPaths = (grow) => { if (typeof RAMPS === 'undefined') return; for (const R2 of RAMPS) { const L2 = R2.len + R2.flat, lx = -R2.dir[1], lz = R2.dir[0], w = R2.hw + grow; const P4 = [[0, -w], [L2, -w], [L2, w], [0, w]].map(([u, s2]) => T(R2.x + R2.dir[0] * u + lx * s2, R2.z + R2.dir[1] * u + lz * s2));
+      x.beginPath(); P4.forEach((q, i) => i ? x.lineTo(q[0], q[1]) : x.moveTo(q[0], q[1])); x.closePath(); x.fill(); } };
+    x.fillStyle = '#2b2d33'; rampPaths(1.6); x.strokeStyle = '#2b2d33'; x.lineWidth = 20 * k; hwyPath(); x.stroke();
+    x.fillStyle = '#e0a640'; rampPaths(0); x.strokeStyle = '#e0a640'; x.lineWidth = 15 * k; hwyPath(); x.stroke();
+    x.strokeStyle = '#fff4c8'; x.lineWidth = 1.4; x.setLineDash([7, 7]); hwyPath(); x.stroke(); x.setLineDash([]);
+    // Port Mango Airfield (aircraft.js): the platform, runway, taxiways, hangars, pads and tower
+    if (typeof AIRFIELD !== 'undefined') { const A = AIRFIELD, R0 = (lx0, lz0, lx1, lz1, c) => { const p0 = T(A.x + lx0, A.z + lz0), p1 = T(A.x + lx1, A.z + lz1); x.fillStyle = c; x.fillRect(p0[0], p0[1], p1[0] - p0[0], p1[1] - p0[1]); };
+      R0(-A.len / 2 - 1.5, -A.wid / 2 - 1.5, A.len / 2 + 1.5, A.wid / 2 + 1.5, '#5c6066'); R0(-A.len / 2, -A.wid / 2, A.len / 2, A.wid / 2, '#c4c4bf');
+      R0(-A.len / 2 + 12, A.rwz - A.rww / 2, A.len / 2 - 10, A.rwz + A.rww / 2, '#34363c'); R0(-A.len / 2 + 30, A.rwz + A.rww / 2, -A.len / 2 + 48, A.apz - 6, '#3c3e44'); R0(A.len / 2 - 70, A.rwz + A.rww / 2, A.len / 2 - 52, A.apz - 6, '#3c3e44');
+      x.strokeStyle = '#f2f2ea'; x.lineWidth = 1.2; x.setLineDash([8, 8]); { const a = T(A.x - A.len / 2 + 40, A.z + A.rwz), b = T(A.x + A.len / 2 - 40, A.z + A.rwz); x.beginPath(); x.moveTo(a[0], a[1]); x.lineTo(b[0], b[1]); x.stroke(); } x.setLineDash([]);
+      for (const [hx2, hz2, w, d] of A.hangars) R0(hx2 - w, hz2 - d, hx2 + w, hz2 + d, '#8e959e');
+      for (const [px2, pz2] of A.pads) { const q = T(A.x + px2, A.z + pz2); x.fillStyle = '#2e3236'; x.beginPath(); x.arc(q[0], q[1], 9 * k, 0, TAU); x.fill(); x.fillStyle = '#fff'; x.font = `900 ${Math.round(10 * k)}px system-ui`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('H', q[0], q[1] + 0.5); }
+      { const q = T(A.x + A.tower[0], A.z + A.tower[1]); x.fillStyle = '#e9e7e0'; x.beginPath(); x.arc(q[0], q[1], 4.5 * k, 0, TAU); x.fill(); } }
     const rgb = (t, d) => t ? `rgb(${Math.round(t[0] * 255)},${Math.round(t[1] * 255)},${Math.round(t[2] * 255)})` : d;
     for (const s of W.statics) { const as = W.assets[s.asset]; if (as && (as.bld || as.building || s.asset === 'house' || s.asset === 'mansion' || s.asset === 'warehouse') && as.cols) { const c0 = as.cols[0]; x.save(); const p = T(s.x, s.z); x.translate(p[0], p[1]); x.rotate(-s.yaw);
         x.fillStyle = as.building ? '#c8a878' : s.asset.startsWith('bld_tower') ? '#8fb4cf' : s.asset === 'house' ? '#f0e2c4' : s.asset === 'mansion' ? '#f4ead2' : s.asset === 'warehouse' ? '#a4a6ae' : s.asset.startsWith('bld_shops') ? rgb(s.tA, '#c48a72') : rgb(s.tA, '#d8ccb8');
@@ -146,7 +168,7 @@ class UI {
       else if (as && as.tree && !s.meta) { const p = T(s.x, s.z); x.fillStyle = '#2f7a2f'; x.beginPath(); x.arc(p[0], p[1], 2.6 * k, 0, TAU); x.fill(); }
       else if (s.asset === 'container') { const p = T(s.x, s.z); x.fillStyle = rgb(s.tA, '#c44'); x.fillRect(p[0] - 3 * k, p[1] - 1.3 * k, 6 * k, 2.6 * k); } }
     this.mapImg = c; this.mapT = T; this.mapK = k;
-    this.mapLabels = [['MONKEY MOUNTAIN WILDS', -1230, 250, 1], ['MT. PRIMATE', -1480, -345], ['LAKE BONOBO', -1080, -80], ['HOWLER PEAK', -1160, 470], ['STRAIT BEACH', -770, 60], ['LIGHTHOUSE KEY', 1395, 110, 1], ['SKULL KEY', 246, -1500, 1], ['RUINS ISLE', 792, -500, 1], ['COCONUT CAY', 652, 525], ['GULL ROCK', -282, -815], ['PORT MANGO', 0, -560, 1], ['NEON MILE', 0, -330], ['MIDTOWN', -120, 40], ['BANYAN PARK', 30, 90], ['OCEAN DRIVE', 270, -200], ['SUNBURN BEACH', 370, -100], ['THE DOCKS', 300, 400], ['CUL-DE-SAC ESTATES', -360, -40], ['THE MANGROVES', -300, 380], ['BANANA BAY', -300, 900, 1], ['BANANA RIDGE', -526, 1050], ['THE PLANTATION', -250, 860], ['LAGOON VILLAGE', -236, 1050], ['MONKEY BEACH', -64, 1250], ['COCONUT KNOB', -8, 1130]];
+    this.mapLabels = [['MONKEY MOUNTAIN WILDS', -1230, 250, 1], ['MT. PRIMATE', -1480, -345], ['LAKE BONOBO', -1080, -80], ['HOWLER PEAK', -1160, 470], ['STRAIT BEACH', -770, 60], ['LIGHTHOUSE KEY', 1395, 110, 1], ['SKULL KEY', 246, -1500, 1], ['RUINS ISLE', 792, -500, 1], ['COCONUT CAY', 652, 525], ['GULL ROCK', -282, -815], ['PORT MANGO', 0, -560, 1], ['NEON MILE', 0, -330], ['MIDTOWN', -120, 40], ['BANYAN PARK', 30, 90], ['OCEAN DRIVE', 270, -200], ['SUNBURN BEACH', 370, -100], ['THE DOCKS', 300, 400], ['PORT MANGO AIRFIELD', 706, 372, 1], ['CUL-DE-SAC ESTATES', -360, -40], ['THE MANGROVES', -300, 380], ['BANANA BAY', -300, 900, 1], ['BANANA RIDGE', -526, 1050], ['THE PLANTATION', -250, 860], ['LAGOON VILLAGE', -236, 1050], ['MONKEY BEACH', -64, 1250], ['COCONUT KNOB', -8, 1130]];
   }
   markers() { const g = this.g, S = g.systems, out = [];
     for (const b of S.bases) out.push({ x: b.x, z: b.z, col: b.owned ? '#ffd447' : '#aaa', icon: '⌂', label: b.name });
@@ -156,13 +178,16 @@ class UI {
     for (const u of g.npcs.ac) if (u.alive) out.push({ x: u.pos[0], z: u.pos[2], col: '#ff3030', icon: '', dot: true });
     for (const v of g.vehicles.list) if (v.ac && v.alive) out.push({ x: v.pos[0], z: v.pos[2], col: '#ff3030', icon: '', dot: true, r: 3 });
     for (const r of g.npcs.goons) if (r.alive) out.push({ x: r.pos[0], z: r.pos[2], col: '#ff8800', icon: '', dot: true });
+    for (const v of g.vehicles.list) if (v.alive && !v.player && !v.remote && !v.wrecked && (v.spec.fly || v.spec.sub)) out.push({ x: v.pos[0], z: v.pos[2], col: v.spec.sub ? '#5fd0ff' : '#cfeeff', icon: v.spec.sub ? '▼' : '✈', label: v.name });
     if (g.heists) out.push(...g.heists.markers()); if (g.features) out.push(...g.features.markers()); if (g.wild) out.push(...g.wild.markers()); if (g.online) out.push(...g.online.markers());
     return out; }
   drawMinimap() { // GTA-style: a rounded rectangle that turns with the camera, you in the lower middle
     const g = this.g, p = g.player, x = this.mini, Wc = 540, Hc = 330; x.clearRect(0, 0, Wc, Hc);
     x.save(); const rr = 12; x.beginPath(); x.moveTo(rr, 0); x.arcTo(Wc, 0, Wc, Hc, rr); x.arcTo(Wc, Hc, 0, Hc, rr); x.arcTo(0, Hc, 0, 0, rr); x.arcTo(0, 0, Wc, 0, rr); x.closePath(); x.clip();
     x.fillStyle = '#3a8cc0'; x.fillRect(0, 0, Wc, Hc);
-    const zoom = (p.vehicle ? 1.6 : 3.0); const cx = Wc / 2, cy = Hc * 0.62;
+    const pv = p.vehicle, alt = pv && pv.spec.fly ? Math.max(0, pv.pos[1] - terrainH(pv.pos[0], pv.pos[2])) : 0;
+    this.miniZoom = smooth(this.miniZoom || 3, pv ? clamp(1.7 - Math.abs(pv.speed) / 70 - alt / 140, 0.45, 1.7) : 3.0, Math.min(0.1, g.frameDt || 0.016), 2);
+    const zoom = this.miniZoom; const cx = Wc / 2, cy = Hc * 0.62;
     x.translate(cx, cy); x.rotate(g.cam.yaw); x.scale(zoom, zoom); const c = this.mapT(p.pos[0], p.pos[2]); x.translate(-c[0], -c[1]); x.drawImage(this.mapImg, 0, 0);
     const route = this.gpsRoute(); if (route) { x.strokeStyle = '#c050ff'; x.lineWidth = 5 / zoom * 2; x.lineJoin = 'round'; x.lineCap = 'round'; x.beginPath(); route.forEach((q, i) => { const r = this.mapT(q[0], q[1]); if (i) x.lineTo(r[0], r[1]); else x.moveTo(r[0], r[1]); }); x.stroke(); }
     for (const m of this.markers()) { const q = this.mapT(m.x, m.z); x.fillStyle = m.col; if (m.dot) { x.beginPath(); x.arc(q[0], q[1], (m.r || 2.5) / zoom * 2, 0, TAU); x.fill(); continue; }
@@ -182,6 +207,11 @@ class UI {
     addEventListener('mousemove', e => { if (!drag || this.g.mode !== 'map') return; const r = c.getBoundingClientRect(), dx = (e.clientX - drag.x) / r.width * c.width, dy = (e.clientY - drag.y) / r.height * c.height; if (Math.hypot(dx, dy) > 4) drag.moved = true;
       if (drag.moved) { this.mv.cx = drag.cx - dx / this.mv.z; this.mv.cz = drag.cz - dy / this.mv.z; this.renderMap(); } });
     addEventListener('mouseup', e => { if (!drag || this.g.mode !== 'map') { drag = null; return; } if (!drag.moved) { if (drag.b === 2) this.g.waypoint = null; else { const w = toWorld(e); this.g.waypoint = w; this.g.audio.play('uiopen'); } this.gpsT = 0; this.renderMap(); } drag = null; });
+    c.addEventListener('mousemove', e => { if (drag && drag.moved) return; const r = c.getBoundingClientRect(); this.mapMouse = [(e.clientX - r.left) / r.width * c.width, (e.clientY - r.top) / r.height * c.height]; const now = performance.now(); if (now - (this.mapHoverT || 0) > 40) { this.mapHoverT = now; this.renderMap(); } });
+    c.addEventListener('mouseleave', () => { this.mapMouse = null; });
+    const key = this.el.map.querySelector('.mapkey'); if (key) key.addEventListener('click', e => { if (e.target.closest('.mkhead')) { this.mapKeyMin = !this.mapKeyMin; this.renderMap(); return; } const t = e.target.closest('.mk'); if (!t) return; const ic = t.dataset.ic; this.mapHide[ic] = !this.mapHide[ic]; this.renderMap(); });
+    const btns = this.el.map.querySelector('.mapbtns'); if (btns) btns.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const v = this.mv, p = this.g.player;
+      if (b.dataset.z === 'in') v.z = clamp(v.z * 1.4, 0.18, 3.2); else if (b.dataset.z === 'out') v.z = clamp(v.z / 1.4, 0.18, 3.2); else if (b.dataset.z === 'me') { v.cx = p.pos[0]; v.cz = p.pos[2]; } else if (b.dataset.z === 'wp' && this.g.waypoint) { v.cx = this.g.waypoint[0]; v.cz = this.g.waypoint[1]; } this.renderMap(); });
     c.addEventListener('wheel', e => { const before = toWorld(e); this.mv.z = clamp(this.mv.z * (e.deltaY > 0 ? 0.8 : 1.25), 0.18, 3.2); const after = toWorld(e); this.mv.cx += before[0] - after[0]; this.mv.cz += before[1] - after[1]; this.renderMap(); e.preventDefault(); }, { passive: false }); }
   renderMap() { const g = this.g, p = g.player, x = this.mapCtx, c = this.el.map.querySelector('canvas'); this.mapInit();
     const cw = Math.round(c.clientWidth * Math.min(2, devicePixelRatio || 1)) || 1400, ch = Math.round(c.clientHeight * Math.min(2, devicePixelRatio || 1)) || 900; if (c.width !== cw || c.height !== ch) { c.width = cw; c.height = ch; }
@@ -191,15 +221,30 @@ class UI {
     const route = this.gpsRoute(); if (route) { x.strokeStyle = '#c050ff'; x.lineWidth = Math.max(3, 9 * v.z); x.lineJoin = 'round'; x.lineCap = 'round'; x.beginPath(); route.forEach((q, i) => { const r = S(q[0], q[1]); if (i) x.lineTo(r[0], r[1]); else x.moveTo(r[0], r[1]); }); x.stroke(); }
     x.textAlign = 'center'; x.lineWidth = 5; x.strokeStyle = '#0009'; x.fillStyle = '#fff';
     for (const [n, px, pz, big] of this.mapLabels) { if (!big && v.z < 0.35) continue; x.font = `400 ${Math.round((big ? 34 : 24) * Math.min(1.6, Math.max(0.7, v.z * 1.6)))}px 'Bebas Neue', Impact, sans-serif`; const q = S(px, pz); x.strokeText(n, q[0], q[1]); x.fillText(n, q[0], q[1]); }
-    const ms = this.markers().filter(m => !m.dot); x.font = 'bold 22px system-ui';
-    for (const m of ms) { const q = S(m.x, m.z); x.fillStyle = '#000a'; x.beginPath(); x.arc(q[0], q[1], 15, 0, TAU); x.fill(); x.fillStyle = m.col; x.fillText(m.icon || '•', q[0], q[1] + 8); }
+    const hide = this.mapHide || (this.mapHide = {}), all = this.markers().filter(m => !m.dot), ms = all.filter(m => !hide[m.icon]);
+    const mr = clamp(13 * Math.sqrt(v.z / 0.6), 11, 19); x.textBaseline = 'middle';
+    for (const m of ms) { const q = S(m.x, m.z); if (q[0] < -30 || q[1] < -30 || q[0] > cw + 30 || q[1] > ch + 30) continue; x.fillStyle = '#000b'; x.beginPath(); x.arc(q[0], q[1], mr, 0, TAU); x.fill(); x.lineWidth = 2; x.strokeStyle = m.col + ''; x.globalAlpha = 0.55; x.stroke(); x.globalAlpha = 1;
+      x.font = `900 ${Math.round(mr * (m.icon && m.icon.length > 1 ? 0.95 : 1.25))}px system-ui`; x.fillStyle = m.col; x.fillText(m.icon || '•', q[0], q[1] + 1); }
+    x.textBaseline = 'alphabetic';
     if (g.waypoint) { const q = S(g.waypoint[0], g.waypoint[1]); x.fillStyle = '#c050ff'; x.strokeStyle = '#000'; x.lineWidth = 3; x.beginPath(); x.moveTo(q[0], q[1]); x.lineTo(q[0] - 11, q[1] - 26); x.lineTo(q[0] + 11, q[1] - 26); x.closePath(); x.fill(); x.stroke(); }
     const q = S(p.pos[0], p.pos[2]); x.save(); x.translate(q[0], q[1]); x.rotate(-p.yaw + Math.PI); x.fillStyle = '#fff'; x.strokeStyle = '#000'; x.lineWidth = 3; x.beginPath(); x.moveTo(0, -14); x.lineTo(10, 10); x.lineTo(0, 4); x.lineTo(-10, 10); x.closePath(); x.stroke(); x.fill(); x.restore();
-    // hover-free labels for the marker nearest the centre
-    let best = null, bd = 60; for (const m of ms) { const r = S(m.x, m.z), d = Math.hypot(r[0] - cw / 2, r[1] - ch / 2); if (d < bd) { bd = d; best = m; } } if (best && best.label) { x.font = 'bold 18px system-ui'; const r = S(best.x, best.z); x.strokeStyle = '#000'; x.lineWidth = 4; x.fillStyle = '#fff'; x.strokeText(best.label, r[0], r[1] - 22); x.fillText(best.label, r[0], r[1] - 22); }
+    // the label of whatever is under the mouse (or nearest the middle when there is no mouse)
+    const mp = this.mapMouse || [cw / 2, ch / 2]; let best = null, bd = this.mapMouse ? 26 : 60; for (const m of ms) { const r = S(m.x, m.z), d = Math.hypot(r[0] - mp[0], r[1] - mp[1]); if (d < bd) { bd = d; best = m; } }
+    if (best && best.label) { x.font = 'bold 18px system-ui'; const r = S(best.x, best.z), dist = Math.round(Math.hypot(best.x - p.pos[0], best.z - p.pos[2])), txt = `${best.label} · ${dist < 1000 ? dist + ' m' : (dist / 1000).toFixed(1) + ' km'}`, tw = x.measureText(txt).width;
+      x.fillStyle = '#000d'; x.fillRect(r[0] - tw / 2 - 8, r[1] - mr - 34, tw + 16, 26); x.fillStyle = '#fff'; x.fillText(txt, r[0], r[1] - mr - 15); }
+    // scale bar and north
+    { const nice = [25, 50, 100, 200, 500, 1000, 2000].find(L => L * v.z >= 90) || 2000, px = nice * v.z, bx = cw - 40 - px, by = ch - 34; x.fillStyle = '#000b'; x.fillRect(bx - 12, by - 30, px + 24, 44);
+      x.strokeStyle = '#fff'; x.lineWidth = 3; x.beginPath(); x.moveTo(bx, by - 6); x.lineTo(bx, by); x.lineTo(bx + px, by); x.lineTo(bx + px, by - 6); x.stroke(); x.font = 'bold 15px system-ui'; x.fillStyle = '#fff'; x.fillText(nice >= 1000 ? nice / 1000 + ' km' : nice + ' m', bx + px / 2, by - 10); }
+    { const nx = cw - 52, ny = 52; x.fillStyle = '#000b'; x.beginPath(); x.arc(nx, ny, 26, 0, TAU); x.fill(); x.fillStyle = '#ff5a4a'; x.beginPath(); x.moveTo(nx, ny - 20); x.lineTo(nx + 7, ny); x.lineTo(nx - 7, ny); x.closePath(); x.fill();
+      x.fillStyle = '#ddd'; x.beginPath(); x.moveTo(nx, ny + 20); x.lineTo(nx + 7, ny); x.lineTo(nx - 7, ny); x.closePath(); x.fill(); x.font = '900 13px system-ui'; x.fillStyle = '#fff'; x.fillText('N', nx, ny - 24 + 0); }
+    // the key: every kind of marker on the map, click to hide / show it
+    const NAMES = { '⌂': 'Hideouts', '$': 'Fences & buyers', '$$': 'Banks', '◎': 'Ransom drops', '★': 'Missions', '◆': 'Viewpoints', '⛵': 'Boat rentals', '✈': 'Aircraft & airfield', '▼': 'Submarines', '✂': 'Groomer', '⤴': 'Stunt jumps', '🍌': 'Golden bananas', '⚑': 'Races', '▲': 'Peaks', '⛺': 'Camps', '⛽': 'Gas', '☠': 'Danger', '🌴': 'Islands', '⚓': 'Harbours' };
+    const groups = new Map(); for (const m of all) { const k2 = m.icon || '•'; const gq = groups.get(k2) || { n: 0, col: m.col, label: NAMES[k2] || (m.label || '').replace(/[:·].*$/, '').slice(0, 22) }; gq.n++; groups.set(k2, gq); }
+    if (this.mapKeyMin === undefined) this.mapKeyMin = innerWidth < 1100;
+    const key = this.el.map.querySelector('.mapkey'); if (key) { const html = `<b class="mkhead" style="cursor:pointer">MAP KEY ${this.mapKeyMin ? '▸' : '▾'}</b>` + (this.mapKeyMin ? '' : '<div class="dim" style="margin:2px 0 6px">click to hide / show</div>' + [...groups].sort((p1, p2) => p2[1].n - p1[1].n).map(([ic, gq]) => `<div class="mk${hide[ic] ? ' off' : ''}" data-ic="${ic}"><span class="ic" style="color:${gq.col}">${ic}</span><span>${gq.label}</span><span class="dim">${gq.n}</span></div>`).join('')); if (key._h !== html) { key._h = html; key.innerHTML = html; } }
     const bases = g.systems.bases.filter(b => b.owned); const sel = bases[this.mapSel % Math.max(1, bases.length)];
     const wd = g.waypoint ? Math.round(Math.hypot(g.waypoint[0] - p.pos[0], g.waypoint[1] - p.pos[2])) : 0;
-    this.el.map.querySelector('.maplegend').innerHTML = `<b>PORT MANGO & BEYOND</b> &nbsp; <span class="dim">[M] close · drag to pan · wheel to zoom · click: set waypoint · right-click: clear</span><br><span class="dim">⌂ hideouts · $ buyers · ◎ drops · ★ mission · ◆ viewpoints · ⛵ boat rental</span>${g.waypoint ? ` · <span style="color:#d080ff">waypoint ${wd} m</span>` : ''}<br>` +
+    this.el.map.querySelector('.maplegend').innerHTML = `<b>PORT MANGO & BEYOND</b> &nbsp; <span class="dim">[M] close · drag to pan · wheel / + − to zoom · click: set waypoint · right-click: clear</span>${g.waypoint ? `<br><span style="color:#d080ff">Waypoint ${wd} m away — follow the purple line</span>` : ''}<br>` +
       (bases.length ? `Fast travel: ${bases.map((b, i) => `<span class="${b === sel ? 'sel' : ''}">${b.name}</span>`).join(' · ')} &nbsp;<span class="dim">[W/S] choose · [E] travel</span>` : '<span class="dim">Claim a hideout to unlock fast travel.</span>'); }
   // GPS: along the street grid when there is one between you and the waypoint, straight the rest of the way (recomputed every ~1.5 s)
   gpsRoute() { const g = this.g, wp = g.waypoint, p = g.player; if (!wp) return null; if (Math.hypot(wp[0] - p.pos[0], wp[1] - p.pos[2]) < 12) { g.waypoint = null; g.ui.toast('Waypoint reached'); return null; }
@@ -251,7 +296,7 @@ class UI {
     this.el.phone.innerHTML = `<div class="phonetop">📱 <b>POCKETS' PHONE</b> <span class="dim">[Tab] close · [A/D] tabs · [W/S] rows · [E] select</span></div><div class="tabs">${tabs}</div><div class="body">${body}</div>`;
     const selRow = this.el.phone.querySelector('.row.sel'); if (selRow) selRow.scrollIntoView({ block: 'nearest' }); }
   renderPause() { const g = this.g; this.el.pause.innerHTML = `<div class="panel"><h1 style="font-size:27px">GRAN THEFT BANANA</h1><div class="dim">Paused · Port Mango</div>
-    <div class="btn big" data-act="resume">RESUME</div><div class="btn big" data-act="save">SAVE GAME</div><div class="btn big" data-act="quality">QUALITY: ${g.quality >= 1 ? 'HIGH' : 'PERFORMANCE'}</div><div class="btn big" data-act="shadows">SHADOWS: ${g.R.shadowsOn === false ? 'OFF' : 'ON'}</div><div class="btn big" data-act="volume">SOUND: ${g.audio.vol > 0.1 ? 'ON' : 'OFF'}</div>${this.confirmNew ? '<div class="row warn" style="margin:10px 0 4px">Start over? Your cash, hideouts and progress will be wiped.</div><div class="btn big warn" data-act="newgame_yes">YES, START OVER</div><div class="btn big" data-act="newgame_no">NO, KEEP PLAYING</div>' : '<div class="btn big warn" data-act="newgame">NEW GAME</div>'}
+    <div class="btn big" data-act="resume">RESUME</div><div class="btn big" data-act="save">SAVE GAME</div><div class="btn big" data-act="settings">SETTINGS · ${(g.settings ? g.settings.preset : 'high').toUpperCase()}</div><div class="btn big" data-act="volume">SOUND: ${g.audio.vol > 0.1 ? 'ON' : 'OFF'}</div>${this.confirmNew ? '<div class="row warn" style="margin:10px 0 4px">Start over? Your cash, hideouts and progress will be wiped.</div><div class="btn big warn" data-act="newgame_yes">YES, START OVER</div><div class="btn big" data-act="newgame_no">NO, KEEP PLAYING</div>' : '<div class="btn big warn" data-act="newgame">NEW GAME</div>'}
     <div class="small dim">Made with AssetForge · no guns were modelled in the making of this game</div></div>`; }
   static FILTERS = ['none', 'sepia(0.6) contrast(1.1)', 'saturate(1.8) contrast(1.15)', 'grayscale(1) contrast(1.3)', 'hue-rotate(300deg) saturate(1.4) contrast(1.1)'];
   applyFilter() { this.g.canvas.style.filter = this.g.mode === 'photo' ? UI.FILTERS[this.photoFilter] || 'none' : 'none'; const names = ['Natural', 'Vice Sepia', 'Neon Pop', 'Noir', 'Mango Dream']; if (this.g.mode === 'photo') this.toast('Filter: ' + names[this.photoFilter], 1.2); }

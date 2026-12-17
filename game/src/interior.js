@@ -52,7 +52,7 @@ class Interiors {
     this.count = this.doors.length; }
   addDoor(d) { d.id = this.doors.length; d.y = terrainH(d.x, d.z); this.doors.push(d); const k = Math.floor(d.x / 40) + ',' + Math.floor(d.z / 40); if (!this.grid.has(k)) this.grid.set(k, []); this.grid.get(k).push(d); }
   nearestDoor(x, z, r) { let best = null, bd = r; const cx = Math.floor(x / 40), cz = Math.floor(z / 40);
-    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const d of this.grid.get((cx + i) + ',' + (cz + j)) || []) { const dd = Math.hypot(d.x - x, d.z - z); if (dd < bd) { bd = dd; best = d; } } return best; }
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const d of this.grid.get((cx + i) + ',' + (cz + j)) || []) { if (d.disabled) continue; const dd = Math.hypot(d.x - x, d.z - z); if (dd < bd) { bd = dd; best = d; } } return best; }
   get inside() { return !!this.cur; }
   markers() { return []; }
   // ---------------------------------------------------------------- prompts

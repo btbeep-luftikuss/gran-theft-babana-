@@ -67,7 +67,7 @@ class NPCs {
     const g = this.g, p = g.player, S = g.systems, pp = p.pos;
     // spawn / despawn pedestrians around the player
     const night = g.R.light.nightMix || 0, busy = districtAt(pp[0], pp[2]) === 'neon' ? 1 : 1 - night * 0.6;      // quieter at night (except the neon strip)
-    this.spawnT -= dt; if (this.spawnT <= 0) { this.spawnT = 0.35; if (this.peds.length < Math.round(this.maxPeds * busy) && !(g.interiors && g.interiors.inside)) this.spawnPed(pp); }
+    this.spawnT -= dt; if (this.spawnT <= 0) { this.spawnT = 0.35; if (this.peds.length < Math.round(this.maxPeds * busy * (this.densityMul ?? 1)) && !(g.interiors && g.interiors.inside)) this.spawnPed(pp); }
     this.peds = this.peds.filter(n => { if (n.dist(pp) > 150) { if (n.bench && n.bench.taken === n) n.bench.taken = null; return false; } return true; });
     this.cars = g.vehicles.list.filter(v => v.alive && Math.abs(v.speed) > 4 && Math.hypot(v.pos[0] - pp[0], v.pos[2] - pp[2]) < 120);
     this.bubbleT = (this.bubbleT || 0) - dt; this.callCd = (this.callCd || 0) - dt;
@@ -171,6 +171,18 @@ class NPCs {
     const above = p.pos[1] - o.pos[1];
     if (o.lasso) { // holding the pole on the monkey
       o.state = 'hold'; o.yaw = Math.atan2(p.pos[0] - o.pos[0], p.pos[2] - o.pos[2]); if (d > 3.5 || above > 1.5 || p.vehicle) { o.lasso = null; if (p.lassoed === o) p.lassoed = null; }
+      this.animHuman(o, dt, 0); return; }
+    // the monkey is sitting in a car that isn't going anywhere: run to the driver's door and drag it out
+    const car = p.vehicle;
+    if (car && !car.remote && S.captureLevel >= 1 && p.captured <= 0 && Math.abs(car.speed) < 3.2 && d < 30 && Math.abs(car.pos[1] - o.pos[1]) < 2.2 && !car.spec.boat && !car.submerged && !(car.spec.fly && car.air)) {
+      const f = car.fwd, side = car.spec.wid + 0.75, door = [car.pos[0] + f[2] * side, 0, car.pos[2] - f[0] * side], dd = Math.hypot(o.pos[0] - door[0], o.pos[2] - door[2]);
+      if (dd > 1.4) { o.state = 'chase'; o.steer(dt, door, o.ac === 'containment' ? 4.6 : 4.0); this.animHuman(o, dt, 4.0);
+        if (!o.saidCar && dd < 12) { o.saidCar = true; this.bubble(o, ['Out of the car!', 'Hands where I can see them!', 'Step out of the vehicle, primate!'][Math.floor(Math.random() * 3)], 1.6); } return; }
+      o.state = 'hold'; o.yaw = Math.atan2(car.pos[0] - o.pos[0], car.pos[2] - o.pos[2]);
+      if (!(p.carGrab > 0.02)) { g.ui.toast(`${o.name} is yanking your door open! DRIVE!`, 2); g.audio.play('alert'); }
+      p.carGrab = Math.min(1, (p.carGrab || 0) + dt / (o.ac === 'containment' ? 1.5 : 2.3)); p.carGrabT = g.time; p.carGrabBy = o;
+      if (p.carGrab >= 1) { p.carGrab = 0; p.carGrabBy = null; g.vehicles.exit(); p.stunT = Math.max(p.stunT, 0.8); p.vel = [0, 0, 0]; p.capture = Math.min(100, p.capture + 30); o.lasso = p; p.lassoed = o; p.struggle = 0; g.cam.shake = 0.4; g.audio.play('crash', 0.5);
+        g.ui.toast(`Dragged out of the ${car.name}! Mash Space / click to break free`, 3); S.stats['dragged from cars'] = (S.stats['dragged from cars'] || 0) + 1; }
       this.animHuman(o, dt, 0); return; }
     if (p.vehicle || (p.blend && d > 6) || p.captured > 0) { // lost interest: patrol slowly
       o.state = 'search'; if (!o.target || o.dist(o.target) < 2) o.target = [p.pos[0] + (Math.random() - 0.5) * 30, 0, p.pos[2] + (Math.random() - 0.5) * 30]; o.steer(dt, o.target, 2.2); this.animHuman(o, dt, 2.2); return; }
@@ -294,17 +306,17 @@ class Combat {
       this.hitNPC(t, (3 + heavy) * (m.kind === 'whip' ? 1.3 : 1) * (m.kind === 'counter' ? 1.6 : 1), p.pos); t.hp = t.maxHp || 1; hit++; }
     for (const d of g.npcs.drones) if (d.alive && V3.dist(d.pos, p.pos) < 2.5) { d.hp -= 1; hit++; this.hitFx(d.pos); }
     for (const v of g.vehicles.list) if (v.alive && !v.player && Math.hypot(v.pos[0] - p.pos[0], v.pos[2] - p.pos[2]) < 3.2) { v.dent(1, p.pos); hit++; }
-    if (g.online && m.kind !== 'finisher') hit += g.online.melee(p, r);
+    if (g.online && m.kind !== 'finisher') hit += g.online.melee(p, r); if (!hit && g.destruct && g.destruct.melee(p, m.kind === 'finisher' ? 'finisher' : m.kind === 'counter' ? 'kick' : 'punch')) { hit++; this.hitFx([p.pos[0] + Math.sin(p.yaw) * 1.1, p.pos[1] + 1.1, p.pos[2] + Math.cos(p.yaw) * 1.1]); }
     if (g.props && m.kind !== 'finisher') hit += g.props.playerHit(p, m.kind === 'whip' ? r : 1.7, m.kind === 'whip' ? 9 : 7, m.kind === 'whip' ? null : [Math.sin(p.yaw), Math.cos(p.yaw)]);          // kick the cones about
     if (hit) { g.audio.play('hit'); p.addFlow(4 + hit * 2, m.kind === 'whip' ? 'TAIL WHIP' : m.kind === 'counter' ? 'COUNTER' : 'HIT'); g.cam.shake = 0.15 + (m.kind === 'counter' ? 0.15 : 0); g.hitStop = Math.max(g.hitStop || 0, m.kind === 'counter' || m.kind === 'whip' ? 0.09 : 0.05); } }
-  diveLand(p) { const g = this.g; const r = g.skills.has('me_dive') ? 4 : 2.6; const ts = g.npcs.targetsNear(p.pos, r); for (const t of ts) this.hitNPC(t, 4, p.pos); if (g.props) g.props.playerHit(p, r, 8); if (ts.length) { g.audio.play('hit'); p.addFlow(10 + ts.length * 3, 'DIVE KICK'); } this.boom(p.pos, 0.5); g.cam.shake = 0.3; p.melee = null; }
+  diveLand(p) { const g = this.g; if (g.destruct) g.destruct.melee(p, 'dive'); const r = g.skills.has('me_dive') ? 4 : 2.6; const ts = g.npcs.targetsNear(p.pos, r); for (const t of ts) this.hitNPC(t, 4, p.pos); if (g.props) g.props.playerHit(p, r, 8); if (ts.length) { g.audio.play('hit'); p.addFlow(10 + ts.length * 3, 'DIVE KICK'); } this.boom(p.pos, 0.5); g.cam.shake = 0.3; p.melee = null; }
   hitNPC(t, secs, from) { const g = this.g; t.knockDown(secs, from); this.hitFx([t.pos[0], t.pos[1] + 1.2, t.pos[2]]);
     if (t.kind === 'ped' && t.guard && !t.guard.alert) { const I = g.interiors, seen = I && I.cur && I.cur.peds.some(o => o !== t && o.alive !== false && o.knock <= 0 && I.sees(o, 9, 1.2)); if (!seen) { g.systems.stats['officers floored']++; return; } if (I && I.cur) I.raiseAlarm('a guard went down in front of witnesses'); }
     if (t.kind === 'ped') { if (t.loot && !t.dropped) { t.dropped = true; g.systems.spawnDrop(t.loot, t.pos, t); } g.npcs.alarm(t.pos, 14, 'assault'); g.systems.raiseCapture(0.5, 'assault'); g.systems.stats['pedestrians flattened']++; }
     else { g.systems.stats['officers floored']++; }
   }
   hitFx(pos) { this.fx.push({ pos: [...pos], t: 0.35, kind: 'hit' }); }
-  boom(pos, size) { this.booms.push({ pos: [...pos], t: 0.6, size }); this.g.audio.play('boom', size); }
+  boom(pos, size) { this.booms.push({ pos: [...pos], t: 0.6, size }); this.g.audio.play('boom', size); if (this.g.destruct) this.g.destruct.blast(pos, size); }
   // slingshot
   fire(p, type) { const g = this.g, cam = g.cam; const A = g.systems.AMMO[type]; if (!A.inf) { if (!(g.systems.ammo[A.id] > 0)) { g.ui.toast('Out of ' + A.name + '. Craft more at a hideout.'); return; } g.systems.ammo[A.id]--; }
     const dir = cam.forward(); const o = p.handPos(); const sp = g.skills.has('sl_aim') ? 46 : 38; const spread = g.skills.has('sl_aim') ? 0.006 : 0.014;
