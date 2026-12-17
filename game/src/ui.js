@@ -116,7 +116,7 @@ class UI {
   clock() { const h = Math.floor(this.g.dayTime * 24), m = Math.floor((this.g.dayTime * 24 - h) * 60); return `${String(h).padStart(2, '0')}:${String(Math.floor(m / 10) * 10).padStart(2, '0')}`; }
   // ---------------------------------------------------------------- minimap / map
   buildMapImage() { // one top-down picture of the whole world, drawn once (terrain sampled from the world, roads and buildings on top)
-    const W = this.g.W, B = { x0: -1840, x1: 1550, z0: -1560, z1: 760 }, k = 0.93, ox = -B.x0, oz = -B.z0;
+    const W = this.g.W, B = { x0: -1840, x1: 1550, z0: -1560, z1: 1350 }, k = 0.93, ox = -B.x0, oz = -B.z0;
     const c = document.createElement('canvas'); c.width = Math.round((B.x1 - B.x0) * k); c.height = Math.round((B.z1 - B.z0) * k); const x = c.getContext('2d');
     const T = (px, pz) => [(px + ox) * k, (pz + oz) * k]; this.mapB = B;
     const sw = Math.round((B.x1 - B.x0) / 4.3), sh = Math.round((B.z1 - B.z0) / 4.3), img = new ImageData(sw, sh), sea = W.seaY;
@@ -135,7 +135,7 @@ class UI {
     x.lineCap = 'butt';
     x.strokeStyle = '#d8d6cf'; x.lineWidth = (R + 4) * k; for (const r of Wd.roads) { x.beginPath(); if (r[0] === 'ns') { const a = T(r[1], r[2]), b = T(r[1], r[3]); x.moveTo(a[0], a[1]); x.lineTo(b[0], b[1]); } else { const a = T(r[2], r[1]), b = T(r[3], r[1]); x.moveTo(a[0], a[1]); x.lineTo(b[0], b[1]); } x.stroke(); }
     x.strokeStyle = '#3c3f45'; x.lineWidth = R * k; for (const r of Wd.roads) { x.beginPath(); if (r[0] === 'ns') { const a = T(r[1], r[2]), b = T(r[1], r[3]); x.moveTo(a[0], a[1]); x.lineTo(b[0], b[1]); } else { const a = T(r[2], r[1]), b = T(r[3], r[1]); x.moveTo(a[0], a[1]); x.lineTo(b[0], b[1]); } x.stroke(); }
-    x.lineCap = 'round'; x.lineJoin = 'round'; x.strokeStyle = '#a8825a'; x.lineWidth = 7 * k; for (const rd of [...WILD_ROADS, ...ISLANDS.flatMap(I => I.roads || [])]) { x.beginPath(); rd.forEach((p, i) => { const q = T(p[0], p[1]); if (i) x.lineTo(q[0], q[1]); else x.moveTo(q[0], q[1]); }); x.stroke(); }
+    x.lineCap = 'round'; x.lineJoin = 'round'; x.strokeStyle = '#a8825a'; x.lineWidth = 7 * k; for (const rd of [...WILD_ROADS, ...BAY_ROADS, ...ISLANDS.flatMap(I => I.roads || [])]) { x.beginPath(); rd.forEach((p, i) => { const q = T(p[0], p[1]); if (i) x.lineTo(q[0], q[1]); else x.moveTo(q[0], q[1]); }); x.stroke(); }
     const hx = Wd.hwy_ns_x ?? 232, hz = Wd.hwy_ew_z ?? 180; x.lineCap = 'butt';
     x.strokeStyle = '#5c6068'; x.lineWidth = 15 * k; x.beginPath(); let a = T(-1315, hz), b = T(1295, hz); x.moveTo(a[0], a[1]); x.lineTo(b[0], b[1]); a = T(hx, -1315); b = T(hx, hz); x.moveTo(a[0], a[1]); x.lineTo(b[0], b[1]); x.stroke();
     x.strokeStyle = '#e8c860'; x.lineWidth = 1.2; x.setLineDash([6, 6]); x.beginPath(); a = T(-1315, hz); b = T(1295, hz); x.moveTo(a[0], a[1]); x.lineTo(b[0], b[1]); a = T(hx, -1315); b = T(hx, hz); x.moveTo(a[0], a[1]); x.lineTo(b[0], b[1]); x.stroke(); x.setLineDash([]);
@@ -146,7 +146,7 @@ class UI {
       else if (as && as.tree && !s.meta) { const p = T(s.x, s.z); x.fillStyle = '#2f7a2f'; x.beginPath(); x.arc(p[0], p[1], 2.6 * k, 0, TAU); x.fill(); }
       else if (s.asset === 'container') { const p = T(s.x, s.z); x.fillStyle = rgb(s.tA, '#c44'); x.fillRect(p[0] - 3 * k, p[1] - 1.3 * k, 6 * k, 2.6 * k); } }
     this.mapImg = c; this.mapT = T; this.mapK = k;
-    this.mapLabels = [['MONKEY MOUNTAIN WILDS', -1230, 250, 1], ['MT. PRIMATE', -1480, -345], ['LAKE BONOBO', -1080, -80], ['HOWLER PEAK', -1160, 470], ['STRAIT BEACH', -770, 60], ['LIGHTHOUSE KEY', 1395, 110, 1], ['SKULL KEY', 246, -1500, 1], ['RUINS ISLE', 792, -500, 1], ['COCONUT CAY', 652, 525], ['GULL ROCK', -282, -815], ['PORT MANGO', 0, -560, 1], ['NEON MILE', 0, -330], ['MIDTOWN', -120, 40], ['BANYAN PARK', 30, 90], ['OCEAN DRIVE', 270, -200], ['SUNBURN BEACH', 370, -100], ['THE DOCKS', 300, 400], ['CUL-DE-SAC ESTATES', -360, -40], ['THE MANGROVES', -300, 380]];
+    this.mapLabels = [['MONKEY MOUNTAIN WILDS', -1230, 250, 1], ['MT. PRIMATE', -1480, -345], ['LAKE BONOBO', -1080, -80], ['HOWLER PEAK', -1160, 470], ['STRAIT BEACH', -770, 60], ['LIGHTHOUSE KEY', 1395, 110, 1], ['SKULL KEY', 246, -1500, 1], ['RUINS ISLE', 792, -500, 1], ['COCONUT CAY', 652, 525], ['GULL ROCK', -282, -815], ['PORT MANGO', 0, -560, 1], ['NEON MILE', 0, -330], ['MIDTOWN', -120, 40], ['BANYAN PARK', 30, 90], ['OCEAN DRIVE', 270, -200], ['SUNBURN BEACH', 370, -100], ['THE DOCKS', 300, 400], ['CUL-DE-SAC ESTATES', -360, -40], ['THE MANGROVES', -300, 380], ['BANANA BAY', -300, 900, 1], ['BANANA RIDGE', -526, 1050], ['THE PLANTATION', -250, 860], ['LAGOON VILLAGE', -236, 1050], ['MONKEY BEACH', -64, 1250], ['COCONUT KNOB', -8, 1130]];
   }
   markers() { const g = this.g, S = g.systems, out = [];
     for (const b of S.bases) out.push({ x: b.x, z: b.z, col: b.owned ? '#ffd447' : '#aaa', icon: '⌂', label: b.name });

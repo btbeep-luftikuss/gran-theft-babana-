@@ -245,6 +245,12 @@ void main() {
       nn += wi * (texture(uTerrN, vec3(u1, float(i))).xyz * 2.0 - 1.0); }
     float macro = fbm4(vW.xz * 0.012);
     base = a * mix(0.78, 1.18, macro);
+    // grass that isn't one flat colour: drier yellow-green swathes, darker lush hollows, small worn patches
+    float dry = smoothstep(0.42, 0.72, fbm4(vW.xz * 0.0065 + vec2(17.0, -3.0))), lush = smoothstep(0.5, 0.78, fbm4(vW.xz * 0.021 + vec2(-9.0, 4.0)));
+    vec3 gr = base * mix(vec3(1.0), vec3(1.22, 1.08, 0.66), dry * 0.75) * mix(1.0, 0.78, lush * (1.0 - dry));
+    float worn = smoothstep(0.66, 0.74, vnoise(vW.xz * 0.09 + 31.0)) * 0.35;
+    gr = mix(gr, base * vec3(1.15, 0.95, 0.7), worn);
+    base = mix(base, gr, w.x);
     if (uHasN == 1) N = perturb(N, normalize(nn + vec3(0.0, 0.0, 0.001)));
     rough = mix(0.95, 0.75, w.y);
   } else {
@@ -269,6 +275,57 @@ void main() {
       base *= mix(vec3(1.0), t, smoothstep(0.06, 0.2, m)); }
     else metal *= o.b; }
   if (uSlot == 1) base *= pow(vA.rgb, vec3(2.2)); else if (uSlot == 2) base *= pow(vB.rgb, vec3(2.2)); else if (uSlot == 3) base *= pow(unpackRGB(vB.a), vec3(2.2));
+  // curtain wall (tower glass): a grid of windows from world position, floors 3.4 m, bays 1.9 m; each window has its own tint,
+  // blinds and (after dusk) its own lit room. Fades to the average colour where the grid is finer than a pixel.
+  vec3 winEm = vec3(0.0);
+  if ((uFlags & 256) != 0) {
+    float hx = abs(Ng.x) > abs(Ng.z) ? vW.z : vW.x; if (abs(Ng.y) > 0.7) hx = vW.x + vW.z;
+    vec2 g = vec2(hx / 1.9, vW.y / 3.4); vec2 cell = floor(g), f = fract(g); vec2 fw = max(fwidth(g), 1e-4);
+    float bld = floor(vW.x / 23.0) * 7.0 + floor(vW.z / 23.0) * 13.0;
+    float h1 = fract(sin(dot(cell + bld, vec2(12.9898, 78.233))) * 43758.5453), h2 = fract(h1 * 91.7 + 0.31), h3 = fract(h1 * 37.3 + 0.67);
+    float mull = (smoothstep(0.0, fw.x * 1.5, f.x - 0.06) * smoothstep(0.0, fw.x * 1.5, 0.94 - f.x));           // vertical mullions
+    float band = smoothstep(0.0, fw.y * 1.5, f.y - 0.22) * smoothstep(0.0, fw.y * 1.5, 0.97 - f.y);            // floor slab / spandrel
+    float glass = mull * band;
+    float far = smoothstep(0.35, 0.9, max(fw.x, fw.y));                                                         // sub-pixel: use the average
+    vec3 frameC = vec3(0.30, 0.32, 0.36), spandC = vec3(0.10, 0.12, 0.15);
+    vec3 glassC = mix(vec3(0.035, 0.07, 0.10), vec3(0.06, 0.10, 0.12), h1) * mix(1.0, 1.6, step(0.82, h2));    // some panes paler
+    float blinds = step(0.7, h3) * smoothstep(0.55, 0.6, f.y) * 0.5;                                          // half-drawn blinds
+    glassC = mix(glassC, vec3(0.42, 0.40, 0.36), blinds * 0.6);
+    vec3 wallC = mix(f.y < 0.22 ? spandC : frameC, glassC, glass);
+    vec3 avgC = mix(frameC * 0.35 + spandC * 0.25, glassC, 0.55);
+    base = mix(wallC, avgC, far) * mix(vec3(1.0), pow(vC.rgb, vec3(2.2)) * 1.4, 0.25);
+    float isG = mix(glass, 0.55, far);
+    rough = mix(0.55, 0.06, isG); metal = mix(0.2, 0.75, isG);
+    float lit = step(0.52, fract(h1 * 7.13 + h3)) * mix(glass, 0.5, far);                                       // about half the rooms are lit at night
+    vec3 roomC = mix(vec3(1.0, 0.78, 0.48), vec3(0.75, 0.88, 1.0), step(0.7, h2));
+    winEm = roomC * lit * (0.55 + 0.45 * h3) * (1.0 - blinds * 0.6) * 1.4;
+  }
+  // punched windows (apartment and shop facades): above the shop level, floors 3.2 m, bays 2.6 m, each with a frame, a sill,
+  // its own curtains and its own lit room after dusk
+  if ((uFlags & 512) != 0 && vW.y > 4.3 && abs(Ng.y) < 0.5) {
+    float hx = abs(Ng.x) > abs(Ng.z) ? vW.z : vW.x;
+    vec2 g = vec2(hx / 2.6 + 0.5, (vW.y - 4.3) / 3.2); vec2 cell = floor(g), f = fract(g); vec2 fw = max(fwidth(g), 1e-4);
+    float bld = floor(vW.x / 13.0) * 7.0 + floor(vW.z / 13.0) * 13.0;
+    float h1 = fract(sin(dot(cell + bld, vec2(12.9898, 78.233))) * 43758.5453), h2 = fract(h1 * 91.7 + 0.31), h3 = fract(h1 * 37.3 + 0.67);
+    #define BOX(x0, x1, y0, y1) (smoothstep(-fw.x, fw.x, f.x - (x0)) * smoothstep(-fw.x, fw.x, (x1) - f.x) * smoothstep(-fw.y, fw.y, f.y - (y0)) * smoothstep(-fw.y, fw.y, (y1) - f.y))
+    float win = BOX(0.28, 0.72, 0.24, 0.84), frame = max(BOX(0.25, 0.75, 0.2, 0.87) - win, 0.0), sill = BOX(0.23, 0.77, 0.15, 0.2);
+    float bar = BOX(0.485, 0.515, 0.24, 0.84) * win;                                                            // the window's centre bar
+    float far = smoothstep(0.3, 0.8, max(fw.x, fw.y));
+    vec3 glassC = mix(vec3(0.03, 0.05, 0.07), vec3(0.08, 0.10, 0.11), h1);
+    float curtain = step(0.55, h2) * (smoothstep(0.0, 0.03, abs(f.x - 0.5) - 0.12)) * 0.85;                      // curtains drawn to the sides
+    vec3 curtC = mix(vec3(0.75, 0.62, 0.45), vec3(0.55, 0.62, 0.72), step(0.5, h3));
+    vec3 wallC = base;
+    vec3 c = mix(wallC, vec3(0.92, 0.9, 0.86), frame * 0.85);
+    c = mix(c, wallC * 1.25 + 0.05, sill);
+    c = mix(c, mix(glassC, curtC * 0.55, curtain), win); c = mix(c, vec3(0.85), bar);
+    vec3 avgC = mix(wallC, glassC, 0.22) + vec3(0.03) * 0.2;
+    base = mix(c, avgC, far);
+    float isG = mix(win * (1.0 - bar), 0.2, far);
+    rough = mix(rough, 0.05, isG); metal = mix(metal, 0.0, isG);
+    float lit = step(0.48, fract(h1 * 5.31 + h3 * 2.0)) * mix(win * (1.0 - bar), 0.25, far);
+    vec3 roomC = mix(vec3(1.0, 0.74, 0.42), vec3(0.95, 0.85, 0.7), h2);
+    winEm = roomC * lit * (0.5 + 0.5 * h3) * mix(1.0, 0.65, curtain) * 1.3;
+  }
 #ifdef SHELL
   float longFur = smoothstep(0.2, 0.7, vFurL);
   base *= mix(mix(0.85, 0.42, longFur), 1.12, uShellH); ao *= mix(mix(0.9, 0.55, longFur), 1.0, uShellH);       // deep roots, sunlit tips (short fur at the edges stays light)
@@ -311,6 +368,7 @@ void main() {
   if (uHasE == 1) em = texture(uEmi, uv).rgb * uEM.a * 2.2;
   else if (uEM.a > 0.0) em = pow(uEM.rgb, vec3(2.2)) * uEM.a * 2.2;
   if ((uFlags & 32) != 0 && vB.a > 0.5) em *= pow(unpackRGB(vB.a), vec3(2.2)) * 1.6;     // neon tubes: per-building colour
+  if ((uFlags & 768) != 0) em = winEm;
   if ((uFlags & 64) != 0) em *= smoothstep(0.03, 0.5, uNight) * 0.8;                      // lit windows only after dusk
   else em *= uEmiMul;
   em *= 1.0 + vA.a * 2.0;

@@ -9,7 +9,7 @@ const HCELL = 16;      // collision hash cell (m)
 // terrain height (mirrors ps_world.height): flat city, mansion hill, beach into the sea, docks quay, swamp basin, island edge
 function terrainH(x, z) {
   const e0 = Math.max(Math.abs(x) - 540, -z - 540, z - 540);
-  if (e0 > 0) { let h = Math.max(-14, cityH(x, z)); const o = outerH(x, z); return o > h ? o : h; }      // the wilds, the islands and the seabed (wild.js)
+  if (e0 > 0) { let h = Math.max(-60, cityH(x, z)); const o = outerH(x, z); return o > h ? o : h; }      // the wilds, the islands and the seabed (wild.js)
   return cityH(x, z);
 }
 function cityH(x, z) {
@@ -22,11 +22,11 @@ function cityH(x, z) {
   if (x > 60) { if (z > 482) h -= Math.min(6, (z - 482) * 3); if (x > 482 && z > 230) h -= Math.min(6, (x - 482) * 3) * (1 - bz); }
   if (z > 250 && x < -100) { const t = Math.min(1, (z - 250) / 40) * Math.min(1, (-100 - x) / 25) * clamp((530 - z) / 25, 0, 1) * clamp((x + 530) / 25, 0, 1);
     h -= 1.2 * t; h += 0.5 * Math.sin(x * 0.05) * Math.cos(z * 0.07) * t; }
-  const e = Math.max(Math.abs(x) - 540, -z - 540, z - 540); if (e > 0) h -= e * 0.12;
+  const e = Math.max(Math.abs(x) - 540, -z - 540, z - 540); if (e > 0) h = cityEdgeH(x, z, h, e);          // the natural coast (bay.js)
   return h;
 }
 function districtAt(x, z) {
-  if (Math.abs(x) > 560 || Math.abs(z) > 560) return regionAt(x, z);
+  if (Math.abs(x) > 560 || Math.abs(z) > 560) { const r = regionAt(x, z); return r === 'sea' && Math.abs(x) < 700 && Math.abs(z) < 700 && terrainH(x, z) > -1.9 ? 'coast' : r; }
   if (x > 300 && -450 < z && z < 200) return 'beach';
   if (x > 100 && z > 220) return 'docks';
   if (x < -100 && z > 250) return 'mangroves';
@@ -38,11 +38,11 @@ function districtAt(x, z) {
 const inPark = (x, z) => x > -58 && x < 118 && z > 2 && z < 178;
 // terrain texture weights per vertex: [grass, sand, pavement, mud]
 function splatAt(x, z, y) {
-  if (Math.abs(x) > 560 || Math.abs(z) > 560) return splatOuter(x, z, y);
+  if (Math.abs(x) > 560 || Math.abs(z) > 560) return Math.abs(x) < 720 && Math.abs(z) < 720 && regionAt(x, z) === 'sea' ? splatCoast(x, z, y) : splatOuter(x, z, y);
   const n = Math.sin(x * 0.071 + 1.3) * Math.cos(z * 0.063 - 0.7) + 0.5 * Math.sin(x * 0.19 - z * 0.23 + 2.1);
   const edge = Math.max(Math.abs(x) - 540, -z - 540, z - 540);
-  if (y < -0.6) return [0, 1, 0, 0];                                        // seabed + shallows
   const d = districtAt(x, z);
+  if (y < -0.6) return d === 'mangroves' ? [0.12, 0.18, 0, 0.7] : [0, 1, 0, 0];          // seabed + shallows (the swamp's floor is mud)
   let w;
   if (inPark(x, z)) w = n > 1.15 ? [0.75, 0, 0, 0.25] : [1, 0, 0, 0];
   else if (x > 299 && z > -470 && z < 215) w = [0, 1, 0, 0];                // the beach
@@ -51,10 +51,11 @@ function splatAt(x, z, y) {
   else if (d === 'estates') w = n > 1.0 ? [0.7, 0, 0, 0.3] : [1, 0, 0, 0];
   else if (d === 'neon' || d === 'midtown') w = [0, 0, 1, 0];
   else w = n > 0.8 ? [0.6, 0.1, 0, 0.3] : [0.92, 0.08, 0, 0];
-  if (edge > -14) { const k = sstep(-14, -2, edge); w = [w[0] * (1 - k), w[1] * (1 - k) + k, w[2] * (1 - k), w[3] * (1 - k)]; }   // sandy shore all round
+  if (edge > -14) { const k = sstep(-14, -2, edge) * (cityFringeW(x, z) < 1 ? 1 : 1 - sstep(-0.5, 0.15, y)); w = [w[0] * (1 - k), w[1] * (1 - k) + k, w[2] * (1 - k), w[3] * (1 - k)]; }   // sand where the shore is (bay.js moved most of it outward)
+  if (edge > -80) { const r = roadAt(x, z)[0]; if (r < 7) { const k = 1 - sstep(4.5, 7, r); w = w.map((v, i) => v * (1 - k) + [0.05, 0.2, 0, 0.75][i] * k); } }   // the coast road's dirt
   return w;
 }
-const DISTRICT_NAMES = { beach: 'Sunburn Beach', docks: 'The Docks', mangroves: 'The Mangroves', estates: 'Cul-de-Sac Estates', neon: 'Neon Mile', midtown: 'Midtown', outskirts: 'Outskirts', ...REGION_NAMES };
+const DISTRICT_NAMES = { coast: 'Port Mango Coast', beach: 'Sunburn Beach', docks: 'The Docks', mangroves: 'The Mangroves', estates: 'Cul-de-Sac Estates', neon: 'Neon Mile', midtown: 'Midtown', outskirts: 'Outskirts', ...REGION_NAMES };
 
 class Collider { // yaw-aligned box
   constructor(cx, cy, cz, hx, hy, hz, yaw, kind, owner) {
@@ -77,7 +78,9 @@ class World {
     this.statics = []; this.cells = new Map(); this.colliders = []; this.hash = new Map(); this.anchors = []; this.points = this.world.points;
     this.pickups = []; this.vehicles = []; this.dynamics = []; this.time = 0; this.seaY = this.world.sea_y ?? -1.9;
     // meshes for every asset
-    for (const id in data.models) { const m = data.models[id]; if (!m) continue; this.meshes[id] = R.addMesh(id, m, { icap: 64, wind: m.wind || 0 }); if (m.noshadow) this.meshes[id].noShadow = true; }
+    for (const id in data.models) { const m = data.models[id]; if (!m) continue; if (/^bld_tower_/.test(id)) for (const g of m.groups) if (g.mat === 'windows') g.flags = (g.flags || 0) | 256;   // towers: procedural curtain-wall windows
+      if (/^bld_(apt|shops)_/.test(id)) for (const g of m.groups) if (g.mat === 'facade') g.flags = (g.flags || 0) | 512;   // apartments and shops: punched windows on the upper floors
+      this.meshes[id] = R.addMesh(id, m, { icap: 64, wind: m.wind || 0 }); if (m.noshadow) this.meshes[id].noShadow = true; }
     this.rigTypes = {}; for (const id in data.rigs) this.rigTypes[id] = new RigType(R, id, data.rigs[id]);
     this.waterTris = []; this.waterZones = [];
     if (typeof genOutdoors === 'function') genOutdoors(this);          // the wilds and the islands add their own assets and placements (outdoors.js)
@@ -86,14 +89,17 @@ class World {
   // ---------------------------------------------------------------- ground: one splat-textured terrain mesh
   buildGround() {
     // the terrain in 6 x 6 chunks so the ones behind the camera are skipped (one big mesh was 139k triangles every frame)
-    this.groundChunks = []; const N = 6, S = 1320 / N, cells = 264 / N;
-    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const x0 = -660 + i * S, z0 = -660 + j * S;
+    this.groundChunks = []; const N = 6, S = 1440 / N, cells = 264 / N, E = 720;          // out to 720 m: the city's new coast and its shelf
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const x0 = -E + i * S, z0 = -E + j * S;
       const b = new MeshBuilder(); b.group('terrain', { flags: 4, rough: 0.92 }); b.gridSplat(x0, z0, x0 + S, z0 + S, cells, cells, terrainH, splatAt);
       const m = b.build(this.R, '_ground' + i + '_' + j, { icap: 1 }); m.noShadow = true; let hmin = 1e9, hmax = -1e9;
       for (let q = 0; q <= 8; q++) for (let r = 0; r <= 8; r++) { const h = terrainH(x0 + S * q / 8, z0 + S * r / 8); hmin = Math.min(hmin, h); hmax = Math.max(hmax, h); }
       this.groundChunks.push({ mesh: m, x: x0 + S / 2, y: (hmin + hmax) / 2, z: z0 + S / 2, r: Math.hypot(S / 2, S / 2, (hmax - hmin) / 2) }); }
     // the wilds and the islands: coarser cells, only where there is land
-    const outer = [[-1760, -660, -660, 660, 5, 6], ...ISLANDS.map(I => [I.x - I.rx * 1.45, I.x + I.rx * 1.45, I.z - I.rz * 1.45, I.z + I.rz * 1.45, 1, 1])];
+    // islands get their whole shelf (out to 1.9 radii) so there's no square of shallow water round them; nothing overlaps the city's square
+    const clipSq = (r) => { const [x0, x1, z0, z1] = r; if (x1 <= -E || x0 >= E || z1 <= -E || z0 >= E) return r; const o = [[E - x0, 0], [x1 + E, 1], [E - z0, 2], [z1 + E, 3]].sort((a, b) => a[0] - b[0])[0];
+      const q = [...r]; if (o[1] === 0) q[0] = E; else if (o[1] === 1) q[1] = -E; else if (o[1] === 2) q[2] = E; else q[3] = -E; return q[1] - q[0] > 8 && q[3] - q[2] > 8 ? q : null; };
+    const outer = [[-1780, -E, -720, 720, 5, 6], [-820, 260, E, 1390, 6, 4], ...ISLANDS.map(I => clipSq([I.x - I.rx * 1.9, I.x + I.rx * 1.9, I.z - I.rz * 1.9, I.z + I.rz * 1.9, 1, 1]))].filter(Boolean);
     let n = 0; for (const [x0, x1, z0, z1, nx, nz] of outer) { const sx = (x1 - x0) / nx, sz = (z1 - z0) / nz;
       for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const a = x0 + i * sx, c = z0 + j * sz; let hmin = 1e9, hmax = -1e9;
         for (let q = 0; q <= 10; q++) for (let r = 0; r <= 10; r++) { const h = terrainH(a + sx * q / 10, c + sz * r / 10); hmin = Math.min(hmin, h); hmax = Math.max(hmax, h); }
@@ -237,8 +243,8 @@ class World {
       const l = this.anchorCells.get(i + ',' + j); if (l) for (const a of l) if (!a.owner.knocked && Math.hypot(a.x - x, a.z - z) < r) out.push(a); } return out; }
   // ---------------------------------------------------------------- queries
   // highest walkable surface under (x, z) at or below y + step, considering terrain + box tops that contain the point
-  groundAt(x, z, y, step, tmp) { let best = terrainH(x, z), bestCol = null; const cols = this.nearColliders(x, z, 0.5, tmp);
-    for (const c of cols) { if (c.kind === 'soft') continue; const [lx, lz] = c.toLocal(x, z); if (Math.abs(lx) <= c.hx + 0.02 && Math.abs(lz) <= c.hz + 0.02) { if (c.top <= y + step && c.top > best) { best = c.top; bestCol = c; } } }
+  groundAt(x, z, y, step, tmp, ignore) { let best = terrainH(x, z), bestCol = null; const cols = this.nearColliders(x, z, 0.5, tmp);
+    for (const c of cols) { if (c.kind === 'soft' || (ignore && c === ignore)) continue; /* ignore: a vehicle's own box (low ones would climb it) */ const [lx, lz] = c.toLocal(x, z); if (Math.abs(lx) <= c.hx + 0.02 && Math.abs(lz) <= c.hz + 0.02) { if (c.top <= y + step && c.top > best) { best = c.top; bestCol = c; } } }
     return { y: best, col: bestCol }; }
   // push a sphere out of the boxes; returns list of contacts {nx, nz, ny, col}
   resolveSphere(p, r, tmp, contacts, ignore) { const cols = this.nearColliders(p[0], p[2], r + 0.5, tmp);

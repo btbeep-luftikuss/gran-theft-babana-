@@ -42,7 +42,7 @@ const ISLANDS = [
   { id: 'cay', name: 'Coconut Cay', x: 652, z: 468, rx: 44, rz: 36, h: 3.5, seed: 5, pads: [] },
   { id: 'gull', name: 'Gull Rock', x: -282, z: -768, rx: 32, rz: 27, h: 14, seed: 9, rocky: 1, pads: [] },
 ];
-const REGION_NAMES = { wilds: 'Monkey Mountain Wilds', lighthouse: 'Lighthouse Key', skull: 'Skull Key', ruins: 'Ruins Isle', cay: 'Coconut Cay', gull: 'Gull Rock', sea: 'Open Water' };
+const REGION_NAMES = { bay: 'Banana Bay', wilds: 'Monkey Mountain Wilds', lighthouse: 'Lighthouse Key', skull: 'Skull Key', ruins: 'Ruins Isle', cay: 'Coconut Cay', gull: 'Gull Rock', sea: 'Open Water' };
 
 // ---------------------------------------------------------------- terrain
 function wildNatural(x, z) {
@@ -51,7 +51,7 @@ function wildNatural(x, z) {
   let sd = Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qz), 0) - rr;
   sd += fbm(x / 210, z / 210, 3) * 45 + vnoise(x / 55, z / 55) * 7;
   if (sd > 130) return -99;
-  if (sd > 0) return -2.4 - sd * 0.1;                                            // the shelf into the sea
+  if (sd > 0) return -2.4 - sd * 0.1 - Math.max(0, sd - 50) * 0.6;              // the shelf into the sea, then the deep
   const inl = -sd; let h = -2.4 + Math.min(inl, 50) * 0.08;                      // beach
   const m = sstep(18, 150, inl);                                                 // hills only away from the shore
   h += m * (6 + 14 * fbm(x / 230 + 3.1, z / 230 - 1.7, 4) + 5 * fbm(x / 70, z / 70, 2));
@@ -98,7 +98,7 @@ function islandNatural(I, x, z) {
   const dx = (x - I.x) / I.rx, dz = (z - I.z) / I.rz, a = Math.atan2(dz, dx);
   const d = Math.hypot(dx, dz) * (1 + 0.14 * vnoise(Math.cos(a) * 2 + I.seed, Math.sin(a) * 2 - I.seed) + 0.05 * vnoise(x / 25, z / 25));
   if (d > 1.9) return -99;
-  const core = 1 - d; let h = -2.2 + clamp(core / 0.16, -2.5, 1) * 2.5;
+  const core = 1 - d; let h = core > -0.16 ? -2.2 + clamp(core / 0.16, -1, 1) * 2.5 : Math.max(-60, -4.7 + (core + 0.16) * 20 + Math.min(0, core + 0.5) * 60);          // the shelf runs down to the deep, so no square of shallows round its patch of ground
   if (core > 0.16) { const t = (core - 0.16) / 0.84; h += I.h * Math.pow(t, I.rocky ? 0.75 : 1.25) * (0.85 + 0.3 * fbm(x / 60 + I.seed, z / 60, 3)) + (I.rocky ? Math.max(0, ridged(x / 30, z / 30, 2) - 0.55) * 10 * t : 0); }
   return h; }
 function islandBase(I, x, z) { let h = islandNatural(I, x, z); if (h < -90) return h; if (I.lot) h = flattenLot(h, x, z, I.lot, 36); return flattenPads(h, x, z, I.pads); }
@@ -108,9 +108,11 @@ function outerH(x, z) {
   const B = WILD.box; let h = -99;
   if (x > B[0] - 140 && x < B[1] + 140 && z > B[2] - 140 && z < B[3] + 140) h = wildH(x, z);
   for (const I of ISLANDS) if (Math.abs(x - I.x) < I.rx * 1.9 && Math.abs(z - I.z) < I.rz * 1.9) { const v = islandH(I, x, z); if (v > h) h = v; }
+  if (inBayBox(x, z, 140)) { const v = bayH(x, z); if (v > h) h = v; }          // Banana Bay (bay.js)
   return h; }
 function regionAt(x, z) {
   const B = WILD.box; if (x > B[0] - 60 && x < B[1] + 20 && z > B[2] - 60 && z < B[3] + 60) return 'wilds';
+  if (inBayBox(x, z, 40) && bayNatural(x, z) > -2.4) return 'bay';
   for (const I of ISLANDS) if (Math.hypot((x - I.x) / I.rx, (z - I.z) / I.rz) < 1.25) return I.id;
   return 'sea'; }
 // ground texture weights [grass, sand, pavement/rock, mud]
@@ -121,7 +123,7 @@ function splatOuter(x, z, y) {
   let w = n > 0.15 ? [0.55, 0, 0, 0.45] : [0.9, 0.05, 0, 0.05];                  // meadow / forest floor
   if (y > 96) w = [0.25, 0.25, 0.5, 0];                                          // bare high ground
   const rock = sstep(0.55, 0.95, s); w = w.map((v, i) => v * (1 - rock) + [0, 0.15, 0.55, 0.3][i] * rock);
-  const sand = 1 - sstep(0.9, 2.4, y); w = w.map((v, i) => v * (1 - sand) + [0, 1, 0, 0][i] * sand);
+  const bay = inBayBox(x, z, 0) && x > -700, sand = bay ? 1 - sstep(0.3, 1.3, y) : 1 - sstep(0.9, 2.4, y); w = w.map((v, i) => v * (1 - sand) + [0, 1, 0, 0][i] * sand);
   if (r < 7) { const k = 1 - sstep(4.5, 7, r); w = w.map((v, i) => v * (1 - k) + [0.05, 0.2, 0, 0.75][i] * k); }
   const lot = [WILD.lot, ...ISLANDS.filter(I => I.lot).map(I => I.lot)].some(L => rectDist(L, x, z) < 1); if (lot) w = [0, 0.25, 0.45, 0.3];
   return w; }

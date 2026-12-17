@@ -27,7 +27,7 @@ const HANDLING = {
 const GRAV = 17;
 
 class Vehicle {
-  constructor(game, aid, kind, pos, yaw, tint) { this.g = game; this.aid = aid; this.kind = kind; this.spec = VEH[kind]; this.pos = [...pos]; this.yaw = yaw; this.speed = 0; this.steer = 0; this.tint = tint; this.alive = true; this.player = false; this.ac = false; this.name = this.spec.name;
+  constructor(game, aid, kind, pos, yaw, tint) { this.g = game; this.aid = aid; this.kind = kind; this.spec = VEH[kind]; this.pos = [...pos]; this.yaw = yaw; this.speed = 0; this.steer = 0; this.tint = tint || (this.spec.tint ? [...this.spec.tint, 0] : null); this.alive = true; this.player = false; this.ac = false; this.name = this.spec.name;
     this.wheelRot = 0; this.dents = 0; this.locked = true; this.parked = true; this.seg = null; this.dir = 1; this.t = 0; this.stuck = 0; this.honkT = 0; this.scareT = 0; this.tmp = []; this.contacts = []; this.siren = false; this.waitT = 0; this.horn = 0;
     // dynamics: planar velocity, yaw rate, vertical motion, front wheel angle, body lean (spring), gearbox
     this.vel = [0, 0]; this.w = 0; this.vy = 0; this.air = false; this.airT = 0; this.delta = 0; this.roll = 0; this.rollV = 0; this.pitch = 0; this.pitchV = 0; this.ax = 0; this.ay = 0;
@@ -54,8 +54,8 @@ class Vehicle {
     // body lean: springs toward what the accelerations ask for (and the slope under the wheels)
     const P = this.P, near = this.player || Math.hypot(this.pos[0] - this.g.player.pos[0], this.pos[2] - this.g.player.pos[2]) < 70;
     if (near && !s.boat && !this.air && !this.fixedY) { const f = this.fwd, W = this.g.W, k = P.L * 0.5, wd = s.wid * 0.9, y0 = this.pos[1] + 0.6;
-      const hf = W.groundAt(this.pos[0] + f[0] * k, this.pos[2] + f[2] * k, y0, 0, this.tmp).y, hb2 = W.groundAt(this.pos[0] - f[0] * k, this.pos[2] - f[2] * k, y0, 0, this.tmp).y;
-      const hl = W.groundAt(this.pos[0] + f[2] * wd, this.pos[2] - f[0] * wd, y0, 0, this.tmp).y, hr = W.groundAt(this.pos[0] - f[2] * wd, this.pos[2] + f[0] * wd, y0, 0, this.tmp).y;
+      const hf = W.groundAt(this.pos[0] + f[0] * k, this.pos[2] + f[2] * k, y0, 0, this.tmp, this.col).y, hb2 = W.groundAt(this.pos[0] - f[0] * k, this.pos[2] - f[2] * k, y0, 0, this.tmp, this.col).y;
+      const hl = W.groundAt(this.pos[0] + f[2] * wd, this.pos[2] - f[0] * wd, y0, 0, this.tmp, this.col).y, hr = W.groundAt(this.pos[0] - f[2] * wd, this.pos[2] + f[0] * wd, y0, 0, this.tmp, this.col).y;
       this.slopeP = smooth(this.slopeP, Math.atan2(hb2 - hf, 2 * k), dt, 10); this.slopeR = smooth(this.slopeR, Math.atan2(hl - hr, 2 * wd), dt, 10); }
     else if (this.air) { this.slopeP = smooth(this.slopeP, clamp(-Math.atan2(this.vy, Math.max(4, Math.abs(this.speed))) * 0.7, -0.5, 0.5), dt, 2.5); this.slopeR = smooth(this.slopeR, 0, dt, 2); }
     const rt = clamp(this.ay * P.roll, -0.13, 0.13), pt = clamp(-this.ax * P.pitch, -0.09, 0.09);        // lean out of turns, squat / dive
@@ -112,7 +112,7 @@ class Vehicle {
     if (s.boat) { const wl = W.waterLevelAt(this.pos[0], this.pos[2]), gy = terrainH(this.pos[0], this.pos[2]), land = gy > wl - 0.35;          // airboats skid up onto beaches and stall there
       this.pos[1] = land ? gy + 0.05 : wl - 0.1 + Math.sin(this.t * 2) * 0.05; this.surfaceGrip = land ? 0.5 : 1; if (land) { const k = Math.exp(-2.6 * h); this.vel[0] *= k; this.vel[1] *= k; } return; }
     if (this.fixedY) return;
-    let gy = W.groundAt(this.pos[0], this.pos[2], this.pos[1] + 0.6, 0, this.tmp).y; if (this.g.features) gy = Math.max(gy, this.g.features.rampY(this.pos[0], this.pos[2], this.pos[1]));          // stunt ramps are smooth for wheels
+    let gy = W.groundAt(this.pos[0], this.pos[2], this.pos[1] + 0.6, 0, this.tmp, this.col).y; if (this.g.features) gy = Math.max(gy, this.g.features.rampY(this.pos[0], this.pos[2], this.pos[1]));          // stunt ramps are smooth for wheels
     if (!this.air) { const pred = this.pos[1] + this.vy * h - 0.5 * GRAV * h * h;
       if (sp > 6 && (gy < pred - 0.14 || (this.vy > 1.2 && gy < pred - 0.04))) { this.air = true; this.airT = 0; }        // off a crest or a ramp's end
       else { const step = gy - this.pos[1];
@@ -197,8 +197,12 @@ class Vehicles {
   path(from, to) { if (from === to) return [to]; const prev = new Map([[from, -1]]); const q = [from]; while (q.length) { const c = q.shift(); if (c === to) break; for (const n of this.adj[c]) if (!prev.has(n)) { prev.set(n, c); q.push(n); } }
     if (!prev.has(to)) return null; const out = []; let c = to; while (c !== -1) { out.push(c); c = prev.get(c); } return out.reverse(); }
   spawnTraffic(near) { const W = this.g.W; if (!this.J.length) return; const j = this.J[Math.floor(Math.random() * this.J.length)]; const d = Math.hypot(j[0] - near[0], j[1] - near[2]); if (d < 60 || d > 160) return;
-    const kinds = ['sedan', 'sedan', 'taxi', 'suv']; const kind = kinds[Math.floor(Math.random() * kinds.length)]; const v = new Vehicle(this.g, 'car_' + kind, kind, [j[0], terrainH(j[0], j[1]), j[1]], 0, kind === 'taxi' ? null : [...hexrgb(['#c8302a', '#2a5ac8', '#e8e8e4', '#1e2024', '#f0c020', '#3a7a4a', '#b05ad0'][Math.floor(Math.random() * 7)]), 0]);
-    v.parked = false; v.locked = false; v.traffic = true; v.node = this.nearestJunction(j[0], j[1]); v.next = this.adj[v.node][Math.floor(Math.random() * this.adj[v.node].length)]; if (v.next == null) return; v.speedWant = 9 + Math.random() * 5;
+    const kinds = ['sedan', 'sedan', 'taxi', 'suv', 'hatch', 'hatch', 'pickup', 'sedan', 'suv', 'taxi', 'sports', 'muscle', 'limo', 'bus', 'icecream', 'motorbike', 'tuktuk']; const kind = kinds[Math.floor(Math.random() * kinds.length)]; const sp = VEH[kind];
+    if (sp.paint && !['hatch', 'pickup', 'sports', 'muscle'].includes(kind)) { const v = new Vehicle(this.g, sp.aid, kind, [j[0], terrainH(j[0], j[1]), j[1]], 0, null); return this.joinTraffic(v, j); }
+    const v = new Vehicle(this.g, sp.aid || 'car_' + kind, kind, [j[0], terrainH(j[0], j[1]), j[1]], 0, kind === 'taxi' ? null : [...hexrgb(['#c8302a', '#2a5ac8', '#e8e8e4', '#1e2024', '#f0c020', '#3a7a4a', '#b05ad0'][Math.floor(Math.random() * 7)]), 0]);
+    this.joinTraffic(v, j); }
+  joinTraffic(v, j) {
+    v.parked = false; v.locked = false; v.traffic = true; v.node = this.nearestJunction(j[0], j[1]); v.next = this.adj[v.node][Math.floor(Math.random() * this.adj[v.node].length)]; if (v.next == null) { v.col.active = false; this.g.W.hashRemove(v.col); const ci = this.g.W.colliders.lastIndexOf(v.col); if (ci >= 0) this.g.W.colliders.splice(ci, 1); return; } v.speedWant = 9 + Math.random() * 5;
     const [tx, tz] = this.laneTarget(v, v.node, v.next); v.yaw = Math.atan2(tx - v.pos[0], tz - v.pos[2]); const d0 = V3.norm([tx - v.pos[0], 0, tz - v.pos[2]]); v.pos[0] += d0[0] * 6; v.pos[2] += d0[2] * 6; v.col.move(v.pos[0], v.pos[1], v.pos[2], v.yaw); this.list.push(v); }
   dispatchVan(lvl) { const g = this.g, p = g.player; if (g.wild && g.wild.inWild(p.pos)) return g.wild.dispatch(lvl); const pj = this.nearestJunction(p.pos[0], p.pos[2]); if (pj < 0) return; let best = null;
     for (let k = 0; k < 30; k++) { const j = Math.floor(Math.random() * this.J.length); const d = Math.hypot(this.J[j][0] - p.pos[0], this.J[j][1] - p.pos[2]); if (d > 70 && d < 160 && this.adj[j].length) { best = j; break; } } if (best == null) return g.wild ? g.wild.dispatch(lvl) : undefined;
@@ -289,7 +293,7 @@ class Vehicles {
   // ---------------------------------------------------------------- player driving
   drive(v, dt, input) { const g = this.g; const th = input.z, st = -input.x; v.physics(dt, th, st * (v.spec.lean ? 1.1 : 1), false, input.brake);
     this.tyres(v, dt); g.audio.engineSound(true, v.rpm, Math.max(0, th), v.P.mass); if (v.landed > 0 && v.airT > 0.6) { g.systems.stuntLanding && g.systems.stuntLanding(v); } v.landed = 0;
-    if (input.horn && v.horn <= 0) { v.horn = 0.5; g.audio.play('honk'); g.npcs.alarm(v.pos, 10); } v.horn -= dt;
+    if (input.horn && v.horn <= 0) { if (v.spec.jingle && g.audio.tone) { v.horn = 2.2; [659, 587, 523, 587, 659, 659, 659].forEach((f, i) => setTimeout(() => g.audio.tone(f, 0.22, 'triangle', 0.12), i * 260)); } else { v.horn = 0.5; g.audio.play('honk'); } g.npcs.alarm(v.pos, 10); } v.horn -= dt;
     // run over pedestrians / officers
     const f = v.fwd; for (const n of g.npcs.targetsNear(v.pos, v.spec.len + 1.5)) { const rel = [n.pos[0] - v.pos[0], 0, n.pos[2] - v.pos[2]]; const along = rel[0] * f[0] + rel[2] * f[2]; const side = Math.abs(rel[0] * f[2] - rel[2] * f[0]); if (side < v.spec.wid + 0.5 && Math.abs(along) < v.spec.len + 0.5 && Math.abs(v.speed) > 3) { if (n.flying) continue; g.combat.hitNPC(n, 4, v.pos); g.audio.play('hit'); if (n.kind === 'ped') { const sd = Math.sign(rel[0] * f[2] - rel[2] * f[0]) || 1; g.npcs.launch(n, [v.vel[0] * 0.75 + f[2] * sd * 2, v.vel[1] * 0.75 - f[0] * sd * 2], 2.5 + Math.abs(v.speed) * 0.22); v.vel[0] *= 0.94; v.vel[1] *= 0.94; } else n.pos[1] += 0.5; if (n.kind === 'ac') g.player.addFlow(10, 'WRANGLER BOWLING'); } }
     if (g.systems.seenByAC && Math.abs(v.speed) > 15) g.systems.raiseCapture(0.1 * dt, 'driving'); }
@@ -314,9 +318,9 @@ class Vehicles {
       if (v.wrecked) { M[13] -= 0.15; const Rm = M4.rotXYZ(0.05, 0, 0.08); M4.mul(M, Rm, M); }
       const burnt = v.wrecked ? 0.22 : 1 - Math.min(0.35, v.dents * 0.02), tint = v.tint ? [v.tint[0] * burnt, v.tint[1] * burnt, v.tint[2] * burnt, v.ac && v.siren ? 1.5 : 0] : (v.ac && v.siren ? [1, 1, 1, 1.5] : v.wrecked ? [0.25, 0.25, 0.25, 0] : null);
       R.push(W.meshes[v.aid], M, tint, null, vis);
-      const wm = W.meshes[v.spec.wheel]; if (wm && seen && d < 120) for (const w of v.spec.wheels) { const front = w[2] > 0;
+      const wm = W.meshes[v.spec.wheel]; if (seen && d < 120) for (const w of v.spec.wheels) { const front = w[2] > 0, wmesh = w[3] ? W.meshes[w[3]] : wm; if (!wmesh) continue;
         const q = M4.xformP(M, w); const Wm = M4.trs(q, v.yaw + (front ? v.delta * 1.0 : 0), 1); if (rr) { const Rr = M4.rotXYZ(0, 0, rr * 0.5); M4.mul(Wm, Rr, Wm); }
-        const spin = M4.rotXYZ(v.wheelRot, 0, 0); M4.mul(Wm, spin, Wm); R.push(wm, Wm, null, null, d < 40 ? 3 : 1); }
+        const spin = M4.rotXYZ(v.wheelRot * (v.spec.r / (w[1] || v.spec.r)), 0, 0); M4.mul(Wm, spin, Wm); R.push(wmesh, Wm, null, null, d < 40 ? 3 : 1); }
       if (v.dents > 8 && !v.wrecked && this.g.frames % 4 === 0) this.g.combat.fx.push({ pos: [v.pos[0] + (Math.random() - 0.5), v.pos[1] + 1.5, v.pos[2] + v.fwd[2] * 1.5], t: 0.4, kind: 'hit' }); }
     // skid marks (fade by narrowing over half a minute)
     const now = this.g.time; for (const k of this.skids) { const age = now - k.t; if (age > 40) continue; const dx = k.x - eye[0], dz = k.z - eye[2]; if (dx * dx + dz * dz > 6400) continue;

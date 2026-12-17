@@ -82,3 +82,9 @@ the map and minimap, the phone (Journal tab), and the save file.
 - **Banana Tag** (playground tag / Fall Guys).
 - **Opt-in PvP slaps** (passive mode in GTA Online).
 - **Warp to a friend** (Go to in the online menu).
+
+## Banana Bay and the new vehicles (added later)
+- **Banana Bay.** A new region with a plantation, a lagoon village, a ridge lookout and a beach bar
+  (open-world map growth, like GTA's later islands).
+- **Twenty new vehicles.** From go-karts to a monster truck, an ice cream truck with its own tune and a speedboat
+  (GTA's garage variety).

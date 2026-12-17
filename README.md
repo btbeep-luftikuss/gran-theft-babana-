@@ -52,6 +52,37 @@ type the same code. Friends need the game shared with them first (Share button o
 - Online play only works in the claude.ai version. Here on GitHub Pages, or opened as a plain file, the game plays
   solo and the online menu says so.
 
+## Banana Bay, the new coast, windows and 20 vehicles
+
+![Banana Bay from the air](renders/banana-bay.jpg)
+
+- **Banana Bay**, a new region south of the city. A dirt coast road leaves the end of the Mangroves' road, runs
+  down the west shore and over a land bridge into it. It has:
+  - a banana plantation with rows of banana plants, a farmhouse and a barn (both have interiors; the barn hides
+    the plantation's strongbox)
+  - Banana Ridge, with a fire lookout to sync
+  - a tidal creek running into a lagoon, with a stilt village (enterable huts) and a pier where you can rent a boat
+  - Monkey Beach and its tiki bar
+  - a chest on the lagoon shore
+  - jungle everywhere else, with gators, iguanas, seagulls and a farm dog
+- **A natural coastline.** The city's island used to be a square. Now it has beaches, dunes, grassy knolls and
+  rocky headlands, plus a deep sea past the shallows. The city also has more trees, flowers, ferns and reeds, and
+  the grass varies in colour.
+- **Windows on every tall building.** The towers have glass curtain walls, and the apartments and shops have
+  framed windows with curtains. After dark, about half the rooms light up.
+- **20 new vehicles:**
+  - cars: Banana GT, Gorilla SS muscle car, Pip hatchback, Stretch Limo, Hot Rod
+  - trucks and vans: Rancher pickup, Jungle Jeep, City Bus, Mister Swirly ice cream truck (H plays its tune),
+    Fire Engine, Ambulance, Big Mama monster truck, Tractor, Cement Mixer
+  - small and off-road: Go-Kart, Dune Buggy, Quad Bike, Viper 600 motorbike, Tuk-Tuk
+  - on the water: Speedboat
+
+  Some of them drive around in traffic. You'll find the rest at bus stops, by the docks and the beach, in
+  Banana Bay and in the wilds.
+
+![The new vehicles](renders/new-vehicles.jpg)
+![Lit windows after dark](renders/night-windows.jpg)
+
 ## The source files (all `forge.py` sources)
 
 The asset sources need AssetForge (`forge.py`, `forge3d.py` and friends), which is not part of this repository.

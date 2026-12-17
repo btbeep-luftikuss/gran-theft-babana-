@@ -70,7 +70,7 @@ class Player {
     // dash (overrides velocity)
     if (this.dashT > 0) { this.dashT -= dt; const s = 24 * (this.dashT > 0.08 ? 1 : this.dashT / 0.08 + 0.4); this.vel[0] = this.dashDir[0] * s; this.vel[2] = this.dashDir[2] * s; if (!this.onGround) this.vel[1] = Math.max(this.vel[1], -1); }
     // world bounds
-    this.pos[0] = clamp(this.pos[0], -1790, 1530); this.pos[2] = clamp(this.pos[2], -1540, 740);
+    this.pos[0] = clamp(this.pos[0], -1790, 1530); this.pos[2] = clamp(this.pos[2], -1540, 1330);
     if (this.pos[1] < -8) { this.pos[1] = terrainH(this.pos[0], this.pos[2]) + 1; this.vel = [0, 0, 0]; }
     this.animate(dt, input);
     this.prevState = this.state;
@@ -312,7 +312,7 @@ class Player {
       const v = this.vehicle; pelvY = -0.15; r.set('torso', -0.15, 0, 0); r.set('thigh_l', -1.4, 0, 0.3); r.set('thigh_r', -1.4, 0, -0.3); r.set('shin_l', 1.6, 0, 0); r.set('shin_r', 1.6, 0, 0);
       r.set('uarm_l', -1.0, 0, 0.25); r.set('uarm_r', -1.0, 0, -0.25); r.set('farm_l', -0.6 + v.steer * 0.3, 0, 0); r.set('farm_r', -0.6 - v.steer * 0.3, 0, 0);
       r.set('head', -0.1 + Math.sin(t * 3) * 0.03, v.steer * 0.3, 0); tailWag(0.3, 4);
-      r.trans[r.bone('pelvis') * 3] = v.spec.wheels.length > 2 ? 0.3 : 0; r.trans[r.bone('pelvis') * 3 + 1] = v.spec.seatY - 0.5; r.trans[r.bone('pelvis') * 3 + 2] = v.spec.seatZ || 0;   // in the driver's seat
+      r.trans[r.bone('pelvis') * 3] = v.spec.seatX ?? (v.spec.wheels.length > 2 ? 0.3 : 0); r.trans[r.bone('pelvis') * 3 + 1] = v.spec.seatY - 0.5; r.trans[r.bone('pelvis') * 3 + 2] = v.spec.seatZ || 0;   // in the driver's seat
       tiltX = (v.slopeP || 0) + (v.pitch || 0); roll = (v.slopeR || 0) + (v.roll || 0);
     } else if (this.captured > 0 || this.stunT > 0.5 && this.onGround) {
       tiltX = this.captured > 0 ? 0 : 1.3; pelvY = this.captured > 0 ? -0.2 : -0.45; r.set('uarm_l', 0.8, 0, 1.2); r.set('uarm_r', 0.8, 0, -1.2); r.set('thigh_l', 0.4, 0, 0.4); r.set('thigh_r', 0.4, 0, -0.4); r.set('head', 0.3, Math.sin(t * 2) * 0.4, 0); tailWag(0.2, 2);

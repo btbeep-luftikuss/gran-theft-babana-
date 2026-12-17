@@ -162,7 +162,7 @@ function buildOutdoorAssets(W) {
 
 // ---------------------------------------------------------------- placement
 function genOutdoors(W) {
-  buildOutdoorAssets(W); W.afterPlace = () => finishOutdoors(W);
+  buildOutdoorAssets(W); buildNewVehicles(W); W.afterPlace = () => finishOutdoors(W);
   for (let i = W.world.places.length - 1; i >= 0; i--) if (W.world.places[i][0] === 'skyline') W.world.places.splice(i, 1);          // the old painted backdrop: there's a real world out there now
   const P = W.world.places, put = (aid, x, z, yaw, sc, meta, y) => { P.push([aid, x, y != null ? y : terrainH(x, z), z, (yaw || 0) * 180 / Math.PI, sc || 1, null, null, meta || null]); };
   const doorAt = (x, z, yaw, dz) => [x + Math.sin(yaw) * dz, z + Math.cos(yaw) * dz];
@@ -240,11 +240,13 @@ function genOutdoors(W) {
   // the city's own beach pier rents boats too
   { const pier = W.world.places.find(r => r[0] === 'pier'); if (pier) { const yaw = pier[4] * Math.PI / 180; W.rentals.push({ id: 'city', name: 'Sunburn Beach Boat Rental', x: pier[1] - Math.sin(yaw) * 11, z: pier[3] - Math.cos(yaw) * 11, spawn: [pier[1] + Math.sin(yaw) * 16 + Math.cos(yaw) * 5, pier[3] + Math.cos(yaw) * 16 - Math.sin(yaw) * 5], yaw }); poi('cityboats', 'Sunburn Beach Boat Rental', pier[1], pier[3], '⛵', 'city', { known: 1 }); } }
 
+  genBay(W, put, door, poi, keep, shore, face);          // Banana Bay (bay.js)
+  placeNewVehicles(W); for (const r of W.world.places) if (r[8] && r[8].car && r[0].startsWith('veh_') && Math.max(Math.abs(r[1]), Math.abs(r[3])) > 540) keep(r[1], r[3], 6);          // the twenty new vehicles (vehicles2.js)
   // ---- vegetation: forests (pines up high, oaks and the odd banyan lower, palms on the beaches), bushes, boulders, grass, logs
   const near = (x, z) => { for (const c of clear) if (Math.hypot(x - c[0], z - c[1]) < c[2]) return true; return false; };
   const slope = (x, z) => Math.hypot(terrainH(x + 2, z) - terrainH(x - 2, z), terrainH(x, z + 2) - terrainH(x, z - 2)) / 4;
-  const ok = (x, z, h) => h > 0.9 && !near(x, z) && roadAt(x, z)[0] > 8.5 && !(x > -1335 && Math.abs(z - 180) < 18) && !(x < -1305 && x > -1382 && z > 150 && z < 212);
-  const regions = [[WILD.box[0] - 40, WILD.box[1] + 40, WILD.box[2] - 40, WILD.box[3] + 40, 'wild'], ...ISLANDS.map(I => [I.x - I.rx * 1.3, I.x + I.rx * 1.3, I.z - I.rz * 1.3, I.z + I.rz * 1.3, I.id])];
+  const ok = (x, z, h) => h > 0.9 && !near(x, z) && roadAt(x, z)[0] > 8.5 && !(inBayBox(x, z, 0) && Math.max(Math.abs(x) - 540, -z - 540, z - 540) < 30) && !(x > -1335 && Math.abs(z - 180) < 18) && !(x < -1305 && x > -1382 && z > 150 && z < 212);
+  const regions = [[WILD.box[0] - 40, WILD.box[1] + 40, WILD.box[2] - 40, WILD.box[3] + 40, 'wild'], [BAY.box[0] - 30, BAY.box[1] + 30, BAY.box[2] + 50, BAY.box[3] + 40, 'bay'], ...ISLANDS.map(I => [I.x - I.rx * 1.3, I.x + I.rx * 1.3, I.z - I.rz * 1.3, I.z + I.rz * 1.3, I.id])];
   for (const [x0, x1, z0, z1, rid] of regions) {
     if (rid === 'gull' || rid === 'cay') continue;
     const step = 11; for (let gx = x0; gx < x1; gx += step) for (let gz = z0; gz < z1; gz += step) {
@@ -252,15 +254,19 @@ function genOutdoors(W) {
       const x = gx + (r1 - 0.5) * 9, z = gz + (r2 - 0.5) * 9, h = terrainH(x, z); if (!ok(x, z, h) || h > 132) continue; const s = slope(x, z); if (s > 0.85) continue;
       const forest = sstep(-0.25, 0.35, fbm(x / 260 + 5, z / 260 - 2, 3)); let p = (0.1 + 0.72 * forest) * (h > 100 ? 0.45 : 1); if (rid === 'ruins') p = 0.62; if (rid === 'lighthouse') p *= 0.55; if (rid === 'skull') p *= 0.5; if (r3 > p) continue;
       const yaw = r1 * TAU, sc = 0.78 + r2 * 0.55; let aid;
-      if ((h < 4.5 && (rid !== 'wild' || wildCoast(x, z) > -110)) || rid === 'skull' || (rid === 'ruins' && r2 < 0.5)) aid = rid === 'skull' && r2 < 0.3 ? 'od_dead' : 'palm';
+      if (rid === 'bay') { const q = _hh(Math.round(x * 3), Math.round(z * 3)); aid = h < 2.4 || q < 0.16 ? 'palm' : h > 58 ? 'od_pine' + Math.floor(r2 * 3) : q < 0.42 ? 'tree_banyan' : q < 0.7 ? 'od_oak' + (q < 0.56 ? 0 : 1) : q < 0.82 ? 'palm' : 'od_banana' + Math.floor(r2 * 3); }
+      else if ((h < 4.5 && (rid !== 'wild' || wildCoast(x, z) > -110)) || rid === 'skull' || (rid === 'ruins' && r2 < 0.5)) aid = rid === 'skull' && r2 < 0.3 ? 'od_dead' : 'palm';
       else if (rid === 'ruins') aid = r2 < 0.8 ? 'tree_banyan' : 'od_oak0';
       else if (h > 104) aid = 'od_pine_snow'; else if (h > 62) aid = 'od_pine' + Math.floor(r2 * 3);
       else { const q = _hh(Math.round(x * 3), Math.round(z * 3)); aid = q < 0.56 ? 'od_pine' + Math.floor(r2 * 3) : q < 0.9 ? 'od_oak' + (q < 0.73 ? 0 : 1) : q < 0.95 ? 'od_dead' : 'tree_banyan'; }
-      put(aid, x, z, yaw, aid === 'tree_banyan' ? 0.7 + r2 * 0.3 : sc, { wt: aid === 'palm' ? 'palm' : aid === 'tree_banyan' ? 'banyan' : W.assets[aid].wt }); }
+      put(aid, x, z, yaw, aid === 'tree_banyan' ? 0.7 + r2 * 0.3 : sc, { wt: aid === 'palm' ? 'palm' : aid === 'tree_banyan' ? 'banyan' : W.assets[aid].wt }); if (rid === 'bay' && r3 < p * 0.6) put('od_fern' + (r1 < 0.5 ? 0 : 1), x + 2.2, z - 1.6, r2 * TAU, 0.9 + r1 * 0.6); }
     for (let gx = x0; gx < x1; gx += 9) for (let gz = z0; gz < z1; gz += 9) { const r1 = _hh(Math.round(gx) + 11, Math.round(gz) - 5), r2 = _hh(Math.round(gz) * 7, Math.round(gx) + 1);
       const x = gx + (r1 - 0.5) * 7, z = gz + (r2 - 0.5) * 7, h = terrainH(x, z); if (!ok(x, z, h) || h > 110) continue; const k = _hh(Math.round(x), Math.round(z) + 77);
-      if (k < 0.12) put('bush', x, z, r1 * TAU, 0.8 + r2 * 0.7); else if (k < 0.2 && h < 60) put('grass_clump', x, z, r2 * TAU, 0.8 + r1 * 0.5); else if (k < 0.215) put('od_boulder' + (r1 < 0.5 ? 0 : 1), x, z, r1 * TAU, 0.6 + r2 * 1.6); else if (k < 0.222) put('od_log', x, z, r2 * TAU, 0.8 + r1 * 0.4); }
+      if (rid === 'bay' && k < 0.16 && h > 1.5) put(k < 0.07 ? 'od_fern' + (r1 < 0.5 ? 0 : 1) : 'od_flowers' + Math.floor(r2 * 4), x, z, r1 * TAU, 0.8 + r2 * 0.6);
+      else if (k < 0.12) put('bush', x, z, r1 * TAU, 0.8 + r2 * 0.7); else if (k < 0.16 && h > 1.5 && h < 60) put('od_flowers' + Math.floor(r2 * 4), x, z, r1 * TAU, 0.8 + r2 * 0.5); else if (k < 0.2 && h < 60) put('grass_clump', x, z, r2 * TAU, 0.8 + r1 * 0.5); else if (k < 0.215) put('od_boulder' + (r1 < 0.5 ? 0 : 1), x, z, r1 * TAU, 0.6 + r2 * 1.6); else if (k < 0.222) put('od_log', x, z, r2 * TAU, 0.8 + r1 * 0.4);
+      else if (k > 0.96 && h > 0.2 && h < 1.6) put('od_reeds', x, z, r1 * TAU, 0.8 + r2 * 0.6); }
   }
+  natureCity(W, put);          // the city's own trees, flowers and reeds (bay.js)
 }
 
 // after the statics exist: mark the trees, build one merged far-forest mesh per render cell
@@ -329,7 +335,8 @@ class Wild {
     const N = g.npcs, add = (k, x, z, n, r) => { for (let i = 0; i < n; i++) { const rt = W.rigTypes[k]; if (!rt) return; const a = new NPC(g, rt, 'wild'); a.faction = k; a.wander = true;
       a.home = [x + (Math.random() - 0.5) * r, z + (Math.random() - 0.5) * r]; a.pos = [a.home[0], terrainH(a.home[0], a.home[1]), a.home[1]]; N.tintAnimal(a); N.animals.push(a); } };
     add('gator', -1012, -20, 2, 18); add('gator', -1150, -150, 1, 10); add('gator', -930, -300, 1, 12); add('raccoon', -1000, 20, 2, 30); add('raccoon', -1600, 210, 1, 20); add('raccoon', -1380, 190, 1, 20);
-    add('seagull', 1430, 150, 3, 40); add('seagull', 220, -1460, 3, 40); add('seagull', -282, -768, 4, 20); add('seagull', 652, 468, 2, 20); add('iguana', 780, -420, 4, 40); add('dog', -1160, 414, 1, 8); }
+    add('seagull', 1430, 150, 3, 40); add('seagull', 220, -1460, 3, 40); add('seagull', -282, -768, 4, 20); add('seagull', 652, 468, 2, 20); add('iguana', 780, -420, 4, 40); add('dog', -1160, 414, 1, 8);
+    add('seagull', -64, 1236, 3, 40); add('seagull', -190, 1166, 2, 30); add('iguana', -330, 980, 3, 70); add('raccoon', -140, 790, 2, 24); add('dog', -150, 772, 1, 8); add('gator', -300, 1100, 1, 14); }
   inWild(p) { return Math.abs(p[0]) > 565 || Math.abs(p[2]) > 565; }
   // ---------------------------------------------------------------- frame
   update(dt, input) { const g = this.g, p = g.player, W = this.W; this.t += dt; if (g.interiors && g.interiors.inside) { this.updateIdol(dt); return; }
