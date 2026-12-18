@@ -72,7 +72,31 @@ function buildRamps(W) {
     P.push([aid, R.x, 0, R.z, R.yaw * 180 / Math.PI, 1, null, null, { far: 1 }]);
     W.slopes.push(R);
   }
+  buildHwyJunction(W);
 }
+// The Skull Key highway (north-south, x = 240) stopped 17.5 m short of the east-west highway and the east-west deck's north
+// rail ran straight across where they meet: from the bridge you dropped through the gap, from the east-west highway you hit
+// a low wall where the map shows a junction. This fills the gap with a deck and opens the rail (openRampJoins swaps the two
+// segments' meshes and removes their north rail colliders; the pieces of rail either side of the opening are rebuilt here).
+const HWY_JUNCTION = { x: 240, z: 163.75, len: 17.5, hw: 7.5 };
+function buildHwyJunction(W) {
+  const J = HWY_JUNCTION, Wd = W.world, XN = Wd.hwy_ns_x ?? 240, ZE = Wd.hwy_ew_z ?? 180; if (XN !== 240 || ZE !== 180) return;
+  const b = new MeshBuilder(), cols = [], y = DECK_Y, hl = J.len / 2, hw = J.hw;
+  const road = [0.2, 0.2, 0.22], conc = [0.72, 0.7, 0.66], line = [0.92, 0.9, 0.8], yel = [0.95, 0.78, 0.2];
+  const quad = (a, c, d, e, n, col) => b.quad(b.vert(a, n, col), b.vert(c, n, col), b.vert(d, n, col), b.vert(e, n, col));
+  b.group('jn_road', { rough: 0.9 }); quad([-hw, y, -hl], [-hw, y, hl], [hw, y, hl], [hw, y, -hl], [0, 1, 0], road);
+  b.group('jn_conc', { rough: 0.85 }); quad([-hw, y - 1, -hl], [hw, y - 1, -hl], [hw, y - 1, hl], [-hw, y - 1, hl], [0, -1, 0], conc);
+  for (const s of [-1, 1]) { quad([s * hw, y - 1, -hl], [s * hw, y - 1, hl], [s * hw, y, hl], [s * hw, y, -hl], [s, 0, 0], conc);
+    OB.box(b, s > 0 ? hw - 0.5 : -hw, y, -hl, s > 0 ? hw : -hw + 0.5, y + 0.5, hl, conc); cols.push([s * (hw - 0.25), y, 0, 0.25, 0.45, hl, 'thin']); }
+  OB.box(b, -1.1, 0, -1.1, 1.1, y - 1, 1.1, conc); cols.push([0, (y - 1) / 2, 0, 1.1, (y - 1) / 2, 1.1, 'solid']);
+  cols.push([0, y - 1, 0, hw, 1, hl, 'solid']);
+  // the east-west highway's north rail, either side of the opening (z = 172.8 in the world)
+  const rz = 172.8 - J.z; for (const [x0, x1] of [[215 - J.x, -hw], [hw, 275 - J.x]]) { OB.box(b, x0, y, rz - 0.25, x1, y + 0.5, rz + 0.25, conc); cols.push([(x0 + x1) / 2, y, rz, (x1 - x0) / 2, 0.45, 0.25, 'thin']); }
+  b.group('jn_paint', { rough: 0.7 }); for (let z = -hl + 1; z < hl - 1; z += 6) { const z1 = Math.min(z + 3, hl - 0.5); quad([-0.1, y + 0.02, z], [-0.1, y + 0.02, z1], [0.1, y + 0.02, z1], [0.1, y + 0.02, z], [0, 1, 0], yel); }
+  for (const s of [-1, 1]) { const x = s * (hw - 1.0); quad([x - 0.08, y + 0.02, -hl], [x - 0.08, y + 0.02, hl], [x + 0.08, y + 0.02, hl], [x + 0.08, y + 0.02, -hl], [0, 1, 0], line); }
+  const m = b.build(W.R, 'hwy_junction', { icap: 2 }); W.meshes.hwy_junction = m;
+  W.assets.hwy_junction = { cols, bb: [[215 - J.x, 0, -hl], [275 - J.x, y + 1, rz + 0.5]], far: 1 };
+  W.world.places.push(['hwy_junction', J.x, 0, J.z, 0, 1, null, null, { far: 1 }]); W._hwyJunction = true; }
 // after the world's statics exist: open the highway's rail where each ramp's level stretch runs beside it, so you can cross
 function openRampJoins(W) {
   if (!W._hwyOpen) W._hwyOpen = {};
@@ -98,4 +122,8 @@ function openRampJoins(W) {
           W.addColliderWorld(c.cx + Math.cos(s.yaw) * sh, c.cy, c.cz - Math.sin(s.yaw) * sh, c.hx + R.hw, c.hy, c.hz, s.yaw, 'solid', s); } }
       const m = variant(sideLocal); if (m) s.mesh = m; W._hwyOpen[R.id] = (W._hwyOpen[R.id] || 0) + 1; }
   }
+  if (W._hwyJunction) for (const s of W.statics) { if (s.asset !== 'highway' || Math.abs(s.z - 180) > 1 || (s.x !== 230 && s.x !== 260 && Math.abs(s.x - 230) > 1 && Math.abs(s.x - 260) > 1)) continue;
+    const side = Math.sign(7 * Math.sin(s.yaw)) || 1;          /* the north edge (world z = 172.8) in the segment's own x */
+    for (const c of W.colliders.filter(c => c.owner === s)) if (c.kind === 'thin' && c.cz < s.z - 5) { c.active = false; W.hashRemove(c); }
+    const m = variant(side); if (m) s.mesh = m; W._hwyOpen.junction = (W._hwyOpen.junction || 0) + 1; }
 }

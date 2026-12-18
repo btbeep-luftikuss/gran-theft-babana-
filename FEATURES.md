@@ -99,3 +99,16 @@ the map and minimap, the phone (Journal tab), and the save file.
 - **Highway on-ramps.**
 - **Grass that parts as you walk through it** (Ghost of Tsushima, Breath of the Wild).
 - **A get-unstuck button** (most open-world games' "respawn at last safe position").
+
+## Phone, Online+, smarter people (added later)
+
+- GTA-style phone on Tab: 25 apps, contacts that deliver cars, boats and helicopters, taxi, lawyer, doctor, pizza,
+  texts and incoming calls, Gus's car exports, BANQ stock market, bank statement, radio with headphones, weather orders,
+  Trackify, Quick GPS, camera and gallery, Peel Snake, a dialer with cheat numbers, settings, phone calls between players.
+- Online+: emote wheel, quick chat, chat commands, crews, gifts, rescues, riding along, pings, shared world effects,
+  spectating, scoreboard, 18 online achievements, and 13 online game modes with lobby, invites, vote and podium.
+- People see, hear and remember you until they're knocked out; brave, snitch and scared reactions; warnings spread;
+  smarter fleeing and car dodging; orange map dots for people who remember you.
+- Animal Control teamwork: roles, interception, last-known-position search, radio calls, tackles, sidesteps, blocks.
+- Arrow keys, a controls menu, reworked rain, the highway junction joined up, sturdier walls for cars.
+

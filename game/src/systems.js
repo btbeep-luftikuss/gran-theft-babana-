@@ -59,7 +59,7 @@ class Systems {
     this.dropT += dt; if (this.dropT > 1) { this.dropT = 0; this.drops = this.drops.filter(d => !d.taken && d.t < 120); for (const d of this.drops) d.t += 1; }
     // tutorial beats
     if (this.tutorial === 0 && g.time > 4) { this.tutorial = 1; g.ui.say('Pockets', 'Port Mango. Sun, crime, and a whole lot of pockets. Let\'s get to work.', 4); }
-    if (this.tutorial === 1 && g.time > 9) { this.tutorial = 2; g.ui.toast('WASD move · Shift sprint (hold = gallop) · Space jump · run at walls to climb · R swings from lamps · Tab = phone', 8); }
+    if (this.tutorial === 1 && g.time > 9) { this.tutorial = 2; g.ui.toast('WASD or arrows move · Shift sprint (hold = gallop) · Space jump · run at walls to climb · R swings from lamps · Tab = phone', 8); }
     if (g.time - this.lastSave > 90) { this.lastSave = g.time; this.save(); }
     this.stats['best flow combo'] = Math.max(this.stats['best flow combo'], p.combo);
   }
@@ -163,7 +163,7 @@ class Systems {
   sellRemote(i) { const it = this.inventory[i]; if (!it) return; this.inventory.splice(i, 1); this.earn(this.bestPrice(it) * 0.7, 'courier pigeon sale'); }
   // ---------------------------------------------------------------- ransom
   makeRansomable(it) { const g = this.g; const r = { item: it, owner: OWNERS[Math.floor(Math.random() * OWNERS.length)], held: 0, offer: it.value * 0.6, base: g.skills.has('st_nego') ? 0.9 : 0.6, heat: 0, done: false, demanded: false, goons: false, baseId: null }; it.ransom = r; this.ransomRecords.push(r);
-    setTimeout(() => { if (!r.done) { g.ui.say(r.owner, `That ${it.name} is MINE. Name your price, ape. (Tab → RANSOM)`, 4); g.audio.play('ransom'); } }, 2500); }
+    setTimeout(() => { if (!r.done) { g.ui.say(r.owner, `That ${it.name} is MINE. Name your price, ape. (Tab → Ransom app)`, 4); g.audio.play('ransom'); } }, 2500); }
   ransomables() { return this.ransomRecords.filter(r => !r.done).map((r, idx) => Object.assign({}, r.item, { idx: this.ransomRecords.indexOf(r), ransom: r })); }
   ransomAction(idx, act) { const g = this.g; const r = this.ransomRecords[idx]; if (!r || r.done) return; const it = r.item;
     if (act === 'accept') { if (this.activeDrops.some(d => d.rec === r)) { g.ui.toast('Drop already arranged — check the map.'); return; } const drops = g.W.points.filter(p => p.type === 'drop'); const d = drops[Math.floor(Math.random() * drops.length)]; this.activeDrops.push({ x: d.x, z: d.z, name: d.name, rec: r }); g.ui.toast(`${r.owner}: "Meet my guy at ${d.name}. Bring the ${it.name}." (marked ◎ on the map)`, 5); g.audio.play('ransom'); }
@@ -269,7 +269,7 @@ class Missions {
         outro: ['Bandit Dupree', 'The Syndicate welcomes you. Don\'t touch my dumpster.'] }),
       mk({ id: 'm3', req: 'finish Trash Panda Pact', title: 'The Flamingo Handbag', desc: 'Steal something worth ransoming from Cul-de-Sac Estates, hide it, and make the owner pay.', reward: 600, available: g => g.missions.doneIds.has('m2'), intro: ['Lady Coo', 'The Flamingo Family keeps their handbags in the houses on the hill. Take one. Then make them beg. Coo.'],
         steps: [{ on: 'rob', test: d => d.type === 'house' || d.type === 'mansion', text: 'Burgle a house or mansion in Cul-de-Sac Estates (west). Hold E at the front door.', x: -330, z: -60 }, { on: 'stash', text: 'Get a ransomable item ($400+) and stash it in your treehouse so RetrievCo can\'t grab it off you.', x: -20, z: 40, y: 13.8 },
-          { on: 'hold', secs: 60, text: 'Keep it hidden for 60 seconds. The offer grows while you wait (Tab → RANSOM). Watch the heat.' }, { on: 'ransom_paid', text: 'Accept the offer, take the item to the drop point and collect.', marker: g => { const d = g.systems.activeDrops[0]; return d ? [d.x, d.z] : [-20, 40]; } }],
+          { on: 'hold', secs: 60, text: 'Keep it hidden for 60 seconds. The offer grows while you wait (Tab → Ransom app). Watch the heat.' }, { on: 'ransom_paid', text: 'Accept the offer, take the item to the drop point and collect.', marker: g => { const d = g.systems.activeDrops[0]; return d ? [d.x, d.z] : [-20, 40]; } }],
         outro: ['Pockets', 'Kidnapping is wrong. Bag-napping is a business model.'] }),
       mk({ id: 'm4', req: 'finish Trash Panda Pact', title: 'Stray Union Dues', desc: 'Big Mutt and Duchess are hungry. Hit the beach stalls and the pizza place, then deliver dinner to the dog park.', reward: 450, available: g => g.missions.doneIds.has('m2'), intro: ['Big Mutt', 'Kid. The Union\'s got pups to feed. Food, soft stuff, anything that smells like a Tuesday.'],
         steps: [{ on: 'inventory', n: 3, cat: 'food', text: 'Carry 3 food items (raid the stalls in Banyan Park, the pier, or rob a food shop).', x: 30, z: 21 }, { on: 'sell', test: d => d.faction === 'dog' || d.faction === 'cat', text: 'Deliver to the Stray Union at the dog park in the Estates.', x: -250, z: 60 }],

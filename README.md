@@ -46,7 +46,7 @@ type the same code. Friends need the game shared with them first (Share button o
 
 - Each player's monkey, its outfit, its moves (gallop, climb, swing, rolls, melee) and the car they drive are
   sent about ten times a second and smoothed 150 ms behind. Your car can bump into theirs.
-- Chat (T) shows a speech bubble over the speaker. Y waves. Name tags show wanted stars and who is IT.
+- Press O or click ONLINE on the title screen. Chat (T) shows a speech bubble over the speaker. Y waves. Name tags show wanted stars and who is IT.
 - PvP slaps and car knockdowns only happen when both players have PvP turned on.
 - In Banana Tag, whoever is IT wears a spinning golden banana. Touch another player to pass it on; you can't
   tag straight back for 3 seconds.
@@ -54,6 +54,54 @@ type the same code. Friends need the game shared with them first (Share button o
 - Traffic, pedestrians, Animal Control, money and missions stay local to each player.
 - Online play only works in the claude.ai version. Here on GitHub Pages, or opened as a plain file, the game plays
   solo and the online menu says so.
+
+## The phone, Online+, smarter people, rain and the highway junction
+
+**Phone (Tab).** A handset slides up in the corner and the game keeps running: WASD still moves you, the arrow keys,
+Enter and Backspace (or the mouse) work the phone. 25 apps over three home screens:
+
+- **Contacts.** Gus drops your last car on the road nearby ($150), Banana Cabs drives you to your waypoint, Lawyer Lou
+  makes Animal Control go away (for a fee), Doc Chimp heals you, Pizza Pal delivers, Gorilla Air lands a helicopter
+  behind you, Captain Coco leaves a boat (or a sub) at the nearest water, Bandit Dupree tips you off about a bank,
+  Bongo starts a fireworks party after dark, and 911 is a prank call that may or may not work. Online players are in
+  your contacts too: ring them and you both get each other on the GPS.
+- **Messages.** Contacts text you tips and job offers; contacts ring you now and then (Enter answers, Backspace
+  declines); missed calls become texts. An unread badge sits in the corner.
+- **Exports.** Gus has a list of three cars. Deliver them to Gus's Garage (🔧 on the map); dents lower the price,
+  a full list pays a bonus.
+- **BANQ** is a stock market whose prices react to what you do: rob a bank and MBNK drops, stunts lift Coconut Motors.
+- **Mango Bank** (cash, shares, statement), **Radio** (with headphones on foot), **Weather** (order sunshine or a storm),
+  **Trackify** (nearest stunt jump, graffiti spot, business, viewpoint, place), **Quick GPS** (nearest bank, shop,
+  fence, hideout, airfield...), **Camera** and **Gallery** (your photos), **Peel Snake** (a phone game), **Dialer**
+  (cheat numbers: 1-999 and the cheat word on a phone keypad, plus a few phone-only ones), **Settings** (wallpaper,
+  phone colour, ringtone, do not disturb, big phone), and Jobs, Fences, Ransom, Hideouts, Skills, Wardrobe, Journal,
+  Stats, Online, Controls and Help.
+
+**Online+ (O, or ONLINE on the title and pause menus).** Emote wheel (X), quick chat, /me /roll /coin, typing dots,
+mute, block, favourites, profile cards, name colours and titles, pings (Z), shared waypoints, off-screen arrows,
+crews with crew chat, gifts, rescues, riding in a friend's car, summon, a taxi call, a crew heist bonus, explosions,
+shots, horns, fireworks, graffiti and dropped cash that everyone sees, synced time and weather in private sessions,
+spectating, a scoreboard (hold L), stats and achievements. Games with a lobby, invites (J/K), a podium and prizes:
+races on 8 routes (streets, rally, coast, highway, air rings, regatta, on foot, to a waypoint), Banana Hunt, King of
+the Hill, Hide & Seek, Monkey Ball, Demolition Derby, Sumo, Slap Duel, Bounty, Stunt Challenge, Follow the Leader,
+Peel Fight, and a vote for the next game.
+
+**Smarter people.** People see (a cone in front of them, blocked by walls) and hear. They remember the monkey after it
+robs them, bumps them or does something they see, and keep remembering, even after they wander off and turn up again
+later, until something knocks them out (then they get up with no idea who you are). When they spot you again the brave
+ones come at you swinging a handbag (dash through it for a perfect dodge), the snitches phone it in, the scared ones run
+and warn everyone near them. People who remember you guard their pockets and show as orange dots on the map. Everyone
+runs away smarter (away from walls and traffic) and dives out of the way of cars earlier.
+
+**Smarter Animal Control.** Officers work as a team: a chaser, a flanker and one who runs to where you're going. They
+radio your last known position and search there when they lose you, dive-tackle you when you run, sidestep when you
+aim the slingshot at them, and sometimes block a slap and shove you back (dash through, counter, or hit them from behind).
+
+**Also:** arrow keys move you like WASD (and drive), a CONTROLS menu on the title and pause screens, new rain (fine
+streaks over the picture, drops you move through, splashes, none indoors or under a bridge), and the highway junction:
+the Skull Key highway used to stop 17 m short of the east-west highway with a wall across the join. It now has a deck and
+an opening, so you can drive from one highway onto the other. Car collisions with low walls push back instead of lifting
+the car over them.
 
 ## Banana Bay, the new coast, windows and 20 vehicles
 

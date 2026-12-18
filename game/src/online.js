@@ -9,7 +9,7 @@
 'use strict';
 
 const NET_HZ = 10, NET_DELAY = 0.15;          // send rate; how far behind real time remote players are drawn (smooths jitter)
-const cleanText = (s, n) => String(s == null ? '' : s).replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g, '').slice(0, n || 120);
+const cleanText = (s, n) => String(s == null ? '' : s).replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g, '').replace(/</g, '‹').replace(/>/g, '›').replace(/&/g, '＆').replace(/"/g, '″').slice(0, n || 120);   // other players' text can end up in HTML: no tags, ever
 
 class RemotePlayer {
   constructor(on, peer) { const g = on.g; this.on = on; this.g = g; this.peer = peer.peer; this.by = peer.by; this.guest = !!peer.guest;
@@ -133,7 +133,7 @@ class Online {
       r.label.style.display = ''; r.label.style.transform = `translate(${Math.round(s[0])}px, ${Math.round(s[1])}px) translate(-50%, -100%) scale(${clamp(30 / d, 0.6, 1.1).toFixed(2)})`; } }
   renderChat() { const now = Date.now(); this.log.textContent = ''; for (const c of this.chat) { if (now - c.t > 30000) continue; const row = document.createElement('div'), b = document.createElement('b'); b.textContent = c.who + ': '; row.appendChild(b); row.appendChild(document.createTextNode(c.text)); this.log.appendChild(row); } }
   renderHud() { const n = this.remotes.size, s = this.status, t = s === 'online' ? `● ONLINE${this.sessionName ? ' · ' + this.sessionName : ''} · ${n} other${n === 1 ? '' : 's'} here` : s === 'connecting' ? '○ connecting…' : '○ offline';
-    const tag = this.opts.tag ? (this.it ? ` · 🍌 YOU'RE IT (${Math.floor(this.itT)} s)` : ` · tag: ${Math.floor(this.tagScore)} s free`) : ''; const html = t + tag + (s === 'online' ? ' <span class="dim">· O menu · T chat · Y wave</span>' : s === 'offline' ? ' <span class="dim">· O</span>' : '');
+    const tag = this.opts.tag ? (this.it ? ` · 🍌 YOU'RE IT (${Math.floor(this.itT)} s)` : ` · tag: ${Math.floor(this.tagScore)} s free`) : ''; const html = t + tag + (s === 'online' ? ' <span class="dim">· O menu · T chat · X emotes · Z ping · L scores</span>' : s === 'offline' ? ' <span class="dim">· O</span>' : '');
     if (html !== this.hudHtml) { this.hudHtml = html; this.hud.innerHTML = html; this.hud.className = 'ui ' + s; } if (this.chat.length) this.renderChat(); }
   markers() { const out = []; for (const r of this.remotes.values()) out.push({ x: r.p.pos[0], z: r.p.pos[2], col: r.last && r.last.it ? '#ffd700' : '#ff5ad0', icon: '●', label: r.name(), big: true }); return out; }
   toast(t) { this.g.ui.toast(t, 3); }

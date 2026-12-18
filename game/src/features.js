@@ -40,7 +40,8 @@ class Features {
       b.group('od_red', { double: true, rough: 0.6 }); for (let i = 0; i < 5; i++) { const z = i * 2 + 0.5; OB.box(b, -2.4, z / L * H + 0.01, z, 2.4, z / L * H + 0.05, z + 0.25, [0.9, 0.85, 0.2]); } });
     add('od_gate', b => { b.group('od_gate', { double: true, rough: 0.3, em: [0.2, 0.9, 1, 3] }); for (const x of [-5, 5]) OB.box(b, x - 0.2, 0, -0.2, x + 0.2, 5, 0.2, [0.3, 0.9, 1]); OB.box(b, -5, 4.8, -0.15, 5, 5.2, 0.15, [0.3, 0.9, 1]); }, { noShadow: true });
     add('od_leaf', b => { odg(b, 'leaf'); OB.blob(b, 0, 0, 0, 1.5, 0.12, 0.8, [0.3, 0.6, 0.2], 3, 0.1, 3, 10); odg(b, 'bark'); OB.tube(b, [0, -0.05, -0.9], [0, -0.1, 1.0], 0.04, 0.03, 4, [0.4, 0.5, 0.2]); });
-    add('od_rain', b => { b.group('od_rainm', { rough: 0.4, em: [0.55, 0.65, 0.8, 0.6] }); OB.box(b, -0.009, 0, -0.009, 0.009, 1.4, 0.009, [0.75, 0.82, 0.95]); }, { noShadow: true, icap: 1024 });
+    add('od_rain', b => { b.group('od_rainm', { rough: 0.2, em: [0.5, 0.56, 0.66, 0.06] }); OB.box(b, -0.006, 0, -0.006, 0.006, 0.55, 0.006, [0.62, 0.68, 0.78]); }, { noShadow: true, icap: 1400 });
+    add('od_splash', b => { b.group('od_splashm', { rough: 0.15, em: [0.6, 0.66, 0.75, 0.04] }); for (let k = 0; k < 6; k++) { const a = k / 6 * TAU, c = Math.cos(a), s = Math.sin(a); OB.box(b, c * 0.07 - 0.012, 0, s * 0.07 - 0.012, c * 0.07 + 0.012, 0.05 + (k % 2) * 0.03, s * 0.07 + 0.012, [0.78, 0.84, 0.92]); } }, { noShadow: true, icap: 256 });
     [[1, 0.3, 0.3], [0.3, 1, 0.5], [0.4, 0.6, 1], [1, 0.9, 0.3], [1, 0.4, 1]].forEach((c, k) => add('od_spark' + k, b => { b.group('od_spark' + k, { rough: 0.3, em: [...c, 6] }); OB.cyl(b, 0, 0, -0.5, 0, 0, 0.5, 4, c); OB.cyl(b, 0, 0, 0, 0.5, 0.5, 0, 4, c); }, { noShadow: true, icap: 128 }));
   add('od_bobber', b => { b.group('od_red', { rough: 0.5 }); OB.blob(b, 0, 0.06, 0, 0.08, 0.08, 0.08, [0.9, 0.1, 0.1], 1, 0, 3, 6); odg(b, 'paint'); OB.blob(b, 0, 0.13, 0, 0.05, 0.03, 0.05, [1, 1, 1], 2, 0, 3, 6); });
     add('od_tag', b => { b.group('od_tagm', { double: true, rough: 0.5, em: [1, 0.85, 0.2, 2.2] }); OB.box(b, -0.9, -0.55, 0, 0.9, 0.55, 0.03, [1, 0.8, 0.15]); b.group('od_tagd', { double: true, rough: 0.6, em: [1, 0.25, 0.6, 2.2] });
@@ -88,7 +89,7 @@ class Features {
     this.updateWeather(dt); this.updateDay(); this.updateFireworks(dt); this.updateBigfoot(dt);
     if (g.interiors && g.interiors.inside) { this.renderHud(); return; }
     this.updateMoves(dt, input); this.updateZip(dt, input); this.updatePeels(dt);
-    if (p.vehicle) this.updateDriving(dt, input); else { this.drift = null; if (this.radio) this.setRadio(0, true); }
+    if (p.vehicle) this.updateDriving(dt, input); else { this.drift = null; if (this.radio && !this.headphones) this.setRadio(0, true); }
     this.updateRace(dt); this.updateJob(dt, input); this.updateFishing(dt, input); this.updateRadio();
     if (input.pressed && input.pressed.KeyB) this.startActivity();
     if (input.pressed && input.pressed.KeyR && p.vehicle) this.setRadio((this.radio + 1) % STATIONS.length);
@@ -263,10 +264,21 @@ class Features {
     if (!race && p.vehicle) for (const T of this.trials) if (near(T.start[0], T.start[1], 200)) R.push(W.meshes.od_gate, M4.trs([T.start[0], terrainH(T.start[0], T.start[1]), T.start[1]], T.start[2] + Math.PI / 2, 1), null, null, 1);
     if (this.job && this.job.to) { const q = this.job.to; R.push(W.meshes.od_beacon, M4.trs([q[0], terrainH(q[0], q[1]) + 3 + Math.sin(t * 3) * 0.3, q[1]], t * 2, 2.5), null, null, 1); }
     // rain around the camera
-    const w = this.weather.w; if (w > 0.55) { const n = Math.round((w - 0.55) * 2000), m = W.meshes.od_rain; for (let i = 0; i < n; i++) { const a = _hh(i, 7) * TAU, r = 1.5 + _hh(i, 3) * 22, fall = (t * 14 + _hh(i, 11) * 20) % 20; R.push(m, M4.trs([eye[0] + Math.sin(a) * r, eye[1] + 10 - fall, eye[2] + Math.cos(a) * r], 0, 1), null, null, 1); } }
+    this.drawRain(R, W, eye, t);
     if (this.fireworks && this.fireworks.bursts) for (const b of this.fireworks.bursts) { const k = b.t / 2.2, m = W.meshes['od_spark' + (b.ci || 0)]; for (let i = 0; i < 28; i++) { const a = i / 28 * TAU * 3, e = ((i % 7) / 6 - 0.5) * 2.4, r = 3 + b.t * 11 * (1 - b.t * 0.12); R.push(m, M4.trs([b.x + Math.cos(a) * Math.cos(e) * r, b.y + Math.sin(e) * r - b.t * b.t * 1.4, b.z + Math.sin(a) * Math.cos(e) * r], a, 1.1 * (1 - k * 0.8)), null, null, 1); } }
     if (this.bigfoot) this.bigfoot.rig.draw(R);
     if (this.goldT > 0) for (const it of W.pickups) if (!it.taken && it.kind === 'goldbanana') R.push(W.meshes.od_beacon, M4.trs([it.x, it.y + 6 + Math.sin(t * 2) * 0.5, it.z], t, 3), null, null, 1); }
+  // rain: the streaks live in the final image (engine uRain); here a few hundred world drops that stay put in the world (so you move
+  // through them), slanted by the wind, and splashes on the ground. None indoors, and only distant rain under a roof or a bridge.
+  drawRain(R, W, eye, t) { const g = this.g, w = this.weather.w, inside = g.interiors && g.interiors.inside; const k = w > 0.5 && !inside ? Math.min(1, (w - 0.5) / 0.4) : 0;
+    this.coverT = (this.coverT || 0) - 1; if (this.coverT <= 0 && k > 0) { this.coverT = 10; const top = W.groundAt(eye[0], eye[2], eye[1] + 60, 0, []).y; this.covered = top > eye[1] + 1.2; }
+    const cov = k > 0 && this.covered, storm = this.weather.kind === 'storm'; R.rain = k * (cov ? 0.25 : 1) * (storm ? 1 : 0.75); R.rainT = t; const wind = storm ? 0.32 : 0.16; R.rainSlant = 0.06 + wind * 0.5;
+    if (k <= 0) return; const S = 26, n = Math.round(k * (storm ? 420 : 300)), m = W.meshes.od_rain, wx = wind, wz = wind * 0.4, fallV = 11, tilt = M4.rotXYZ(wz, 0, -wx);
+    for (let i = 0; i < n; i++) { const hy = _hh(i, 11); let x = _hh(i, 7) * S, z = _hh(i, 3) * S; x = eye[0] + (((x - eye[0]) % S) + S * 1.5) % S - S / 2; z = eye[2] + (((z - eye[2]) % S) + S * 1.5) % S - S / 2;
+      const dx = x - eye[0], dz = z - eye[2], d2 = dx * dx + dz * dz; if (d2 < 16 || (cov && d2 < 64)) continue; const ph = (t * fallV / 18 + hy) % 1, y = eye[1] + 9 - ph * 18;
+      R.push(m, M4.mul(M4.trs([x + wx * ph * 6, y, z + wz * ph * 6], 0, 1), tilt), null, null, 1); }
+    const sp = W.meshes.od_splash, per = 0.45; for (let i = 0, ns = Math.round(n * 0.12); i < ns; i++) { const u = t / per + _hh(i, 13), ph = u % 1, cyc = Math.floor(u), a = _hh(i * 31 + cyc, 5) * TAU, r = 1.5 + Math.sqrt(_hh(i * 17 + cyc, 9)) * 13;
+      if (cov && r < 8) continue; const x = eye[0] + Math.sin(a) * r, z = eye[2] + Math.cos(a) * r, y = terrainH(x, z); if (y < W.waterLevelAt(x, z) - 0.05 || Math.abs(y - eye[1]) > 12) continue; R.push(sp, M4.trs([x, y + 0.02, z], a, [0.5 + ph * 1.6, 1 - ph, 0.5 + ph * 1.6]), null, null, 1); } }
   lights(pp, night, out) { if (this.fireworks && this.fireworks.bursts) for (const b of this.fireworks.bursts.slice(-2)) out.push({ x: b.x, y: b.y, z: b.z, r: 120, c: b.c.map(v => v * 3 * (1 - b.t / 2.2)), d: Math.hypot(b.x - pp[0], b.z - pp[2]) }); }
   markers() { const out = [], s = this.state; out.push({ x: this.groomer.x, z: this.groomer.z, col: '#ff9ad8', icon: '✂', label: 'Fluff & Buff Groomer' });
     for (const b of this.biz) out.push({ x: b.x, z: b.z, col: s.owned[b.id] ? '#7dff9a' : '#c0ffd0', icon: '$', label: (s.owned[b.id] ? 'Your business: ' : 'For sale: ') + b.name });

@@ -133,7 +133,7 @@ class Vehicle {
     // two big spheres down the middle plus four small ones at the corners, so noses and tails can't slide into walls or other cars
     const rx = f[2], rz = -f[0], probes = this._probes || (this._probes = [[-0.6, 0, r], [0.6, 0, r], [0.97, 0.88, 0.22], [0.97, -0.88, 0.22], [-0.97, 0.88, 0.22], [-0.97, -0.88, 0.22]]);
     for (const [kk, ss, pr] of probes) { const ox = f[0] * s.len * kk + rx * s.wid * ss, oz = f[2] * s.len * kk + rz * s.wid * ss;
-      const c = [this.pos[0] + ox, this.pos[1] + 0.7, this.pos[2] + oz]; const b0 = c[0], b2 = c[2]; const nc = this.contacts.length;
+      const c = [this.pos[0] + ox, this.pos[1] + 0.5, this.pos[2] + oz];          /* below a highway parapet's top, so a head-on hit pushes back instead of lifting the car over it */ const b0 = c[0], b2 = c[2]; const nc = this.contacts.length;
       this.g.W.resolveSphere(c, pr, this.tmp, this.contacts, this, this.air ? null : this.pos[1] + 0.3); const dx = c[0] - b0, dz = c[2] - b2; const L = Math.hypot(dx, dz); if (L < 1e-5) continue;
       const nx = dx / L, nz = dz / L; this.pos[0] += dx; this.pos[2] += dz;
       let other = null; for (let qi = nc; qi < this.contacts.length; qi++) { const o = this.contacts[qi].col && this.contacts[qi].col.vehicle; if (o && o !== this) { other = o; break; } }          /* no per-probe arrays */

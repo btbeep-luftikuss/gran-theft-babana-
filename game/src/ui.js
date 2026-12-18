@@ -34,7 +34,7 @@ class UI {
     const g = this.g;
     if (i.esc) { if (g.mode !== 'play') this.closeAll(); else { g.paused = !g.paused; this.el.pause.style.display = g.paused ? '' : 'none'; if (g.paused) this.renderPause(); g.input.wantLock = !g.paused; if (g.paused) document.exitPointerLock(); } return; }
     if (g.paused) return;
-    if (i.phone) { if (g.mode === 'phone') this.closeAll(); else this.open('phone'); return; }
+    if (i.phone) { if (g.mode === 'phone') this.closeAll(); else if (g.mode === 'play' && g.phone) g.phone.toggle(); else this.open('phone'); return; }
     if (i.online) { if (g.mode === 'online') this.closeAll(); else this.open('online'); return; }
     if (i.chat && g.mode === 'play' && g.online) { g.online.openChat(); return; } if (i.wave && g.mode === 'play' && g.online) g.online.wave();
     if (i.map) { if (g.mode === 'map') this.closeAll(); else this.open('map'); return; }
@@ -55,6 +55,8 @@ class UI {
     switch (act) {
       case 'resume': this.closeAll(); break;
       case 'unstuck': this.closeAll(); if (g.unstuck) g.unstuck.go(); break;
+      case 'online_open': this.open('online'); break;
+      case 'controls': if (typeof showControls === 'function') showControls(true); break;
       case 'save': S.save(); this.toast('Game saved.'); break;
       case 'newgame': this.confirmNew = true; this.renderPause(); break;
       case 'newgame_yes': this.confirmNew = false; this.el.pause.innerHTML = '<div class="panel"><h1>STARTING OVER…</h1></div>'; g.newGame(); break;
@@ -291,13 +293,13 @@ class UI {
         <div class="row"><b>CLIMB</b> run or jump into any building, container, tree or pillar and hold toward it · WASD moves on the wall · Space wall-jumps · running along a wall at speed = wall-run · near the top you scramble over automatically · grip drains while climbing</div>
         <div class="row"><b>STEAL</b> E behind a pedestrian = pickpocket · E at a shop door = rob the till (go loud!) · E at a delivery truck / mansion / warehouse door · E on a parked car = hotwire · E on loose items = grab · F = act like a normal monkey (Animal Control and pedestrians lose interest)</div>
         <div class="row"><b>FIGHT</b> Left click = melee combo (3rd hit tail whip) · click while falling = dive kick · Right click = aim slingshot, left click fires · 1-5 ammo · G = pick up / throw cones, bins, coconuts</div>
-        <div class="row"><b>EMPIRE</b> Tab = phone (missions, ransom calls, market, hideouts, skills, look) · M = map + fast travel · P = photo mode · V = enter/exit vehicles · H = hide HUD · Esc = pause</div>
+        <div class="row"><b>EMPIRE</b> Tab = phone (contacts, texts, jobs, GPS, stocks, exports, ransom, market, hideouts, skills, look...) · M = map + fast travel · P = photo mode · V = enter/exit vehicles · H = hide HUD · Esc = pause</div>
         <div class="row dim small">Capture level: Animal Control sends vans, wranglers with catch poles and net launchers, dart drones and the Containment Unit. Lose them (hide in a hideout, blend in with F, or out-climb them) and the paws fade. Get caught and you wake up at the pound minus your loose loot.</div>`; break;
     }
     this.el.phone.innerHTML = `<div class="phonetop">📱 <b>POCKETS' PHONE</b> <span class="dim">[Tab] close · [A/D] tabs · [W/S] rows · [E] select</span></div><div class="tabs">${tabs}</div><div class="body">${body}</div>`;
     const selRow = this.el.phone.querySelector('.row.sel'); if (selRow) selRow.scrollIntoView({ block: 'nearest' }); }
   renderPause() { const g = this.g; this.el.pause.innerHTML = `<div class="panel"><h1 style="font-size:27px">GRAN THEFT BANANA</h1><div class="dim">Paused · Port Mango</div>
-    <div class="btn big" data-act="resume">RESUME</div><div class="btn big" data-act="save">SAVE GAME</div><div class="btn big" data-act="unstuck">GET UNSTUCK</div><div class="btn big" data-act="settings">SETTINGS · ${(g.settings ? g.settings.preset : 'high').toUpperCase()}</div><div class="btn big" data-act="volume">SOUND: ${g.audio.vol > 0.1 ? 'ON' : 'OFF'}</div>${this.confirmNew ? '<div class="row warn" style="margin:10px 0 4px">Start over? Your cash, hideouts and progress will be wiped.</div><div class="btn big warn" data-act="newgame_yes">YES, START OVER</div><div class="btn big" data-act="newgame_no">NO, KEEP PLAYING</div>' : '<div class="btn big warn" data-act="newgame">NEW GAME</div>'}
+    <div class="btn big" data-act="resume">RESUME</div><div class="btn big" data-act="save">SAVE GAME</div><div class="btn big" data-act="online_open">ONLINE</div><div class="btn big" data-act="controls">CONTROLS</div><div class="btn big" data-act="unstuck">GET UNSTUCK</div><div class="btn big" data-act="settings">SETTINGS · ${(g.settings ? g.settings.preset : 'high').toUpperCase()}</div><div class="btn big" data-act="volume">SOUND: ${g.audio.vol > 0.1 ? 'ON' : 'OFF'}</div>${this.confirmNew ? '<div class="row warn" style="margin:10px 0 4px">Start over? Your cash, hideouts and progress will be wiped.</div><div class="btn big warn" data-act="newgame_yes">YES, START OVER</div><div class="btn big" data-act="newgame_no">NO, KEEP PLAYING</div>' : '<div class="btn big warn" data-act="newgame">NEW GAME</div>'}
     <div class="small dim">Made with AssetForge · no guns were modelled in the making of this game</div></div>`; }
   static FILTERS = ['none', 'sepia(0.6) contrast(1.1)', 'saturate(1.8) contrast(1.15)', 'grayscale(1) contrast(1.3)', 'hue-rotate(300deg) saturate(1.4) contrast(1.1)'];
   applyFilter() { this.g.canvas.style.filter = this.g.mode === 'photo' ? UI.FILTERS[this.photoFilter] || 'none' : 'none'; const names = ['Natural', 'Vice Sepia', 'Neon Pop', 'Noir', 'Mango Dream']; if (this.g.mode === 'photo') this.toast('Filter: ' + names[this.photoFilter], 1.2); }

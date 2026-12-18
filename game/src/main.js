@@ -4,7 +4,7 @@
 class Input {
   constructor(canvas) {
     this.keys = {}; this.pressed = {}; this.released = {}; this.mouse = { dx: 0, dy: 0, wheel: 0, l: false, r: false, lp: false, rp: false, lr: false }; this.locked = false; this.canvas = canvas; this.enabled = true;
-    addEventListener('keydown', e => { if (e.repeat || (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))) return; this.keys[e.code] = true; this.pressed[e.code] = true; if (['Space', 'Tab', 'KeyF', 'KeyQ', 'KeyE'].includes(e.code)) e.preventDefault(); });
+    addEventListener('keydown', e => { if (e.repeat || (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))) return; this.keys[e.code] = true; this.pressed[e.code] = true; if (['Space', 'Tab', 'KeyF', 'KeyQ', 'KeyE', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Backspace'].includes(e.code)) e.preventDefault(); });
     addEventListener('keyup', e => { this.keys[e.code] = false; this.released[e.code] = true; });
     addEventListener('mousemove', e => { if (this.locked || (this.wantLock && this.enabled && (e.target === canvas || !e.target.closest || !e.target.closest('.ui')))) { this.mouse.dx += e.movementX || 0; this.mouse.dy += e.movementY || 0; } });
     addEventListener('mousedown', e => { if (e.target.closest && e.target.closest('.ui')) return; if (e.button === 0) { this.mouse.l = true; this.mouse.lp = true; } if (e.button === 2) { this.mouse.r = true; this.mouse.rp = true; } });
@@ -18,7 +18,7 @@ class Input {
   }
   frame() { // -> snapshot for this frame
     const k = this.keys, p = this.pressed, r = this.released;
-    const s = { x: (k.KeyD ? 1 : 0) - (k.KeyA ? 1 : 0), z: (k.KeyW ? 1 : 0) - (k.KeyS ? 1 : 0), sprint: !!k.ShiftLeft || !!k.ShiftRight, jump: !!k.Space, jumpPressed: !!p.Space, jumpReleased: !!r.Space,
+    const ar = !this.arrowsBusy, s = { x: (k.KeyD || ar && k.ArrowRight ? 1 : 0) - (k.KeyA || ar && k.ArrowLeft ? 1 : 0), z: (k.KeyW || ar && k.ArrowUp ? 1 : 0) - (k.KeyS || ar && k.ArrowDown ? 1 : 0), sprint: !!k.ShiftLeft || !!k.ShiftRight, jump: !!k.Space, jumpPressed: !!p.Space, jumpReleased: !!r.Space,
       crouch: !!k.ControlLeft || !!k.KeyC, crouchPressed: !!p.ControlLeft || !!p.KeyC, dashPressed: !!p.KeyQ, swingPressed: !!p.KeyR, interact: !!p.KeyE, interactHeld: !!k.KeyE, throwPressed: !!p.KeyG, blendPressed: !!p.KeyF,
       meleePressed: this.mouse.lp, aim: this.mouse.r, aimPressed: this.mouse.rp, fire: this.mouse.lp, phone: !!p.Tab, map: !!p.KeyM, online: !!p.KeyO, chat: !!p.KeyT, wave: !!p.KeyY, photo: !!p.KeyP, vehicle: !!p.KeyV, esc: !!p.Escape, mdx: this.mouse.dx, mdy: this.mouse.dy, wheel: this.mouse.wheel,
       num: [1, 2, 3, 4, 5].find(n => p['Digit' + n]) || 0, pressed: p, keys: k, enter: !!p.Enter, horn: !!k.KeyH, brake: !!k.Space, hud: !!p.KeyH };
@@ -111,7 +111,7 @@ class Game {
     if (this.ctxLost) return;
     if (this.settings && this.settings.skip(now)) return;          // the frame-rate cap
     const real = (now - this.last) / 1000; if (this.settings) this.settings.frame(now, real); let dt = Math.min(window.__slow ? 0.25 : 0.05, Math.max(0, real)); this.last = now; this.frames++; this.fps = lerp(this.fps, 1 / Math.max(real, 1e-3), 0.05);
-    let input; try { input = this.input.frame(); } catch (e) { return; } window.__frames = this.frames;
+    let input; try { input = this.input.frame(); } catch (e) { return; } window.__frames = this.frames; this.lastInput = input;
     if (this.frames > 2 && !this.audio.ctx && (input.jumpPressed || input.meleePressed || input.interact || this.input.locked)) this.safe('audio', () => this.audio.init());
     this.safe('ui.input', () => this.ui.handleInput(input));
     if (!this.started) { this.titleT = (this.titleT || 0) + dt; this.time += dt; this.cam.cinematic(this.titleT); this.safe('anim', () => this.player.animate(dt, input)); this.safeRender(0); return; }
@@ -135,6 +135,7 @@ class Game {
     this.safe('props', () => this.props.update(dt));
     this.safe('features', () => { this.features.update(dt, input); this.features.postPlayer(dt); });
     this.safe('online', () => { this.online.update(dt); this.online.postPlayer(dt); });
+    this.safe('phone', () => { if (typeof Phone !== 'undefined') (this.phone || (this.phone = new Phone(this))).update(dt, input); });
     this.safe('destruct', () => { if (this.destruct) this.destruct.update(dt); });
     this.safe('grass', () => { if (this.grass) this.grass.update(dt); }); this.safe('unstuck', () => { if (this.unstuck) this.unstuck.update(dt, input); });
     this.guardPlayer();
@@ -142,7 +143,7 @@ class Game {
     this.safe('ui', () => this.ui.update(dt, input));
     this.safeRender(dt);
   }
-  safeRender(dt) { this.frameDt = dt; try { this.render(dt); } catch (e) { const k = 'render: ' + (e && e.message); const n = (this.errs.get(k) || 0) + 1; this.errs.set(k, n); if (n === 1) console.error('[recovered] ' + k, e); } }
+  safeRender(dt) { if (window.__noRender) return;          /* test harness: logic only */ this.frameDt = dt; try { this.render(dt); } catch (e) { const k = 'render: ' + (e && e.message); const n = (this.errs.get(k) || 0) + 1; this.errs.set(k, n); if (n === 1) console.error('[recovered] ' + k, e); } }
   // keep the player (and the camera) out of NaN land and out of the void
   guardPlayer() { const p = this.player, ok = v => v.every(Number.isFinite);
     if (!ok(p.pos) || !ok(p.vel) || p.pos[1] < -60) {
@@ -195,7 +196,7 @@ class Game {
     const R = this.R, W = this.W, cam = this.cam, outW = this.canvas.width, outH = this.canvas.height;
     const rs = this.resScale = this.renderScale(); R.furQuality = [1, 0.7, 0.6, 0.45][this.autoLevel || 0] * (R.furBase ?? 1);
     R.ensureTargets(Math.max(320, Math.round(outW * rs)), Math.max(180, Math.round(outH * rs)));
-    skyRig(this.dayTime, R.light); if (this.features) this.features.applyWeather(R.light); if (typeof underwaterLight === 'function') underwaterLight(this, R.light); R.time = this.time;
+    skyRig(this.dayTime, R.light); if (this.features) this.features.applyWeather(R.light); if (typeof underwaterLight === 'function') underwaterLight(this, R.light); R.time = this.time; R.rain = 0;          /* features.drawRain sets it again when it rains outdoors */
     R.pointLights = this.collectLights();
     const near = 0.25, far = 2500;
     const V = cam.view(), P = M4.persp(cam.fov, outW / outH, near, far), VP = M4.mul(P, V);

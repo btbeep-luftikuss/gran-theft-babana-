@@ -584,9 +584,18 @@ precision highp float; in vec2 vUV;
 uniform sampler2D uColor; uniform sampler2D uBloom; uniform sampler2D uAO; uniform sampler2D uShafts;
 uniform float uExposure; uniform float uBloomStr; uniform float uAOStr; uniform float uVig; uniform float uGrain; uniform float uTime; uniform float uSat; uniform float uContrast;
 uniform vec3 uShadowTint; uniform vec3 uHighTint; uniform float uCA; uniform vec2 uRes; uniform int uUseAO; uniform int uUseShafts; uniform int uFilter;
+uniform float uRain; uniform float uRainSlant; uniform float uRainT;
 out vec4 o;
 vec3 aces(vec3 x) { const float a = 2.51, b = 0.03, c = 2.43, d = 0.59, e = 0.14; return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0); }
 float h12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+// rain: thin falling streaks in a few depth layers (near = big and fast; far = fine), slanted by the wind
+float rainLayer(vec2 q, float sc, float sp, float seed, float dens) {
+  vec2 p = vec2(q.x * sc, q.y * sc * 0.16 + uRainT * sp); vec2 id = floor(p), f = fract(p);
+  float r = h12(id + seed); float on = step(r, dens);
+  float x = 0.15 + 0.7 * h12(id + seed + 7.13), w = 0.05 + 0.05 * h12(id + seed + 3.7);
+  float len = 0.35 + 0.4 * h12(id + seed + 1.9), y0 = h12(id + seed + 5.3) * (1.0 - len);
+  float a = smoothstep(w, 0.0, abs(f.x - x)) * smoothstep(y0, y0 + len * 0.3, f.y) * smoothstep(y0 + len, y0 + len * 0.6, f.y);
+  return a * on; }
 void main() {
   vec2 q = vUV - 0.5; float r2 = dot(q, q);
   vec2 ca = q * uCA * r2;
@@ -605,6 +614,11 @@ void main() {
   else if (uFilter == 2) { c = pow(c, vec3(0.9)); c = mix(vec3(dot(c, vec3(0.33))), c, 1.6); }
   else if (uFilter == 3) { float g = dot(c, vec3(0.3, 0.59, 0.11)); c = vec3(smoothstep(0.05, 0.95, g)); }
   else if (uFilter == 4) { c = c * vec3(1.05, 0.9, 1.1) + vec3(0.06, 0.0, 0.08) * (1.0 - l); }
+  if (uRain > 0.001) { vec2 rq = vec2(vUV.x * uRes.x / uRes.y, vUV.y); rq.x += rq.y * uRainSlant;
+    float st = rainLayer(rq, 34.0, 1.9, 1.0, 0.32) * 0.55 + rainLayer(rq + 0.37, 62.0, 2.6, 4.0, 0.38) * 0.42 + rainLayer(rq + 0.71, 110.0, 3.4, 9.0, 0.36) * 0.16;
+    float lit = 0.12 + 0.88 * smoothstep(0.02, 0.75, l);
+    c = mix(c, vec3(0.78, 0.83, 0.9) * lit, clamp(st * uRain, 0.0, 0.6));
+    c = mix(c, c * vec3(0.93, 0.95, 1.0), uRain * 0.35); }
   c *= 1.0 - r2 * uVig;
   c += (h12(vUV * uRes + fract(uTime) * 100.0) - 0.5) * uGrain;
   o = vec4(pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2)), 1.0);
@@ -937,6 +951,7 @@ class Renderer {
     gl.uniform1f(p.u.uExposure, L.exposure); gl.uniform1f(p.u.uBloomStr, this.bloomOn === false ? 0 : L.bloom); gl.uniform1f(p.u.uAOStr, 0.7); gl.uniform1f(p.u.uVig, 0.5); gl.uniform1f(p.u.uGrain, 0.012);
     gl.uniform1f(p.u.uTime, this.time || 0); gl.uniform1f(p.u.uSat, L.sat); gl.uniform1f(p.u.uContrast, L.contrast); gl.uniform3fv(p.u.uShadowTint, L.shadowTint); gl.uniform3fv(p.u.uHighTint, L.highTint);
     gl.uniform1f(p.u.uCA, 0.012); gl.uniform2f(p.u.uRes, outW, outH); gl.uniform1i(p.u.uUseAO, this.aoOn ? 1 : 0); gl.uniform1i(p.u.uUseShafts, shafts ? 1 : 0); gl.uniform1i(p.u.uFilter, this.filter || 0);
+    gl.uniform1f(p.u.uRain, this.rain || 0); gl.uniform1f(p.u.uRainSlant, this.rainSlant || 0.1); gl.uniform1f(p.u.uRainT, this.rainT || 0);
     this.full(); gl.bindVertexArray(null); gl.enable(gl.DEPTH_TEST);
   }
 }

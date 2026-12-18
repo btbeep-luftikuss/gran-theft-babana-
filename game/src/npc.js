@@ -345,9 +345,10 @@ class Combat {
     // projectiles
     for (const pr of this.projs) { pr.t += dt; pr.vel[1] -= pr.grav * dt; const nx = pr.pos[0] + pr.vel[0] * dt, ny = pr.pos[1] + pr.vel[1] * dt, nz = pr.pos[2] + pr.vel[2] * dt;
       const L = V3.len(pr.vel) * dt; const hitT = W.raycast(pr.pos, V3.norm(pr.vel), L + 0.1, p.tmp);
-      if (hitT < L) { pr.dead = true; this.onProjectileHitWorld(pr); continue; }
+      if (hitT < L) { pr.dead = true; if (pr.owner === 'net') { this.hitFx(pr.pos); if (pr.kind === 'firecracker') this.booms.push({ pos: [...pr.pos], t: 0.6, size: 0.7 }); } else this.onProjectileHitWorld(pr); continue; }
       pr.pos = [nx, ny, nz]; if (pr.t > 4 || pr.pos[1] < terrainH(nx, nz)) { pr.dead = true; continue; }
-      if (pr.owner === 'player') { for (const t of g.npcs.targetsNear(pr.pos, 1.2)) { if (Math.abs(t.pos[1] + 0.9 - pr.pos[1]) < 1.2) { pr.dead = true; this.onProjectileHitNPC(pr, t); break; } }
+      if (pr.owner === 'net') { if (g.online && g.online.plus) g.online.plus.netProj(pr); }          /* another player's shot: drawn here, it can only hit me (online2.js) */
+      else if (pr.owner === 'player') { for (const t of g.npcs.targetsNear(pr.pos, 1.2)) { if (Math.abs(t.pos[1] + 0.9 - pr.pos[1]) < 1.2) { pr.dead = true; this.onProjectileHitNPC(pr, t); break; } }
         if (!pr.dead) for (const d of g.npcs.drones) if (d.alive && V3.dist(d.pos, pr.pos) < 0.9) { pr.dead = true; d.hp -= pr.kind === 'marble' ? 2 : 1; this.hitFx(pr.pos); g.audio.play('hit'); }
         if (!pr.dead) for (const v of g.vehicles.list) if (v.alive && !v.player && Math.hypot(v.pos[0] - pr.pos[0], v.pos[2] - pr.pos[2]) < 2.2 && Math.abs(v.pos[1] + 1 - pr.pos[1]) < 1.5) { pr.dead = true; v.dent(pr.kind === 'firecracker' ? 3 : 1, pr.pos); if (pr.kind === 'firecracker') this.boom(pr.pos, 0.6); this.hitFx(pr.pos); } }
       else { const dp = [p.pos[0], p.pos[1] + 0.6, p.pos[2]]; if (V3.dist(dp, pr.pos) < (pr.kind === 'net' ? 1.3 : 0.7)) { pr.dead = true; this.onProjectileHitPlayer(pr); } } }

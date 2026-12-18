@@ -386,6 +386,7 @@ class Player {
     else { if (r.tilt > Math.PI) r.tilt -= Math.PI * 2; r.tilt = smooth(r.tilt, tiltX, dt, 10); }
     r.roll = smooth(r.roll, roll, dt, 10);
     r.trans[r.bone('pelvis') * 3 + 1] += pelvY; r.trans[r.bone('pelvis') * 3 + 2] += pelvZ;
+    if (this.phoneUp && !this.vehicle && this.state !== 'climb' && this.state !== 'swing' && !(this.rollT > 0)) { r.set('uarm_r', -0.95, 0.2, -0.35); r.set('farm_r', -1.8, 0.3, 0); r.set('head', 0.38, 0, 0); }   // looking at the phone
     r.show('cap', this.customize.outfit.cap); r.update(dt, rigSpeed);
     this.posture = smooth(this.posture || 0, (s === 'ground' || s === 'slide') && this.onGround && !this.held && !this.aiming && !this.melee && !this.vehicle ? 1 : 0, dt, 4);
     if (r.furInfo) { r.furInfo.vel[0] = this.vel[0]; r.furInfo.vel[1] = this.vel[1]; r.furInfo.vel[2] = this.vel[2]; }
