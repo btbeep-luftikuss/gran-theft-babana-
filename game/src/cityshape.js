@@ -49,6 +49,9 @@ const inParkBox = (x, z) => x > PARK.x0 - 3 && x < PARK.x1 + 3 && z > PARK.z0 - 
 
 function shapeCity(W) {
   const Wd = W.world, P = Wd.places, R = Wd.road || 10, SW = Wd.sw || 2;
+  // no more vape shops: each becomes another kind of shop (its sign, its name, and the interior that goes with the name)
+  { const SWAP = ['TECH HUT', 'CAFE', 'BOOKS', 'ARCADE', 'TACOS', 'PIZZA', 'NOODLES', 'DONUTS'], V = (Wd.points || []).filter(q => q.name === 'VAPE'); V.forEach((q, i) => { q.name = SWAP[i % SWAP.length]; q.wasVape = true; });
+    for (const p of P) if (p[0] === 'sign_vape') { let best = null, bd = 1e9; for (const q of V) { const d = Math.hypot(q.x - p[1], q.z - p[3]); if (d < bd) { bd = d; best = q; } } const nm = best ? best.name : 'TECH HUT', id = 'sign_' + nm.toLowerCase().replace(/ /g, '_'); if (W.assets[id] || (W._models && W._models[id])) p[0] = id; } }
   // 1. cut the streets
   for (const [dir, c, a, b] of CITY_CUTS) { const out = [];
     for (const rd of Wd.roads) { if (rd[0] !== dir || Math.abs(rd[1] - c) > 0.1 || rd[3] <= a || rd[2] >= b) { out.push(rd); continue; }

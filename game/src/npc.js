@@ -4,7 +4,7 @@
 const SHIRTS = ['#3a7fc8', '#e8505a', '#f0b030', '#58c050', '#f05aa0', '#f8f4ec', '#2a2a30', '#8a5ad0', '#20b0a0', '#ff7a2a'];
 const PANTS = ['#2c3440', '#8a7a60', '#f0ece0', '#3a4a8a', '#1a1a1e', '#c8c4bc'];
 const SKINS = ['#f1c9a5', '#d9a98a', '#c68863', '#8d5524', '#5c3a1e', '#e8b8a0', '#ffdbac', '#a0673c'];
-const NAMES = ['Chadwick Flamingo III', 'Tiffani Yachtbro', 'Dolores Fetch', 'Brayden Vape', 'Grandma Sunscreen', 'DJ Mangrove', 'Officer Pamela', 'Kyle from Crypto', 'Bianca Bottomless', 'Reverend Jetski', 'Trent Lifeguard', 'Coach Pickleball'];
+const NAMES = ['Chadwick Flamingo III', 'Tiffani Yachtbro', 'Dolores Fetch', 'Brayden Vale', 'Grandma Sunscreen', 'DJ Mangrove', 'Officer Pamela', 'Kyle from Crypto', 'Bianca Bottomless', 'Reverend Jetski', 'Trent Lifeguard', 'Coach Pickleball'];
 const PED_LOOT = { neon: ['phone', 'watch', 'laptop', 'cash', 'cash', 'phone'], midtown: ['phone', 'cash', 'cash', 'watch', 'donut'], beach: ['phone', 'cash', 'handbag', 'watch', 'cash'], estates: ['watch', 'cash', 'handbag', 'jewelbox', 'phone'], docks: ['cash', 'phone', 'frying_pan', 'cash'], mangroves: ['cash', 'phone'], outskirts: ['cash'] };
 
 class NPC {
@@ -217,7 +217,7 @@ class NPCs {
   updateDrone(d, dt) { const g = this.g, p = g.player; d.t += dt; d.rot += dt * 40; d.ang += dt * 0.6; const R = 7, ty = p.pos[1] + 6.5 + Math.sin(d.t) * 0.5;
     const tx = p.pos[0] + Math.cos(d.ang) * R, tz = p.pos[2] + Math.sin(d.ang) * R; d.pos[0] = smooth(d.pos[0], tx, dt, 2); d.pos[2] = smooth(d.pos[2], tz, dt, 2); d.pos[1] = smooth(d.pos[1], ty, dt, 2);
     d.yaw = Math.atan2(p.pos[0] - d.pos[0], p.pos[2] - d.pos[2]); d.cd -= dt; const dist = V3.dist(d.pos, p.pos);
-    if (d.cd <= 0 && dist < 18 && !p.vehicle && !p.blend) { d.cd = 3.2; g.combat.fireDart(d, p); }
+    if (d.cd <= 0 && dist < 18 && !p.vehicle && !p.blend) { d.cd = 3.2; /* drones spot you, they don't shoot (justice.js) */ }
     if (d.hp <= 0) { d.alive = false; g.combat.boom(d.pos, 1.0); g.ui.toast('Drone down!'); g.player.addFlow(10, 'DRONE KILL'); g.systems.stats['drones downed']++; }
     if (g.systems.captureLevel < 3) d.alive = false; }
   updateAnimal(a, dt) { const g = this.g, p = g.player, r = a.rig; a.t += dt; const d = a.dist(p.pos); r.resetTargets();

@@ -61,6 +61,8 @@ type the same code. Friends need the game shared with them first (Share button o
 
 ## Three times the map, two neighborhoods, cabs, Bananagram, jail and court
 
+![Palm Heights, the archipelago map, a Banana Cabs ride and a Bananagram selfie](renders/islands_cabs_bananagram.jpg)
+
 - **The map is about three times bigger.** Nine new islands sit out in the open sea, which now goes on for
   kilometers in every direction:
   - **Coconut Grove** is a flat island suburb with curving streets, 80-odd houses with yards, pools, palms and

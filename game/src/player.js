@@ -70,7 +70,7 @@ class Player {
     // dash (overrides velocity)
     if (this.dashT > 0) { this.dashT -= dt; const s = 24 * (this.dashT > 0.08 ? 1 : this.dashT / 0.08 + 0.4); this.vel[0] = this.dashDir[0] * s; this.vel[2] = this.dashDir[2] * s; if (!this.onGround) this.vel[1] = Math.max(this.vel[1], -1); }
     // world bounds
-    this.pos[0] = clamp(this.pos[0], -1790, 1530); this.pos[2] = clamp(this.pos[2], -1540, 1330);
+    this.pos[0] = clamp(this.pos[0], -OCEAN_LIM, OCEAN_LIM); this.pos[2] = clamp(this.pos[2], -OCEAN_LIM, OCEAN_LIM);          /* the sea goes on (ocean.js) */
     if (this.pos[1] < -8) { this.pos[1] = terrainH(this.pos[0], this.pos[2]) + 1; this.vel = [0, 0, 0]; }
     this.animate(dt, input);
     this.prevState = this.state;

@@ -60,8 +60,10 @@ class Online {
     this.input.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') { this.sendChat(this.input.value); this.closeChat(); } else if (e.key === 'Escape') this.closeChat(); });
     this.panel = document.getElementById('online'); this.renderHud(); this.connect(); }
   // ---------------------------------------------------------------- connection
-  async connect() { const C = window.claude; if (!C || typeof C.use !== 'function') { this.status = 'offline'; this.renderHud(); return; } this.status = 'connecting'; this.renderHud();
-    let room = null, user = null; try { [room, user] = await Promise.all([C.use('room'), C.use('user')]); } catch (e) { room = null; }
+  async connect() { const C = window.claude; this.status = 'connecting'; this.renderHud(); let room = null, user = null;
+    if (C && typeof C.use === 'function') { try { [room, user] = await Promise.all([C.use('room'), C.use('user')]); } catch (e) { room = null; } }
+    // not on claude.ai (GitHub Pages, any other site): peer-to-peer rooms, as in Tiny Titans (p2p.js)
+    if (!room && typeof window.p2pLobby === 'function') { try { const L = window.p2pLobby(); room = await L.join('public'); room.join = n => L.join(n); this.via = 'p2p'; } catch (e) { room = null; this.p2pErr = (e && e.message) || 'unreachable'; } }
     if (!room) { this.status = 'offline'; this.renderHud(); return; } this.lobby = room; this.user = user;
     if (user) { try { this.myId = await user.id(); } catch (e) { this.myId = null; } }
     room.onConnection(c => { this.status = c ? 'online' : 'connecting'; this.renderHud(); }, () => { this.status = 'offline'; this.renderHud(); });

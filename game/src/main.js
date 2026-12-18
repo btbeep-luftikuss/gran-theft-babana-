@@ -20,7 +20,7 @@ class Input {
     const k = this.keys, p = this.pressed, r = this.released;
     const ar = !this.arrowsBusy, s = { x: (k.KeyD || ar && k.ArrowRight ? 1 : 0) - (k.KeyA || ar && k.ArrowLeft ? 1 : 0), z: (k.KeyW || ar && k.ArrowUp ? 1 : 0) - (k.KeyS || ar && k.ArrowDown ? 1 : 0), sprint: !!k.ShiftLeft || !!k.ShiftRight, jump: !!k.Space, jumpPressed: !!p.Space, jumpReleased: !!r.Space,
       crouch: !!k.ControlLeft || !!k.KeyC, crouchPressed: !!p.ControlLeft || !!p.KeyC, dashPressed: !!p.KeyQ, swingPressed: !!p.KeyR, interact: !!p.KeyE, interactHeld: !!k.KeyE, throwPressed: !!p.KeyG, blendPressed: !!p.KeyF,
-      meleePressed: this.mouse.lp, aim: this.mouse.r, aimPressed: this.mouse.rp, fire: this.mouse.lp, phone: !!p.Tab, map: !!p.KeyM, online: !!p.KeyO, chat: !!p.KeyT, wave: !!p.KeyY, photo: !!p.KeyP, vehicle: !!p.KeyV, esc: !!p.Escape, mdx: this.mouse.dx, mdy: this.mouse.dy, wheel: this.mouse.wheel,
+      meleePressed: this.mouse.lp, aim: this.mouse.r, aimPressed: this.mouse.rp, fire: this.mouse.lp, phone: !!(p.Tab || p.Backquote || p.KeyN),          /* Tab can be taken by the browser or the page around the game: N and ` open it too */ map: !!p.KeyM, online: !!p.KeyO, chat: !!p.KeyT, wave: !!p.KeyY, photo: !!p.KeyP, vehicle: !!p.KeyV, esc: !!p.Escape, mdx: this.mouse.dx, mdy: this.mouse.dy, wheel: this.mouse.wheel,
       num: [1, 2, 3, 4, 5].find(n => p['Digit' + n]) || 0, pressed: p, keys: k, enter: !!p.Enter, horn: !!k.KeyH, brake: !!k.Space, hud: !!p.KeyH };
     if (this.gamepad) this.applyGamepad(s);
     this.mouse.dx = this.mouse.dy = 0; this.mouse.wheel = 0; this.mouse.lp = this.mouse.rp = this.mouse.lr = false; this.pressed = {}; this.released = {};
@@ -115,7 +115,7 @@ class Game {
     if (this.frames > 2 && !this.audio.ctx && (input.jumpPressed || input.meleePressed || input.interact || this.input.locked)) this.safe('audio', () => this.audio.init());
     this.safe('ui.input', () => this.ui.handleInput(input));
     if (!this.started) { this.titleT = (this.titleT || 0) + dt; this.time += dt; this.cam.cinematic(this.titleT); this.safe('anim', () => this.player.animate(dt, input)); this.safeRender(0); return; }
-    if (this.paused || this.mode === 'phone' || this.mode === 'map') { this.safeRender(0); return; }
+    if (this.paused || this.mode === 'phone' || this.mode === 'map' || this.mode === 'justice') { this.safeRender(0); return; }
     if (this.mode === 'photo') { this.safe('cam', () => this.cam.update(dt, this.player, input, this.W, 'photo')); this.safeRender(0); return; }
     this.watchPerf(real);
     if (this.player.tranq > 0) dt *= 0.8;

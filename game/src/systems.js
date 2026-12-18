@@ -65,7 +65,7 @@ class Systems {
   }
   // ---------------------------------------------------------------- capture
   raiseCapture(n, why) { const g = this.g, p = g.player; if (p.blend && why !== 'assault') n *= 0.5; const before = this.captureLevel; this.heat = Math.min(5.99, this.heat + n); const lvl = Math.max(this.captureLevel, Math.min(5, Math.ceil(this.heat - 0.001)));
-    if (lvl > before) { this.captureLevel = lvl; this.lostT = 0; g.ui.toast(`CAPTURE LEVEL ${lvl} — ${['', 'a wrangler van is coming', 'two vans, catch poles out', 'dart drones + net launchers', 'the CONTAINMENT UNIT', 'citywide lockdown. Good luck, monkey.'][lvl]}`, 3.5); g.audio.play('alert'); g.audio.setMusic(Math.min(3, lvl), true); } }
+    if (lvl > before) { this.captureLevel = lvl; this.lostT = 0; g.ui.toast(`CAPTURE LEVEL ${lvl} — ${['', 'a wrangler van is coming', 'two vans, catch poles out', 'spotter drones + net launchers', 'the CONTAINMENT UNIT', 'citywide lockdown. Good luck, monkey.'][lvl]}`, 3.5); g.audio.play('alert'); g.audio.setMusic(Math.min(3, lvl), true); } }
   getCaptured() { const g = this.g, p = g.player; p.captured = 4; p.lassoed = null; p.netT = 0; p.swing = null; p.vel = [0, 0, 0]; g.ui.say('Animal Control', 'Gotcha! Off to the pound, buddy.', 4); g.audio.play('fail'); this.stats['times captured']++; g.cam.shake = 0.5;
     const lost = this.inventory.length; const fine = Math.min(this.cash, Math.round(this.cash * 0.15) + 50); this.cash -= fine; this.lostLoot = lost; this.lostFine = fine; g.missions.event('captured'); }
   releaseFromPound() { const g = this.g, p = g.player; const hq = g.W.points.find(q => q.type === 'achq'); p.pos = [hq.x - 30, terrainH(hq.x - 30, hq.z - 25), hq.z - 25]; p.vel = [0, 0, 0]; p.capture = 0; this.heat = 0; this.captureLevel = 0; p.state = 'ground'; p.tranq = 0; p.stunT = 0;
@@ -74,7 +74,7 @@ class Systems {
   nearestPed(p) { let best = null, bd = 1.9; for (const n of this.g.npcs.peds) { if (n.state === 'knocked') continue; const d = n.dist(p.pos); if (d > bd || Math.abs(n.pos[1] - p.pos[1]) > 1.5) continue;
       // must be behind them (their facing vs direction to the monkey)
       const toP = V3.norm([p.pos[0] - n.pos[0], 0, p.pos[2] - n.pos[2]]); const f = [Math.sin(n.yaw), 0, Math.cos(n.yaw)]; if (toP[0] * f[0] + toP[2] * f[2] > 0.45 && !p.blend) continue; bd = d; best = n; } return best; }
-  nearestPoint(p, types, r) { let best = null, bd = r; for (const q of this.g.W.points) { if (!types.includes(q.type)) continue; const d = Math.hypot(q.x - p.pos[0], q.z - p.pos[2]); const dy = Math.abs((q.y != null ? q.y : terrainH(q.x, q.z)) - p.pos[1]); if (d < bd && dy < 4) { bd = d; best = q; } } return best; }
+  nearestPoint(p, types, r) { let best = null, bd = r; for (const q of this.g.W.points) { if (!types.includes(q.type)) continue; const d = Math.hypot(q.x - p.pos[0], q.z - p.pos[2]); if (d >= bd) continue; if (q.y == null) q.y = terrainH(q.x, q.z); const dy = Math.abs(q.y - p.pos[1]); if (dy < 4) { bd = d; best = q; } } return best; }
   nearestPickup(p, r) { let best = null, bd = r; const W = this.g.W; for (const it of W.pickups) { if (it.taken) continue; const d = Math.hypot(it.x - p.pos[0], it.z - p.pos[2]); if (d < bd && Math.abs(it.y - p.pos[1]) < 2.5) { bd = d; best = it; } }
     for (const it of this.drops) { if (it.taken) continue; const d = Math.hypot(it.x - p.pos[0], it.z - p.pos[2]); if (d < bd && Math.abs(it.y - p.pos[1]) < 2.5) { bd = d; best = it; } } return best; }
   updatePrompt(input) {

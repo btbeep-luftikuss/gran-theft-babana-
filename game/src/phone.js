@@ -6,7 +6,7 @@
 // with headphones, weather orders, Trackify, Quick GPS and a bank statement. The old big phone screens open from the
 // Jobs, Fences, Ransom, Hideouts, Skills, Wardrobe, Journal, Stats and Help apps.
 const PHONE_APPS = [
-  ['contacts', '📞', 'Contacts', '#21b35a'], ['messages', '💬', 'Messages', '#2f8cff'], ['jobs', '📋', 'Jobs', '#e8b40c'], ['gps', '🧭', 'Quick GPS', '#14a3a3'], ['camera', '📷', 'Camera', '#5b6670'],
+  ['contacts', '📞', 'Contacts', '#21b35a'], ['messages', '💬', 'Messages', '#2f8cff'], ['social', '🍌', 'Bananagram', '#e1306c'], ['jobs', '📋', 'Jobs', '#e8b40c'], ['gps', '🧭', 'Quick GPS', '#14a3a3'], ['camera', '📷', 'Camera', '#5b6670'],
   ['stocks', '📈', 'BANQ', '#1f9d55'], ['bank', '🏦', 'Mango Bank', '#c43b2f'], ['radio', '🎧', 'Radio', '#8e44ad'], ['settings', '⚙️', 'Settings', '#7b8794'],
   ['gallery', '🖼', 'Gallery', '#d35400'], ['weather', '⛅', 'Weather', '#3aa0e0'], ['trackify', '📡', 'Trackify', '#2ecc71'], ['exports', '🚗', 'Exports', '#b03a2e'], ['online', '🌐', 'Online', '#ff4fa0'],
   ['market', '🛒', 'Fences', '#c0392b'], ['ransom', '💰', 'Ransom', '#27ae60'], ['bases', '⌂', 'Hideouts', '#a67c00'], ['skills', '⭐', 'Skills', '#f39c12'],
@@ -52,6 +52,9 @@ const PHONE_CALLS = [
 
 class Phone {
   constructor(g) {
+    // an always-there phone button (bottom left, over the minimap): a click opens it, whatever keyboard the player has
+    if (!document.getElementById('phonebtn')) { const b = document.createElement('div'); b.id = 'phonebtn'; b.title = 'Phone (Tab, N or `)'; b.innerHTML = '<span>📱</span><i>Tab · N</i>';
+      b.addEventListener('mousedown', e => { e.preventDefault(); e.stopPropagation(); const ph = g.phone; if (!ph) return; if (g.mode === 'play') ph.toggle(); }); document.body.appendChild(b); }
     this.g = g; this.open = false; this.app = null; this.sel = 0; this.page = 0; this.stack = []; this.call = null; this.dial = ''; this.tipT = 70; this.callT = 400 + Math.random() * 300; this.stockT = 0; this.liveT = 0; this.cool = {};
     let c = {}; try { c = JSON.parse(localStorage.getItem('ps-phone') || '{}') || {}; } catch (e) { }
     this.cfg = Object.assign({ wall: 0, skin: 0, ring: 0, dnd: false, tips: true, big: false, headphones: false, msgs: [], snakeBest: 0, own: {}, px: {}, hist: {}, ledger: [], exp: null, expDone: 0, lastCar: 'sports', seenTips: [] }, c);
@@ -78,6 +81,7 @@ class Phone {
 #phonehs .app.sel { background: #ffffff38; outline: 2px solid #fff; } #phonehs .app .bd { position: absolute; top: 0; right: 10px; background: #ff3b30; border-radius: 9px; padding: 0 5px; font-size: 10px; font-weight: 800; }
 #phonehs .dots { display: flex; justify-content: center; gap: 6px; padding: 8px; } #phonehs .dots i { width: 7px; height: 7px; border-radius: 50%; background: #fff6; } #phonehs .dots i.on { background: #fff; }
 #phonehs .row { background: #000000a8; border-radius: 12px; padding: 8px 10px; margin: 0 0 5px; cursor: pointer; display: flex; align-items: center; gap: 8px; border: 2px solid transparent; }
+#phonehs .row img.th { width: 44px; height: 44px; object-fit: cover; border-radius: 8px; flex: none; } #phonehs .row.pic { padding: 3px; } #phonehs .row img.bigpic { width: 100%; border-radius: 10px; display: block; }
 #phonehs .row.sel { border-color: #ffd447; background: #1d1d1dd8; } #phonehs .row .ri { font-size: 18px; width: 22px; text-align: center; } #phonehs .row .tx { flex: 1; min-width: 0; }
 #phonehs .row .t { font-weight: 700; overflow: hidden; text-overflow: ellipsis; } #phonehs .row .s { font-size: 11px; opacity: .75; margin-top: 1px; } #phonehs .row .r { font-weight: 800; font-size: 12px; white-space: nowrap; }
 #phonehs .row.dim { opacity: .55; } #phonehs .row.unread .t::after { content: ' •'; color: #4fb3ff; } #phonehs .up { color: #5dff8f; } #phonehs .dn { color: #ff6b6b; }
@@ -153,14 +157,14 @@ class Phone {
     if (this.app === 'stocks' && this.sub) { const cv = this.E('canvas'); cv.width = 216; cv.height = 90; body.appendChild(cv); this.spark(cv, this.sub); }
     if (this.app === 'gallery' && this.sub != null) { const im = this.E('img'); im.src = this.photos[this.sub] || ''; im.style.cssText = 'width:100%;border-radius:10px;margin-bottom:6px'; body.appendChild(im); }
     const rows = this.rows(); if (this.sel >= rows.length) this.sel = Math.max(0, rows.length - 1);
-    rows.forEach((r, i) => { const d = this.E('div', 'row' + (i === this.sel ? ' sel' : '') + (r.dim ? ' dim' : '') + (r.unread ? ' unread' : '')); d.dataset.i = i; if (r.i) d.appendChild(this.E('span', 'ri', r.i));
+    rows.forEach((r, i) => { const d = this.E('div', 'row' + (i === this.sel ? ' sel' : '') + (r.dim ? ' dim' : '') + (r.unread ? ' unread' : '')); d.dataset.i = i; if (r.img && r.big) { d.classList.add('pic'); const im = this.E('img', 'bigpic'); im.src = r.img; d.appendChild(im); body.appendChild(d); return; } if (r.img) { const im = this.E('img', 'th'); im.src = r.img; d.appendChild(im); } else if (r.i) d.appendChild(this.E('span', 'ri', r.i));
       const tx = this.E('div', 'tx'); tx.appendChild(this.E('div', 't', r.t)); if (r.s) tx.appendChild(this.E('div', 's', r.s)); d.appendChild(tx); if (r.r != null) { const rr = this.E('span', 'r ' + (r.rc || ''), r.r); d.appendChild(rr); } body.appendChild(d); });
     if (!rows.length) body.appendChild(this.E('div', 'foot', 'Nothing here yet.'));
     const s = body.querySelector('.row.sel'); if (s) s.scrollIntoView({ block: 'nearest' });
     foot.textContent = this.footFor(); }
   clock() { const t = this.g.dayTime * 24, h = Math.floor(t), m = Math.floor((t - h) * 60); return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`; }
   greeting() { const h = this.g.dayTime * 24; return h < 5 ? 'Late night' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'; }
-  badgeFor(id) { if (id === 'messages') return this.unread(); if (id === 'exports' && this.expReady()) return '!'; return 0; }
+  badgeFor(id) { if (id === 'messages') return this.unread(); if (id === 'social' && this.g.social) return this.g.social.unseen; if (id === 'exports' && this.expReady()) return '!'; return 0; }
   unread() { return this.cfg.msgs.filter(m => !m.read).length; }
   title() { if (this.app === 'messages' && this.sub != null) { const m = this.cfg.msgs[this.sub]; return m ? m.from : ''; } if (this.app === 'stocks' && this.sub) { const s = PHONE_STOCKS.find(q => q[0] === this.sub); return s ? s[1] : ''; } return ''; }
   footFor() { return { contacts: 'Enter: call', messages: this.sub != null ? '' : 'Enter: read', stocks: this.sub ? '' : 'Prices move every few seconds', gps: 'Enter: set waypoint', trackify: 'Enter: set waypoint', radio: 'Headphones keep it playing on foot', exports: 'Deliver to Gus\'s Garage 🔧 · damage lowers the price' }[this.app] || ''; }

@@ -27,7 +27,7 @@ const brDir = (dx, dz) => ['north', 'north-east', 'east', 'south-east', 'south',
   if (typeof NPCs === 'undefined') return;
   const NP = NPCs.prototype, tmpA = [];
   // ---------------------------------------------------------------- perception
-  NP.canSee = function (n, maxD) { const g = this.g, p = g.player, d = n.dist(p.pos); if (d > (maxD || 24)) return false; if (p.blend && d > 3) return false; if (p.vehicle && d > 9) return false;
+  NP.canSee = function (n, maxD) { const g = this.g, p = g.player, d = n.dist(p.pos); if (d > (maxD || 24) || p.underwater) return false; if (p.blend && d > 3) return false; if (p.vehicle && d > 9) return false;
     const toP = Math.atan2(p.pos[0] - n.pos[0], p.pos[2] - n.pos[2]); if (d > 4 && Math.abs(wrapAngle(toP - n.yaw)) > 1.25 && !(n.alertT > 0)) return false;
     n.losT = (n.losT || 0) - 1; if (n.losT > 0) return n.los; n.losT = 6 + Math.floor(Math.random() * 4);
     const o = [n.pos[0], n.pos[1] + 1.55, n.pos[2]], t = [p.pos[0] - o[0], p.pos[1] + 0.6 - o[1], p.pos[2] - o[2]], L = Math.hypot(t[0], t[1], t[2]) || 1;
@@ -102,6 +102,7 @@ const brDir = (dx, dz) => ['north', 'north-east', 'east', 'south-east', 'south',
   NP.roleOf = function (o) { const L = this.ac.filter(q => q.alive && !(q.knock > 0)); const i = L.indexOf(o); return i <= 0 ? 'chase' : ['flank', 'cut', 'chase', 'flank'][(i - 1) % 4]; };
   NP.brainOfficer = function (o, dt) { const g = this.g, p = g.player, S = g.systems, d = o.dist(p.pos);
     if (o.knock > 0 || o.stun > 0 || o.blind > 0 || o.lasso || o.windT > 0) return false;
+    if (p.underwater && !p.vehicle) { o.state = 'search'; if (d > 6) o.steer(dt, [p.pos[0], 0, p.pos[2]], 2); this.animHuman(o, dt, d > 6 ? 2 : 0); if (Math.random() < dt * 0.05) this.radio(o, 'He went under! Nobody brought a snorkel?'); return true; }
     if (o.sideT > 0) { o.sideT -= dt; o.move(dt, o.sideDir, 5.2); o.state = 'chase'; o.yaw = angleLerp(o.yaw, Math.atan2(p.pos[0] - o.pos[0], p.pos[2] - o.pos[2]), 1 - Math.exp(-8 * dt)); this.animHuman(o, dt, 5.2); return true; }
     if (o.tackleT > 0) { o.tackleT -= dt; o.move(dt, o.tackleDir, 9.5); o.state = 'chase'; this.animHuman(o, dt, 9.5);
       if (o.tackleT <= 0) { if (d < 1.7 && p.dashT <= 0 && !(p.rollT > 0) && !p.vehicle && p.state !== 'climb') { p.stunT = Math.max(p.stunT, 0.75); p.vel = [0, p.vel[1], 0]; p.capture = Math.min(100, p.capture + 14); g.cam.shake = 0.35; g.audio.play('thud'); g.ui.toast(`${o.name} TACKLED you!`, 1.6); this.bubble(o, brPick(BR_LINES.tackle), 0.9); }

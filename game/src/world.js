@@ -89,7 +89,7 @@ class World {
     if (typeof buildRamps === 'function') buildRamps(this);          // roads up onto the highway bridges (ramps.js)
     if (typeof shapeCity === 'function') shapeCity(this);            // fewer squares: a real park, promenades, looser street trees (cityshape.js)
     if (typeof Reef === 'function') Reef.build(this);                // coral round Ruins Isle and Coconut Cay (reef.js)
-    this.buildRoads(); this.buildGround(); this.buildStreetscape(); this.place(); if (typeof openCabins === 'function') openCabins(this); this.buildWater(); if (this.afterPlace) this.afterPlace();
+    this.buildRoads(); this.buildGround(); this.buildStreetscape(); this.place(); if (typeof openCabins === 'function') openCabins(this); if (typeof oceanWorld === 'function') { oceanWorld(this); oceanHooks(); } this.buildWater(); if (this.afterPlace) this.afterPlace();
     if (typeof openRampJoins === 'function') openRampJoins(this);
   }
   // ---------------------------------------------------------------- ground: one splat-textured terrain mesh
@@ -105,15 +105,15 @@ class World {
     // islands get their whole shelf (out to 1.9 radii) so there's no square of shallow water round them; nothing overlaps the city's square
     const clipSq = (r) => { const [x0, x1, z0, z1] = r; if (x1 <= -E || x0 >= E || z1 <= -E || z0 >= E) return r; const o = [[E - x0, 0], [x1 + E, 1], [E - z0, 2], [z1 + E, 3]].sort((a, b) => a[0] - b[0])[0];
       const q = [...r]; if (o[1] === 0) q[0] = E; else if (o[1] === 1) q[1] = -E; else if (o[1] === 2) q[2] = E; else q[3] = -E; return q[1] - q[0] > 8 && q[3] - q[2] > 8 ? q : null; };
-    const outer = [[-1780, -E, -720, 720, 5, 6], [-820, 260, E, 1390, 6, 4], ...ISLANDS.map(I => clipSq([I.x - I.rx * 1.9, I.x + I.rx * 1.9, I.z - I.rz * 1.9, I.z + I.rz * 1.9, 1, 1]))].filter(Boolean);
-    let n = 0; for (const [x0, x1, z0, z1, nx, nz] of outer) { const sx = (x1 - x0) / nx, sz = (z1 - z0) / nz;
+    const outer = [[-1780, -E, -720, 720, 5, 6], [-820, 260, E, 1390, 6, 4], ...ISLANDS.map(I => { const R = I.rx > 150 ? 1.4 : 1.9; return clipSq([I.x - I.rx * R, I.x + I.rx * R, I.z - I.rz * R, I.z + I.rz * R, Math.max(1, Math.ceil(I.rx * R / 150)), Math.max(1, Math.ceil(I.rz * R / 150)), I.cell || 6]); })].filter(Boolean);
+    let n = 0; for (const [x0, x1, z0, z1, nx, nz, cs0] of outer) { const cs = cs0 || 6; const sx = (x1 - x0) / nx, sz = (z1 - z0) / nz;
       for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const a = x0 + i * sx, c = z0 + j * sz; let hmin = 1e9, hmax = -1e9;
         for (let q = 0; q <= 10; q++) for (let r = 0; r <= 10; r++) { const h = terrainH(a + sx * q / 10, c + sz * r / 10); hmin = Math.min(hmin, h); hmax = Math.max(hmax, h); }
         if (hmax < this.seaY - 1.5) continue;                                                     // all under water
-        const cx = Math.max(8, Math.round(sx / 6)), cz = Math.max(8, Math.round(sz / 6));
+        const cx = Math.max(8, Math.round(sx / cs)), cz = Math.max(8, Math.round(sz / cs));
         const b = new MeshBuilder(); b.group('terrain', { flags: 4, rough: 0.92 }); b.gridSplat(a, c, a + sx, c + sz, cx, cz, terrainH, splatAt);
         const m = b.build(this.R, '_groundO' + (n++), { icap: 1 }); m.noShadow = true;
-        this.groundChunks.push({ mesh: m, x: a + sx / 2, y: (hmin + hmax) / 2, z: c + sz / 2, r: Math.hypot(sx / 2, sz / 2, (hmax - hmin) / 2) }); } }
+        this.groundChunks.push({ mesh: m, x: a + sx / 2, y: (hmin + hmax) / 2, z: c + sz / 2, r: Math.hypot(sx / 2, sz / 2, (hmax - hmin) / 2) }); (this.groundRects || (this.groundRects = [])).push([a, a + sx, c, c + sz]); } }
     this.groundMesh = this.groundChunks[0].mesh;
   }
   // ---------------------------------------------------------------- roads: asphalt segments between junctions + junction squares

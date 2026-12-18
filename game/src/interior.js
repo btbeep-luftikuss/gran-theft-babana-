@@ -10,7 +10,7 @@ const IMATS = {
   neon: { rough: 0.3, em: [1, 0.35, 0.85, 2.6] }, neon2: { rough: 0.3, em: [0.3, 1, 0.9, 2.6] }, gold: { rough: 0.25, metal: 1 }, red: { rough: 0.3, em: [1, 0.12, 0.06, 3] }, green: { rough: 0.3, em: [0.2, 1, 0.45, 2.4] },
 };
 const SHOP_KIND = { PAWN: 'pawn', JEWELS: 'pawn', PIZZA: 'food', TACOS: 'food', NOODLES: 'food', DONUTS: 'food', CAFE: 'food', 'BANANA BAR': 'bar', 'CLUB PRIMAL': 'club', ARCADE: 'arcade', GYM: 'gym', BOOKS: 'books',
-  DRIP: 'clothes', 'SURF SHACK': 'clothes', SUNSCREEN: 'clothes', VAPE: 'tech', 'TECH HUT': 'tech', LAUNDRY: 'laundry', 'BAIL BONDS': 'office', 'GATOR TOURS': 'office', 'ANIMAL CONTROL': 'office' };
+  DRIP: 'clothes', 'SURF SHACK': 'clothes', SUNSCREEN: 'clothes', 'TECH HUT': 'tech', LAUNDRY: 'laundry', 'BAIL BONDS': 'office', 'GATOR TOURS': 'office', 'ANIMAL CONTROL': 'office' };
 const LOOT_POOL = { pawn: ['watch', 'jewelbox', 'trophy', 'phone', 'handbag'], food: ['donut', 'pizza_slice', 'burger', 'cash'], bar: ['cash', 'banana', 'phone'], club: ['cash', 'phone', 'watch', 'handbag'], arcade: ['cash', 'cash', 'phone'],
   gym: ['phone', 'watch', 'cash'], books: ['briefcase', 'cash'], clothes: ['handbag', 'watch', 'cash'], tech: ['laptop', 'phone', 'laptop'], laundry: ['cash', 'phone'], office: ['laptop', 'briefcase', 'cash'], shop: ['cash', 'phone', 'donut', 'watch'],
   apartment: ['laptop', 'jewelbox', 'watch', 'cash', 'phone', 'handbag'], house: ['laptop', 'jewelbox', 'watch', 'handbag', 'cash'], mansion: ['trophy', 'jewelbox', 'handbag', 'watch', 'briefcase'], warehouse: ['cash', 'laptop'], lobby: ['phone'], officefloor: ['laptop', 'briefcase', 'phone', 'laptop'] };
@@ -136,6 +136,10 @@ class Interiors {
     if (c.bank && g.heists.heist) g.heists.trip('The alarm! Grab what you can and GO.'); for (const q of c.guards) if (q.alive !== false) this.alertGuard(q, why); }
   // ---------------------------------------------------------------- every frame inside
   update(dt, input) { const g = this.g, c = this.cur, p = g.player; if (!c) return; const S = g.systems;
+    // you're not in the room any more (fell out of it, got captured and released, unstuck, a taxi, an online game putting you
+    // somewhere): leave properly, or the street stays hidden and you're walking about an invisible city
+    const away = Math.abs(p.pos[1] - c.base[1]) > 30 || Math.hypot(p.pos[0] - c.base[0], p.pos[2] - c.base[2]) > 80 || p.vehicle;
+    if (away) { if (p.pos[1] > c.base[1] - 300 && !p.vehicle) this.exit(); else this.teardown(); return; }
     // patrolling guards: walk their beat, look around; seeing the monkey somewhere it shouldn't be (or not in monkey mode) = alert
     for (const n of c.guards) { if (n.alive === false || n.guard.alert || n.knock > 0 || n.flying) continue; const G = n.guard;
       if (G.wait > 0) { G.wait -= dt; n.yaw += Math.sin(g.time * 0.8 + n.phase) * dt * 0.8; n.act = 'idle'; } else { const q = G.pts[G.i], tp = [c.base[0] + q[0], 0, c.base[2] + q[1]]; const L = n.steer(dt, tp, 1.3); n.state = 'walk'; this.g.npcs.animHuman(n, dt, 1.3); if (L < 0.5) { G.i = (G.i + 1) % G.pts.length; G.wait = 2 + Math.random() * 2; } }

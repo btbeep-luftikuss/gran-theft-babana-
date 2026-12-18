@@ -17,6 +17,14 @@
   body.title #hud, body.title #toasts, body.title #center, body.title #sub, body.title #mmwrap, body.title #prompt, body.title #style, body.title #area, body.title #netchat, body.title #nethud, body.title #netlabels { display: none !important; }
   :root { --disp: 'Bebas Neue', Impact, 'Arial Narrow', 'Helvetica Neue', sans-serif; --txt: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif; }
   html, body { font-family: var(--txt); }
+  #phonebtn { position: absolute; left: 308px; bottom: 30px; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 7px 9px 6px; border-radius: 12px; background: rgba(10,14,22,.72); border: 1px solid rgba(255,255,255,.16); color: #fff; font: 600 13px/1 system-ui, sans-serif; cursor: pointer; z-index: 6; user-select: none; }
+  #phonebtn span { font-size: 20px; } #phonebtn i { font-style: normal; opacity: .55; font-size: 11px; } #phonebtn:hover { background: rgba(40,60,90,.85); }
+  body.invehicle #phonebtn { bottom: 100px; }
+  body.title #phonebtn, body.photo #phonebtn, body.touch #phonebtn, body.paused #phonebtn { display: none; }
+  #cabbar { position: absolute; left: 50%; bottom: 96px; transform: translateX(-50%); display: none; min-width: 360px; max-width: 90vw; padding: 10px 14px; border-radius: 14px; background: rgba(12,14,20,.84); border: 2px solid #f4b400; color: #fff; font: 13px/1.35 system-ui, sans-serif; text-align: center; z-index: 7; }
+  #cabbar.on { display: block; } #cabbar .cb-t { font-weight: 800; letter-spacing: .04em; color: #ffd447; } #cabbar .cb-s { opacity: .85; margin: 3px 0 8px; }
+  #cabbar .cb-b { display: flex; gap: 8px; justify-content: center; } #cabbar .btn { cursor: pointer; padding: 6px 14px; border-radius: 9px; background: #f4b400; color: #1a1300; font-weight: 800; } #cabbar .cb-x { background: #39404d; color: #fff; } #cabbar small { opacity: .6; font-weight: 600; }
+  body.title #cabbar, body.photo #cabbar { display: none !important; }
   #hud { right: 30px; top: 22px; text-align: right; text-shadow: 0 0 3px #000, 0 2px 3px #000; }
   #hud .cash { font: 400 46px/1 var(--disp); color: #8ef0a2; letter-spacing: .03em; -webkit-text-stroke: 1px #0a2a12; }
   #hud .paws { font-size: 22px; margin: 4px 0 2px; letter-spacing: 2px; } #hud .paws .dim { opacity: .22; filter: grayscale(1); }
@@ -145,7 +153,7 @@
 <div id="mmwrap"><canvas id="minimap" width="540" height="330"></canvas><div id="bars"></div></div><div id="compass" class="ui"></div><div id="area"></div>
 <div id="phone" class="ui" style="display:none"></div>
 <div id="map" class="ui" style="display:none"><canvas></canvas><div class="maplegend"></div><div class="mapkey"></div><div class="mapbtns"><button data-z="in" title="Zoom in">+</button><button data-z="out" title="Zoom out">−</button><button data-z="me">◎ Me</button><button data-z="wp">⚑ Waypoint</button></div></div>
-<div id="photo" class="ui" style="display:none"><b>PHOTO MODE</b> · WASD/Shift fly · Space/C up/down · mouse look · <b>Enter</b> saves a PNG · 1-5 filters · P closes</div>
+<div id="photo" class="ui" style="display:none"><b>PHOTO MODE</b> · WASD/Shift fly · Space/C up/down · mouse look · <b>Enter</b> saves a PNG · <b>F</b> selfie · <b>B</b> post to Bananagram · E pose · 1-5 filters · P closes</div>
 <div id="pause" class="ui" style="display:none"></div>
 <div id="online" class="ui" style="display:none"><div class="nethead"><b>ONLINE PLAY</b><span class="netshare"><claude-people></claude-people><claude-share></claude-share></span></div><div class="netbody"></div></div>
 <div id="photobox" class="ui" style="display:none"></div>
@@ -173,19 +181,26 @@
 <script src="src/ramps.js"></script>
 <script src="src/cityshape.js"></script>
 <script src="src/reef.js"></script>
+<script src="src/ocean.js"></script>
+<script src="src/islands2.js"></script>
 <script src="src/settings.js"></script>
 <script src="src/destruct.js"></script>
 <script src="src/grassfield.js"></script>
 <script src="src/unstuck.js"></script>
 <script src="src/props.js"></script>
 <script src="src/features.js"></script>
+<script src="src/p2p.js"></script>
 <script src="src/online.js"></script>
 <script src="src/online2.js"></script>
 <script src="src/netgames.js"></script>
 <script src="src/onlineui.js"></script>
 <script src="src/phone.js"></script>
+<script src="src/social.js"></script>
+<script src="src/cab.js"></script>
 <script src="src/brains.js"></script>
 <script src="src/drivers.js"></script>
+<script src="src/justice.js"></script>
+<script src="src/ride.js"></script>
 <script src="src/main.js"></script>
 <script src="src/touch.js"></script>
 <!--/SCRIPTS-->

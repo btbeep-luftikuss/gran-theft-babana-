@@ -85,13 +85,16 @@ class Vehicle {
     const wt = clamp(-this.ax * P.hcg / (P.L * 9.81), -0.3, 0.3);
     const Nf = P.mass * 9.81 * (P.b / P.L + wt), Nr = P.mass * 9.81 * (P.a / P.L - wt);
     const mu = P.grip * (this.surfaceGrip || 1) * (this.air ? 0 : 1) * (this.g.features && !s.boat ? this.g.features.rainGrip || 1 : 1);          // wet roads in the rain
+    if (hb && Math.abs(vf) > 7) this.driftT = 1.2; else if (this.driftT > 0) this.driftT -= h;
     let muR = mu * (hb ? 0.3 : 1);
+    if (!hb && this.driftT > 0 && thr > 0.3 && Math.abs(vf) > 6) { muR = mu * 0.55; this.driftT = Math.max(this.driftT, 0.3); }          /* hold the slide on the throttle: a drift */
     if (!P.fwd && thr > 0.6 && vf > 1.5 && vf < maxS * 0.55) muR *= 1 - 0.3 * P.power * thr;          // power oversteer
     if (thr < -0.5 && vf > 6) muR *= 0.9;                                                               // braking into a corner lightens the rear
     // tyre slip angles -> lateral forces (linear, then capped by grip: that cap is what lets the car slide)
     const vlf = vl + P.a * this.w, vlong = vf * cd + vlf * sd, vlat = vlf * cd - vf * sd;
     const af = Math.atan2(vlat, Math.max(Math.abs(vlong), 0.8)), ar = Math.atan2(vl - P.b * this.w, Math.max(sp, 0.8));
-    const Ff = clamp(-mu * Nf / 0.1 * af, -mu * Nf, mu * Nf), Fr = clamp(-mu * Nr / 0.1 * ar, -muR * Nr, muR * Nr);
+    if (this.driftT > 0 && Math.abs(ar) > 0.95) muR = Math.max(muR, mu * 0.95);          /* past ~55 degrees the rear grips again: a drift, not a spin */
+    const Ff = clamp(-mu * Nf / 0.1 * af * (this.driftT > 0 ? 1.15 : 1), -mu * Nf, mu * Nf), Fr = clamp(-mu * Nr / 0.1 * ar, -muR * Nr, muR * Nr);
     const along = ax - Ff * sd / P.mass, alat = (Ff * cd + Fr) / P.mass;
     this.w += (P.a * Ff * cd - P.b * Fr) / P.I * h; this.w *= 1 - 0.6 * h;
     // integrate in the world frame: the velocity only turns when the tyres push it round (that's what makes it slide)
@@ -168,7 +171,7 @@ class Vehicle {
 class Vehicles {
   constructor(game) { this.g = game; this.list = []; const W = game.W;
     for (const v of W.vehicles) { const kind = W.assets[v.aid].veh; const veh = new Vehicle(game, v.aid, kind, [v.x, v.y, v.z], v.yaw, v.tint); if (v.meta && v.meta.van) { veh.ac = true; veh.parkedAC = true; } if (v.meta && v.meta.hwy) { veh.highway = true; veh.parked = false; veh.locked = false; veh.traffic = true; veh.hwyDir = v.yaw; veh.fixedY = true; } this.list.push(veh); }
-    this.trafficT = 0; this.maxTraffic = 18; this.buildGraph(); this.buildSignals(); this.skids = []; this.skidHead = 0; this.makeMeshes(); }
+    this.trafficT = 0; this.maxTraffic = 34; this.buildGraph(); this.buildSignals(); this.skids = []; this.skidHead = 0; this.makeMeshes(); }
   // ---------------------------------------------------------------- traffic signals: every junction of the core grid cycles N-S / E-W
   buildSignals() { const W = this.g.W; this.lights = W.statics.filter(s => s.asset === 'traffic_light'); this.sigJ = new Set();
     for (const L of this.lights) { const j = this.nearestJunction(L.x, L.z); if (j >= 0 && Math.hypot(this.J[j][0] - L.x, this.J[j][1] - L.z) < 14) { this.sigJ.add(j); L.j = j; } } }
@@ -198,7 +201,7 @@ class Vehicles {
   path(from, to) { if (from === to) return [to]; const prev = new Map([[from, -1]]); const q = [from]; while (q.length) { const c = q.shift(); if (c === to) break; for (const n of this.adj[c]) if (!prev.has(n)) { prev.set(n, c); q.push(n); } }
     if (!prev.has(to)) return null; const out = []; let c = to; while (c !== -1) { out.push(c); c = prev.get(c); } return out.reverse(); }
   spawnTraffic(near) { const W = this.g.W; if (!this.J.length) return; const j = this.J[Math.floor(Math.random() * this.J.length)]; const d = Math.hypot(j[0] - near[0], j[1] - near[2]); if (d < 60 || d > 160) return;
-    const kinds = ['sedan', 'sedan', 'taxi', 'suv', 'hatch', 'hatch', 'pickup', 'sedan', 'suv', 'taxi', 'sports', 'muscle', 'limo', 'bus', 'icecream', 'motorbike', 'tuktuk']; const kind = kinds[Math.floor(Math.random() * kinds.length)]; const sp = VEH[kind];
+    const kinds = ['sedan', 'sedan', 'taxi', 'suv', 'hatch', 'hatch', 'pickup', 'sedan', 'suv', 'taxi', 'sports', 'muscle', 'limo', 'bus', 'bus', 'bus', 'icecream', 'motorbike', 'tuktuk', 'sedan', 'hatch']; const kind = kinds[Math.floor(Math.random() * kinds.length)]; const sp = VEH[kind];
     if (sp.paint && !['hatch', 'pickup', 'sports', 'muscle'].includes(kind)) { const v = new Vehicle(this.g, sp.aid, kind, [j[0], terrainH(j[0], j[1]), j[1]], 0, null); return this.joinTraffic(v, j); }
     const v = new Vehicle(this.g, sp.aid || 'car_' + kind, kind, [j[0], terrainH(j[0], j[1]), j[1]], 0, kind === 'taxi' ? null : [...hexrgb(['#c8302a', '#2a5ac8', '#e8e8e4', '#1e2024', '#f0c020', '#3a7a4a', '#b05ad0'][Math.floor(Math.random() * 7)]), 0]);
     this.joinTraffic(v, j); }
@@ -212,7 +215,7 @@ class Vehicles {
     g.ui.toast('Animal Control dispatched a van!', 2); g.audio.play('alert'); return v; }
   update(dt, input) {
     const g = this.g, p = g.player, S = g.systems, pp = p.pos;
-    this.trafficT -= dt; if (this.trafficT <= 0) { this.trafficT = 1.5; const n = this.list.filter(v => v.traffic && !v.highway).length; if (n < this.maxTraffic) this.spawnTraffic(pp); }
+    this.trafficT -= dt; if (this.trafficT <= 0) { this.trafficT = 0.6; const n = this.list.filter(v => v.traffic && !v.highway).length; if (n < this.maxTraffic) this.spawnTraffic(pp); }
     for (const v of this.list) {
       if (!v.alive) continue; const d = Math.hypot(v.pos[0] - pp[0], v.pos[2] - pp[2]);
       if (v.player) this.drive(v, dt, input);
