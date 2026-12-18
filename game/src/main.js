@@ -88,6 +88,7 @@ class Game {
     const sp = this.W.points.find(p => p.type === 'spawn'); this.player.pos = [sp.x, terrainH(sp.x, sp.z) + 0.1, sp.z]; this.cam.yaw = Math.PI;
     this.npcs = new NPCs(this); this.vehicles = new Vehicles(this); this.combat = new Combat(this); this.systems = new Systems(this); this.missions = new Missions(this); this.heists = new Heists(this); this.interiors = new Interiors(this); this.wild = new Wild(this); this.props = new Props(this); this.features = new Features(this); this.online = new Online(this);
     this.destruct = new Destruction(this);          // breakable buildings (destruct.js)
+    this.grass = new GrassField(this); this.unstuck = new Unstuck(this);          // thick grass that bends (grassfield.js), the get-unstuck safety net (unstuck.js)
     this.mode = 'play'; this.paused = false; this.frames = 0; this.fps = 60; this.quality = 1; this.resScale = 1; this.dynAnchors = [];
     this.autoLevel = 0; this.perfAcc = 0; this.perfFrames = 0; this.lastLevelChange = 0; this.errs = new Map(); this.lastGood = null; this.ctxLost = false;
     canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); this.onContextLost(); });
@@ -135,6 +136,7 @@ class Game {
     this.safe('features', () => { this.features.update(dt, input); this.features.postPlayer(dt); });
     this.safe('online', () => { this.online.update(dt); this.online.postPlayer(dt); });
     this.safe('destruct', () => { if (this.destruct) this.destruct.update(dt); });
+    this.safe('grass', () => { if (this.grass) this.grass.update(dt); }); this.safe('unstuck', () => { if (this.unstuck) this.unstuck.update(dt, input); });
     this.guardPlayer();
     this.safe('cam', () => this.cam.update(dt, this.player, input, this.W, this.player.vehicle ? 'vehicle' : 'play'));
     this.safe('ui', () => this.ui.update(dt, input));
@@ -205,7 +207,7 @@ class Game {
     R.begin();
     this.planes = planes; this.shadowNear = c0;
     const inside = this.interiors && this.interiors.inside;          // indoors: the street isn't drawn at all
-    if (!inside) { if (R.shadowsOn === false) W.drawStatics(R, cam.eye, planes, null, 0, null, 0); else if (R.shadowFar === false) W.drawStatics(R, cam.eye, planes, c0, 30, null, 0); else W.drawStatics(R, cam.eye, planes, c1, 165, c0, 30); this.wild.draw(R); this.props.draw(R); this.features.draw(R); } else this.interiors.draw(R);
+    if (!inside) { if (R.shadowsOn === false) W.drawStatics(R, cam.eye, planes, null, 0, null, 0); else if (R.shadowFar === false) W.drawStatics(R, cam.eye, planes, c0, 30, null, 0); else W.drawStatics(R, cam.eye, planes, c1, 165, c0, 30); this.wild.draw(R); if (this.grass) this.grass.draw(R, cam.eye, planes); this.props.draw(R); this.features.draw(R); } else this.interiors.draw(R);
     this.player.rig.draw(R); if (this.online) this.online.draw(R);
     this.npcs.draw(R); if (!inside) { this.vehicles.draw(R); if (this.destruct) this.destruct.draw(R); } this.combat.draw(R); this.systems.draw(R);
     R.upload();

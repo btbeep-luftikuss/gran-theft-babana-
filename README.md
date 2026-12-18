@@ -35,6 +35,7 @@ Open it, click PLAY, and the mouse locks to the game.
 | Out in the world | E at viewpoints ◆ (sync), ziplines ⇘, fishing spots on piers, the groomer ✂, businesses $ for sale, chests, boat rentals ⛵ · type cheat codes (see FEATURES.md) |
 | Phone / map / photo | Tab (the Journal tab has challenges, progress, achievements) · M: drag to pan, wheel to zoom, click to set a GPS waypoint, fast travel from owned hideouts · P (Enter takes a photo; some subjects pay bounties) |
 | Online | O opens the online menu (players, PvP slaps, Banana Tag, private session codes, Go to) · T chat · Y wave |
+| Stuck? | U puts you back on the last open ground you stood on (also GET UNSTUCK in the pause menu); the game offers it if you push and go nowhere |
 | Pause | Esc: Settings (graphics presets Low / Medium / High / Ultra and a dozen individual options, FPS counter), sound, save |
 
 ## Online play
@@ -84,6 +85,21 @@ type the same code. Friends need the game shared with them first (Share button o
 
 ![The new vehicles](renders/new-vehicles.jpg)
 ![Lit windows after dark](renders/night-windows.jpg)
+
+## Grass that moves, fixed lookouts, and a way out of tight spots
+
+![Thick grass parting around the monkey](renders/grass.jpg)
+
+- **Thick grass** grows around you on every grassy patch (parks, meadows, hillsides, Banana Bay), coloured by the
+  ground it grows from. It, and the grass clumps, ferns, flowers, reeds, bushes and banana plants, **bend out of the
+  way** of the monkey, the trail it leaves, cars, people, animals and a low helicopter's downwash. The Grass setting
+  in Esc → Settings controls how far and thick it is.
+- **Fire lookouts fixed:** the ladder used to end under the cabin floor and the cabin's tall railing and glass walls
+  had no way out. Now the ladder arrives at a gap in a waist-high railing on an open deck, so you can climb up, sync,
+  and jump, glide or climb back down. The lighthouse gallery railing is lower too, and the gyrocopter no longer
+  sits under the Banana Ridge lookout.
+- **Get unstuck (U):** the game remembers the last few places you stood on open ground; if you push in a direction
+  and go nowhere for a few seconds it offers U to put you back, in a car too.
 
 ## Airfield, aircraft, submarines, on-ramps and breakable buildings
 

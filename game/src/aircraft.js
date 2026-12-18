@@ -263,7 +263,7 @@ function placeAirVehicles(W, poi, keep) {
     const x = r[1] + Math.cos(yaw) * cx + Math.sin(yaw) * cz, z = r[3] - Math.sin(yaw) * cx + Math.cos(yaw) * cz; W.roofPad = { x, z, y: top };
     P.push(['helipad', x, top + 0.02, z, 0, 1, null, null, { far: 1 }]); park('heli', x, z, yaw, top); }
   // the balloon on the beach, the gyrocopter on Banana Ridge
-  park('balloon', 380, -30, 0.6, null); park('gyro', -520, 1004, 2.4, null);
+  park('balloon', 380, -30, 0.6, null); park('gyro', -520 - Math.sin(0.6) * 7.5, 1004 - Math.cos(0.6) * 7.5, 0.6 + Math.PI, null);          /* behind the lookout, facing off the ridge */
   // subs: at the docks, Coconut Cay, Lighthouse Key, Ruins Isle and the city pier
   for (const [kind, x, z, yaw] of AIR_SUB_SPOTS) { const s = VEH[kind]; park(kind, x, z, yaw, W.seaY - s.draft); }
   poi('airfield', 'Port Mango Airfield', A.x, A.z, '✈', 'air', { known: true });

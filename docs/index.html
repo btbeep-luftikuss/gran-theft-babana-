@@ -263,7 +263,7 @@ uniform vec4 uTintA; uniform vec4 uTintB;
 layout(location=4) in vec4 i0; layout(location=5) in vec4 i1; layout(location=6) in vec4 i2; layout(location=7) in vec4 i3;
 layout(location=8) in vec4 aTA; layout(location=9) in vec4 aTB;
 #endif
-uniform mat4 uVP; uniform float uTime; uniform float uWind;
+uniform mat4 uVP; uniform float uTime; uniform float uWind; uniform float uBend; uniform vec4 uBenders[8];
 out vec3 vN; out vec4 vC; out vec2 vT; out vec3 vW; out vec4 vA; out vec4 vB;
 #ifdef SHELL
 uniform float uShellH; uniform float uFurLen; uniform vec3 uFurVel;
@@ -283,6 +283,13 @@ void main() {
   lp += aN * (uShellH * uFurLen * aC.a);                                  // shell i of the coat, along the rest normal
 #endif
   vec4 wp = M * vec4(lp, 1.0);
+#ifndef SKINNED
+  // grass and plants part around whatever walks or drives through them (uBenders: xyz = feet, w = radius); taller parts bend more
+  if (uBend > 0.0) { float hh = max(aP.y, 0.0) * length(M[1].xyz); vec2 pd = vec2(0.0); float pf = 0.0;
+    for (int i = 0; i < 8; i++) { vec4 b = uBenders[i]; if (b.w <= 0.0) continue; vec2 d = wp.xz - b.xz; float dist = length(d), dy = M[3].y - b.y;
+      if (dist < b.w && dy < 1.2 && dy > -2.5) { float f = 1.0 - dist / b.w; f = f * f * (3.0 - 2.0 * f); pd += d / max(dist, 0.03) * f; pf = max(pf, f); } }
+    float pl = length(pd); if (pl > 1e-4) { float k = min(hh, 1.4) * uBend; wp.xz += pd / pl * min(pl, 1.0) * k * 0.85; wp.y -= pf * k * 0.55; } }
+#endif
 #ifdef SHELL
   float fh = uShellH * uShellH * uFurLen * aC.a * (1.0 - 0.75 * smoothstep(0.84, 0.9, aP.y));   // strands droop under gravity and trail behind motion (not on the face)
   wp.xyz += vec3(0.0, -0.55, 0.0) * fh - uFurVel * fh * 0.06;
@@ -411,6 +418,11 @@ void main() {
     if (uHasA == 1) alb = texture(uAlb, uv);
     if (uCut > 0.0 && alb.a < uCut) discard;
     base = pow(vC.rgb, vec3(2.2)) * alb.rgb;
+    // the grass field's blades take the colour of the ground they grow from (the terrain's grass layer, dry and lush patches and all)
+    if ((uFlags & 1024) != 0) { vec3 ga = mix(texture(uTerrA, vec3(vW.xz / 4.0, 0.0)).rgb, texture(uTerrA, vec3(vW.xz / 17.0, 0.0)).rgb, 0.35) * mix(0.78, 1.18, fbm4(vW.xz * 0.012));
+      float gdry = smoothstep(0.42, 0.72, fbm4(vW.xz * 0.0065 + vec2(17.0, -3.0))), glush = smoothstep(0.5, 0.78, fbm4(vW.xz * 0.021 + vec2(-9.0, 4.0)));
+      ga *= mix(vec3(1.0), vec3(1.22, 1.08, 0.66), gdry * 0.75) * mix(1.0, 0.78, glush * (1.0 - gdry));
+      base = ga * vC.r * mix(vec3(1.0), vec3(1.08, 1.1, 0.72), vC.g); }
     if (uHasN == 1) N = perturb(N, texture(uNrm, uv).xyz * 2.0 - 1.0);
   }
 #ifdef SHELL
@@ -966,6 +978,7 @@ class Renderer {
     gl.disable(gl.POLYGON_OFFSET_FILL); gl.enable(gl.CULL_FACE); gl.bindVertexArray(null); }
   setMainUniforms(p, VP, eye) { const gl = this.gl, u = p.u, L = this.light;
     gl.useProgram(p.p); this.setSkyUniforms(p);
+    if (u.uBenders) gl.uniform4fv(u.uBenders, this.benders || (this.benders = new Float32Array(32)));
     gl.uniformMatrix4fv(u.uVP, false, VP); gl.uniform3fv(u.uEye, eye);
     gl.uniformMatrix4fv(u.uS0, false, this.shadow[0].VP); gl.uniformMatrix4fv(u.uS1, false, this.shadow[1].VP); gl.uniform1f(u.uSMTexel0, this.shadow[0].texel); gl.uniform1f(u.uSMTexel1, this.shadow[1].texel);
     gl.uniform1f(u.uShadowOn, this.shadowsOn ? 1 : 0); gl.uniform1f(u.uFogD, L.fogD); gl.uniform1f(u.uFogB, L.fogB); gl.uniform3fv(u.uFogCol, L.FOG); gl.uniform1f(u.uAmb, L.amb);
@@ -984,7 +997,7 @@ class Renderer {
     this.setMainUniforms(p, VP, eye);
     gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, this.shadow[0].tex); gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, this.shadow[1].tex);
     gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.terrA); gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.terrN);
-    for (const m of this.meshes.values()) { if (!m.nMain) continue; gl.bindVertexArray(m.vao); this.setInstanceOffset(m, 0); gl.uniform1f(p.u.uWind, m.wind);
+    for (const m of this.meshes.values()) { if (!m.nMain) continue; gl.bindVertexArray(m.vao); this.setInstanceOffset(m, 0); gl.uniform1f(p.u.uWind, m.wind); if (p.u.uBend) gl.uniform1f(p.u.uBend, m.bend || 0);
       for (const g of m.groups) { this.bindGroup(p, g); gl.drawElementsInstanced(gl.TRIANGLES, g.n, gl.UNSIGNED_INT, g.s * 4, m.nMain); this.stats.draws++; this.stats.tris += g.n / 3 * m.nMain; }
       this.stats.inst += m.nMain; }
     if (this.skinDraws.length) { p = this.progSkin; this.setMainUniforms(p, VP, eye); gl.uniform1f(p.u.uWind, 0);
@@ -2339,6 +2352,7 @@ class UI {
   action(act, arg) { const g = this.g, S = g.systems; g.audio.play('ui');
     switch (act) {
       case 'resume': this.closeAll(); break;
+      case 'unstuck': this.closeAll(); if (g.unstuck) g.unstuck.go(); break;
       case 'save': S.save(); this.toast('Game saved.'); break;
       case 'newgame': this.confirmNew = true; this.renderPause(); break;
       case 'newgame_yes': this.confirmNew = false; this.el.pause.innerHTML = '<div class="panel"><h1>STARTING OVER…</h1></div>'; g.newGame(); break;
@@ -2581,7 +2595,7 @@ class UI {
     this.el.phone.innerHTML = `<div class="phonetop">📱 <b>POCKETS' PHONE</b> <span class="dim">[Tab] close · [A/D] tabs · [W/S] rows · [E] select</span></div><div class="tabs">${tabs}</div><div class="body">${body}</div>`;
     const selRow = this.el.phone.querySelector('.row.sel'); if (selRow) selRow.scrollIntoView({ block: 'nearest' }); }
   renderPause() { const g = this.g; this.el.pause.innerHTML = `<div class="panel"><h1 style="font-size:27px">GRAN THEFT BANANA</h1><div class="dim">Paused · Port Mango</div>
-    <div class="btn big" data-act="resume">RESUME</div><div class="btn big" data-act="save">SAVE GAME</div><div class="btn big" data-act="settings">SETTINGS · ${(g.settings ? g.settings.preset : 'high').toUpperCase()}</div><div class="btn big" data-act="volume">SOUND: ${g.audio.vol > 0.1 ? 'ON' : 'OFF'}</div>${this.confirmNew ? '<div class="row warn" style="margin:10px 0 4px">Start over? Your cash, hideouts and progress will be wiped.</div><div class="btn big warn" data-act="newgame_yes">YES, START OVER</div><div class="btn big" data-act="newgame_no">NO, KEEP PLAYING</div>' : '<div class="btn big warn" data-act="newgame">NEW GAME</div>'}
+    <div class="btn big" data-act="resume">RESUME</div><div class="btn big" data-act="save">SAVE GAME</div><div class="btn big" data-act="unstuck">GET UNSTUCK</div><div class="btn big" data-act="settings">SETTINGS · ${(g.settings ? g.settings.preset : 'high').toUpperCase()}</div><div class="btn big" data-act="volume">SOUND: ${g.audio.vol > 0.1 ? 'ON' : 'OFF'}</div>${this.confirmNew ? '<div class="row warn" style="margin:10px 0 4px">Start over? Your cash, hideouts and progress will be wiped.</div><div class="btn big warn" data-act="newgame_yes">YES, START OVER</div><div class="btn big" data-act="newgame_no">NO, KEEP PLAYING</div>' : '<div class="btn big warn" data-act="newgame">NEW GAME</div>'}
     <div class="small dim">Made with AssetForge · no guns were modelled in the making of this game</div></div>`; }
   static FILTERS = ['none', 'sepia(0.6) contrast(1.1)', 'saturate(1.8) contrast(1.15)', 'grayscale(1) contrast(1.3)', 'hue-rotate(300deg) saturate(1.4) contrast(1.1)'];
   applyFilter() { this.g.canvas.style.filter = this.g.mode === 'photo' ? UI.FILTERS[this.photoFilter] || 'none' : 'none'; const names = ['Natural', 'Vice Sepia', 'Neon Pop', 'Noir', 'Mango Dream']; if (this.g.mode === 'photo') this.toast('Filter: ' + names[this.photoFilter], 1.2); }
@@ -3851,7 +3865,7 @@ function placeAirVehicles(W, poi, keep) {
     const x = r[1] + Math.cos(yaw) * cx + Math.sin(yaw) * cz, z = r[3] - Math.sin(yaw) * cx + Math.cos(yaw) * cz; W.roofPad = { x, z, y: top };
     P.push(['helipad', x, top + 0.02, z, 0, 1, null, null, { far: 1 }]); park('heli', x, z, yaw, top); }
   // the balloon on the beach, the gyrocopter on Banana Ridge
-  park('balloon', 380, -30, 0.6, null); park('gyro', -520, 1004, 2.4, null);
+  park('balloon', 380, -30, 0.6, null); park('gyro', -520 - Math.sin(0.6) * 7.5, 1004 - Math.cos(0.6) * 7.5, 0.6 + Math.PI, null);          /* behind the lookout, facing off the ridge */
   // subs: at the docks, Coconut Cay, Lighthouse Key, Ruins Isle and the city pier
   for (const [kind, x, z, yaw] of AIR_SUB_SPOTS) { const s = VEH[kind]; park(kind, x, z, yaw, W.seaY - s.draft); }
   poi('airfield', 'Port Mango Airfield', A.x, A.z, '✈', 'air', { known: true });
@@ -4853,16 +4867,25 @@ function buildOutdoorAssets(W) {
   add('od_canopy', { cols: [[0, 4.2, 0, 3.6, 0.2, 3.0, 'plat'], [2.8, 2, 2.2, 0.12, 2, 0.12, 'solid'], [-2.8, 2, 2.2, 0.12, 2, 0.12, 'solid'], [2.8, 2, -2.2, 0.12, 2, 0.12, 'solid'], [-2.8, 2, -2.2, 0.12, 2, 0.12, 'solid'], [0, 0.8, 0, 0.4, 0.8, 0.3, 'solid']] }, b => {
     odg(b, 'metal'); for (const x of [-2.8, 2.8]) for (const z of [-2.2, 2.2]) OB.box(b, x - 0.12, 0, z - 0.12, x + 0.12, 4.0, z + 0.12, [0.8, 0.8, 0.82]); OB.box(b, -3.6, 4.0, -3, 3.6, 4.4, 3, [0.92, 0.92, 0.9]);
     odg(b, 'paint'); OB.box(b, -0.4, 0, -0.3, 0.4, 1.6, 0.3, [0.85, 0.15, 0.1]); odg(b, 'red'); OB.box(b, -3.6, 4.05, 2.98, 3.6, 4.35, 3.02, [1, 0.2, 0.1]); });
-  // fire lookout tower: legs, braces, a ladder up the front, a cabin on top (floor at 14 m)
-  add('od_lookout', { cols: [[0, 7, 2.35, 0.45, 7, 0.12, 'solid'], [0, 14.1, 0, 2.4, 0.15, 2.4, 'plat'], [0, 15.0, 2.35, 2.4, 0.75, 0.06, 'thin'], [0, 15.0, -2.35, 2.4, 0.75, 0.06, 'thin'], [2.35, 15.0, 0, 0.06, 0.75, 2.4, 'thin'], [-2.35, 15.0, 0, 0.06, 0.75, 2.4, 'thin'], [0, 17.6, 0, 2.6, 0.2, 2.6, 'plat']], climb: 1 }, b => {
+  // fire lookout tower: legs, braces, a ladder up the front, an open deck on top (floor at 14 m) under a roof on four posts.
+  // The ladder stands just outside the deck and arrives at a gap in the waist-high railing, so you can climb in and step
+  // (or jump, or glide) back out; the railing is low enough to hop over anywhere.
+  add('od_lookout', { cols: [[0, 7.15, 2.62, 0.45, 7.15, 0.1, 'solid'], [0, 14.1, 0, 2.4, 0.15, 2.4, 'plat'], [-1.475, 14.75, 2.35, 0.925, 0.5, 0.06, 'thin'], [1.475, 14.75, 2.35, 0.925, 0.5, 0.06, 'thin'],
+      [0, 14.75, -2.35, 2.4, 0.5, 0.06, 'thin'], [2.35, 14.75, 0, 0.06, 0.5, 2.4, 'thin'], [-2.35, 14.75, 0, 0.06, 0.5, 2.4, 'thin'], [0, 17.6, 0, 2.6, 0.2, 2.6, 'plat']], climb: 1 }, b => {
     odg(b, 'wood'); const c = [0.42, 0.32, 0.22]; for (const sx of [-1, 1]) for (const sz of [-1, 1]) OB.tube(b, [sx * 2.3, 0, sz * 2.3], [sx * 1.7, 14, sz * 1.7], 0.16, 0.12, 6, c);
     for (let y = 3; y < 14; y += 3.5) { const r = 2.3 - y * 0.043; for (const [a, q] of [[[-r, y, -r], [r, y, -r]], [[r, y, -r], [r, y, r]], [[r, y, r], [-r, y, r]], [[-r, y, r], [-r, y, -r]]]) OB.tube(b, a, q, 0.07, 0.07, 4, c); }
-    for (const x of [-0.42, 0.42]) OB.box(b, x - 0.05, 0, 2.3, x + 0.05, 14.1, 2.4, c); for (let y = 0.4; y < 14; y += 0.42) OB.box(b, -0.42, y, 2.33, 0.42, y + 0.05, 2.38, c);
-    OB.box(b, -2.4, 13.95, -2.4, 2.4, 14.25, 2.4, [0.5, 0.4, 0.28]); for (const s of [-1, 1]) { OB.box(b, -2.4, 14.25, s * 2.35 - 0.05, 2.4, 15.3, s * 2.35 + 0.05, c); OB.box(b, s * 2.35 - 0.05, 14.25, -2.4, s * 2.35 + 0.05, 15.3, 2.4, c); }
+    for (const x of [-0.42, 0.42]) OB.box(b, x - 0.05, 0, 2.57, x + 0.05, 15.2, 2.67, c); for (let y = 0.4; y < 14.3; y += 0.42) OB.box(b, -0.42, y, 2.6, 0.42, y + 0.05, 2.65, c);
+    for (const sx of [-1, 1]) OB.box(b, sx * 0.42 - 0.04, 13.9, 2.38, sx * 0.42 + 0.04, 13.98, 2.62, c);
+    OB.box(b, -2.4, 13.95, -2.4, 2.4, 14.25, 2.4, [0.5, 0.4, 0.28]);
+    // railings: a top rail and a mid rail on posts, 1 m high, with the gap at the ladder
+    const rail = (x0, z0, x1, z1) => { for (const y of [14.72, 15.2]) OB.box(b, Math.min(x0, x1) - 0.04, y, Math.min(z0, z1) - 0.04, Math.max(x0, x1) + 0.04, y + 0.06, Math.max(z0, z1) + 0.04, c);
+      const L = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(L / 1.2)); for (let i = 0; i <= n; i++) { const x = x0 + (x1 - x0) * i / n, z = z0 + (z1 - z0) * i / n; OB.box(b, x - 0.04, 14.25, z - 0.04, x + 0.04, 15.26, z + 0.04, c); } };
+    rail(-2.35, -2.35, 2.35, -2.35); rail(-2.35, -2.35, -2.35, 2.35); rail(2.35, -2.35, 2.35, 2.35); rail(-2.35, 2.35, -0.55, 2.35); rail(0.55, 2.35, 2.35, 2.35);
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) OB.box(b, sx * 2.3 - 0.08, 15.3, sz * 2.3 - 0.08, sx * 2.3 + 0.08, 17.4, sz * 2.3 + 0.08, c);
-    odg(b, 'roof'); OB.cyl(b, 0, 0, 17.4, 19.2, 3.4, 0.05, 4, [0.3, 0.2, 0.15]); odg(b, 'glass'); for (const s of [-1, 1]) { OB.box(b, -2.3, 15.3, s * 2.3 - 0.02, 2.3, 17.4, s * 2.3 + 0.02, [0.55, 0.7, 0.75]); OB.box(b, s * 2.3 - 0.02, 15.3, -2.3, s * 2.3 + 0.02, 17.4, 2.3, [0.55, 0.7, 0.75]); } });
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) OB.box(b, sx * 2.3 - 0.08, 14.25, sz * 2.3 - 0.08, sx * 2.3 + 0.08, 15.3, sz * 2.3 + 0.08, c);
+    odg(b, 'roof'); OB.cyl(b, 0, 0, 17.4, 19.2, 3.4, 0.05, 4, [0.3, 0.2, 0.15]); OB.box(b, -2.45, 17.3, -2.45, 2.45, 17.45, 2.45, [0.36, 0.25, 0.17]); });
   // the lighthouse (door on +z, gallery at 24 m)
-  add('od_lighthouse', { cols: [[0, 12, 0, 2.5, 12, 2.5, 'solid'], [0, 24.15, 0, 3.4, 0.15, 3.4, 'plat'], [0, 25.8, 0, 1.3, 1.5, 1.3, 'solid'], [0, 24.9, 3.35, 3.4, 0.6, 0.05, 'thin'], [0, 24.9, -3.35, 3.4, 0.6, 0.05, 'thin'], [3.35, 24.9, 0, 0.05, 0.6, 3.4, 'thin'], [-3.35, 24.9, 0, 0.05, 0.6, 3.4, 'thin'], [0, 28.4, 0, 1.4, 0.15, 1.4, 'plat']], building: 'lighthouse' }, b => {
+  add('od_lighthouse', { cols: [[0, 12, 0, 2.5, 12, 2.5, 'solid'], [0, 24.15, 0, 3.4, 0.15, 3.4, 'plat'], [0, 25.8, 0, 1.3, 1.5, 1.3, 'solid'], [0, 24.8, 3.35, 3.4, 0.5, 0.05, 'thin'], [0, 24.8, -3.35, 3.4, 0.5, 0.05, 'thin'], [3.35, 24.8, 0, 0.05, 0.5, 3.4, 'thin'], [-3.35, 24.8, 0, 0.05, 0.5, 3.4, 'thin'], [0, 28.4, 0, 1.4, 0.15, 1.4, 'plat']], building: 'lighthouse' }, b => {
     odg(b, 'paint'); for (let i = 0; i < 6; i++) { const y0 = i * 4, y1 = y0 + 4, r0 = 3.0 - y0 * 0.035, r1 = 3.0 - y1 * 0.035; OB.cyl(b, 0, 0, y0, y1, r0, r1, 14, i % 2 ? [0.82, 0.12, 0.1] : [0.95, 0.94, 0.9]); }
     OB.box(b, -0.7, 0, 2.85, 0.7, 2.3, 3.05, [0.2, 0.15, 0.1]); OB.cyl(b, 0, 0, 23.9, 24.3, 3.45, 3.45, 16, [0.2, 0.2, 0.22], true);
     odg(b, 'metal'); for (let i = 0; i < 16; i++) { const a = i / 16 * TAU; OB.box(b, Math.cos(a) * 3.3 - 0.04, 24.3, Math.sin(a) * 3.3 - 0.04, Math.cos(a) * 3.3 + 0.04, 25.4, Math.sin(a) * 3.3 + 0.04, [0.15, 0.15, 0.16]); }
@@ -5567,7 +5590,7 @@ const SET_ROWS = [
   ['World'],
   ['view', 'Draw distance', 'range', 0.4, 1.5, 0.05, v => Math.round(v * 100) + '%', 'How far away buildings, trees and props are still drawn.'],
   ['foliage', 'Foliage density', 'range', 0.25, 1, 0.05, v => Math.round(v * 100) + '%', 'How many bushes, flowers, ferns, reeds and rocks are drawn.'],
-  ['grass', 'Grass distance', 'range', 0.3, 1.6, 0.05, v => Math.round(v * 100) + '%', 'How far out the grass clumps go.'],
+  ['grass', 'Grass distance', 'range', 0.3, 1.6, 0.05, v => Math.round(v * 100) + '%', 'How far out the grass clumps go, and how far and thick the grass around you grows.'],
   ['traffic', 'Traffic', 'range', 0, 1.5, 0.05, v => Math.round(v * 100) + '%', 'How many cars drive round the city.'],
   ['peds', 'Pedestrians', 'range', 0, 1.5, 0.05, v => Math.round(v * 100) + '%', 'How many people walk the streets.'],
   ['fur', 'Fur detail', 'range', 0.3, 1, 0.05, v => Math.round(v * 100) + '%', "Layers in the monkey's fur up close."],
@@ -5764,6 +5787,119 @@ class Destruction {
     for (const d of this.debris) { if (Math.abs(d.p[0] - eye[0]) > 200 || Math.abs(d.p[2] - eye[2]) > 200) continue; R.push(W.meshes['debris' + d.k], M4.mul(M4.translate(d.p[0], d.p[1], d.p[2]), M4.rotXYZ(d.rot[0], d.rot[1], 0)), d.tint, null, 3); }
     for (const q of this.dust) { if (Math.abs(q.p[0] - eye[0]) > 250 || Math.abs(q.p[2] - eye[2]) > 250) continue; const k = q.t / q.life, s = q.s0 + (q.s1 - q.s0) * Math.sqrt(k), fade = k > 0.7 ? 1 - (k - 0.7) / 0.3 : 1;
       R.push(W.meshes.dustpuff, M4.trs([q.p[0], q.p[1] - (1 - fade) * s, q.p[2]], q.spin, s * (0.4 + 0.6 * fade)), null, null, 1); } }
+}
+
+</script>
+<script>
+// ============================================================================ grassfield.js
+// Thick grass around the monkey wherever the ground is grassy (parks, meadows, hillsides, Banana Bay), and plants that
+// bend out of the way. The blades are instanced tufts in 16 m tiles, built a couple of tiles per frame as you move and
+// thinned out towards the edge of the patch; their colour comes from the terrain's own grass layer (engine.js, flag
+// 1024), so they blend into the ground. Every frame up to eight "benders" (the monkey and the trail it leaves, the car
+// it drives, nearby people, animals and traffic, a helicopter's downwash) go to the vertex shader, which pushes grass,
+// ferns, flowers, reeds, bushes and banana plants away from them. The Grass setting scales how far and how thick it is.
+'use strict';
+
+class GrassField {
+  constructor(g) { this.g = g; this.W = g.W; this.R = g.R; this.TS = 16; this.tiles = new Map(); this.trail = []; this.trailT = 0; this.tmp = [];
+    this.build();
+    // the plants that already dot the world bend too: soft ones a lot, bushes and banana plants a little
+    const bend = { grass_clump: 1, od_fern0: 0.75, od_fern1: 0.75, od_flowers0: 0.85, od_flowers1: 0.85, od_flowers2: 0.85, od_flowers3: 0.85, od_reeds: 0.8, bush: 0.32, od_banana0: 0.22, od_banana1: 0.22, od_banana2: 0.22 };
+    for (const id in bend) if (this.W.meshes[id]) this.W.meshes[id].bend = bend[id]; }
+  // one tuft: seven tapered blades leaning out from the middle, normals mostly up so they light like the ground
+  build() { const b = new MeshBuilder(); b.group('gfield', { flags: 1024 | 2, double: true, keepn: true, rough: 0.92 });
+    for (let i = 0; i < 9; i++) { const a = i / 9 * TAU + _hh(i, 3) * 0.7, r = 0.04 + _hh(i, 7) * 0.16, x0 = Math.cos(a) * r, z0 = Math.sin(a) * r, h = 0.2 + _hh(i, 11) * 0.24, w = 0.022 + _hh(i, 5) * 0.016;
+      const lean = 0.05 + _hh(i, 13) * 0.12, ya = a + Math.PI / 2 + (_hh(i, 17) - 0.5) * 0.8, cx = Math.cos(ya) * w, cz = Math.sin(ya) * w, lx = Math.cos(a) * lean, lz = Math.sin(a) * lean;
+      const n = V3.norm([Math.cos(a) * 0.25, 1, Math.sin(a) * 0.25]), col = t => [0.7 + 0.5 * t, t * t, 0, 1];
+      const v0 = b.vert([x0 - cx, 0, z0 - cz], n, col(0)), v1 = b.vert([x0 + cx, 0, z0 + cz], n, col(0)), v2 = b.vert([x0 + cx * 0.65 + lx * 0.4, h * 0.5, z0 + cz * 0.65 + lz * 0.4], n, col(0.55)),
+        v3 = b.vert([x0 - cx * 0.65 + lx * 0.4, h * 0.5, z0 - cz * 0.65 + lz * 0.4], n, col(0.55)), v4 = b.vert([x0 + lx, h, z0 + lz], n, col(1));
+      b.quad(v0, v1, v2, v3); b.tri(v3, v2, v4); }
+    this.mesh = b.build(this.R, 'grassfield', { icap: 8192, noShadow: true, wind: 26 }); this.mesh.bend = 1; this.mesh.noShadow = true; }
+  // a tile's tufts: a jittered grid on grassy, gentle, open ground (no water, roads, decks or buildings on top)
+  makeTile(tx, tz) { const W = this.W, TS = this.TS, x0 = tx * TS, z0 = tz * TS, step = 0.8, list = []; let ys = 0;
+    // the grass weight and the ground height on a coarse grid (2 m in the city's parks, 4 m outside), interpolated per tuft
+    const city = Math.abs(x0 + TS / 2) < 570 && Math.abs(z0 + TS / 2) < 570, cs = city ? 2 : 4, n = TS / cs + 1, gw = new Float32Array(n * n), gh = new Float32Array(n * n);
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const x = x0 + i * cs, z = z0 + j * cs, h = terrainH(x, z); gh[j * n + i] = h; gw[j * n + i] = splatAt(x, z, h)[0]; }
+    const at = (A, u, v) => { const i = Math.min(n - 2, Math.floor(u)), j = Math.min(n - 2, Math.floor(v)), fu = u - i, fv = v - j; return (A[j * n + i] * (1 - fu) + A[j * n + i + 1] * fu) * (1 - fv) + (A[(j + 1) * n + i] * (1 - fu) + A[(j + 1) * n + i + 1] * fu) * fv; };
+    let any = false; for (let q = 0; q < gw.length; q++) if (gw[q] > 0.5) { any = true; break; } if (!any) return { list, cx: x0 + TS / 2, cz: z0 + TS / 2, cy: gh[0] };
+    for (let gx = 0; gx < TS; gx += step) for (let gz = 0; gz < TS; gz += step) { const ix = Math.round((x0 + gx) * 10), iz = Math.round((z0 + gz) * 10);
+      const x = x0 + gx + _hh(ix, iz) * step, z = z0 + gz + _hh(iz + 7, ix - 3) * step, u = (x - x0) / cs, v = (z - z0) / cs;
+      if (at(gw, u, v) < 0.55) continue; const h = terrainH(x, z); if (h < W.waterLevelAt(x, z) + 0.3) continue;
+      const i = Math.min(n - 2, Math.floor(u)), j = Math.min(n - 2, Math.floor(v)), sx = (gh[j * n + i + 1] - gh[j * n + i]) / cs, sz = (gh[(j + 1) * n + i] - gh[j * n + i]) / cs; if (sx * sx + sz * sz > 0.8) continue;
+      if (typeof roadAt === 'function' && roadAt(x, z)[0] < 4.2) continue;
+      if (W.groundAt(x, z, h + 2.2, 0, this.tmp).y > h + 0.25) continue;
+      const k = _hh(iz * 3 + 1, ix * 5 + 2); list.push(M4.trs([x, h - 0.03, z], k * TAU * 9, 0.8 + k * 0.5)); ys += h; }
+    for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(_hh(tx * 131 + i, tz * 71 - i) * (i + 1)); const t = list[i]; list[i] = list[j]; list[j] = t; }   // shuffled: drawing the first n thins it evenly
+    return { list, cx: x0 + TS / 2, cz: z0 + TS / 2, cy: list.length ? ys / list.length : terrainH(x0 + TS / 2, z0 + TS / 2) }; }
+  get lin() { return Math.sqrt(this.W.grassMul ?? 1); }          /* the Grass setting itself (grassMul is its square) */
+  get radius() { const l = this.lin; return l < 0.2 ? 0 : 38 * Math.min(l, 1.3); }
+  update(dt) { const g = this.g, p = g.player, R = this.R, B = R.benders || (R.benders = new Float32Array(32)); B.fill(0); let k = 0;
+    const put = (x, y, z, r) => { if (k >= 8 || !(r > 0)) return; B[k * 4] = x; B[k * 4 + 1] = y; B[k * 4 + 2] = z; B[k * 4 + 3] = r; k++; };
+    // the monkey (or what it's driving), then the trail it just left, which springs back up as it fades
+    const v = p.vehicle; let me = p.pos, rad = 1.2;
+    if (v) { const s = v.spec, f = v.fwd;
+      if (s.fly && v.air) { const gy = terrainH(v.pos[0], v.pos[2]), alt = v.pos[1] - gy; if (s.fly === 'heli' && !s.blimp && alt < 16 && (v.eng || 0) > 0.6) put(v.pos[0], gy + 0.3, v.pos[2], (s.hover ? 4 : 10) * (1 - alt / 16) + 1.5); me = null; }
+      else { rad = s.wid + 1.1; me = v.pos; if (s.len > 1.6) put(v.pos[0] + f[0] * s.len * 0.7, v.pos[1], v.pos[2] + f[2] * s.len * 0.7, rad * 0.9); } }
+    if (me) put(me[0], me[1], me[2], rad);
+    this.trailT -= dt; const last = this.trail[0];
+    if (me && this.trailT <= 0) { this.trailT = 0.12; if (!last || Math.hypot(me[0] - last[0], me[2] - last[2]) > 0.25) { this.trail.unshift([me[0], me[1], me[2], rad, g.time]); if (this.trail.length > 8) this.trail.pop(); } }
+    for (const t of this.trail) { const age = g.time - t[4]; if (age > 1.6) continue; if (age > 0.15) put(t[0], t[1], t[2], t[3] * (1 - age / 1.6) * 0.85); if (k >= 4) break; }
+    // nearby people, animals and cars, closest first
+    if (k < 8) { const near = [], pp = p.pos, add = (q, r) => { const d = Math.hypot(q[0] - pp[0], q[2] - pp[2]); if (d < 35) near.push([d, q, r]); };
+      for (const n of g.npcs.peds) if (n.alive !== false) add(n.pos, 0.75); for (const n of g.npcs.ac) if (n.alive !== false) add(n.pos, 0.8); for (const n of g.npcs.animals) add(n.pos, 0.7);
+      for (const c of g.vehicles.list) if (c.alive && c !== v && Math.abs(c.speed) > 0.5) add(c.pos, c.spec.wid + 1);
+      near.sort((a, b) => a[0] - b[0]); for (const [, q, r] of near) { if (k >= 8) break; put(q[0], q[1], q[2], r); } }
+    // keep the tiles around the monkey built, a couple per frame, nearest first
+    const rr = this.radius; if (!rr) return; const TS = this.TS, cx = Math.floor(p.pos[0] / TS), cz = Math.floor(p.pos[2] / TS), n = Math.ceil(rr / TS) + 1, want = [];
+    for (let i = -n; i <= n; i++) for (let j = -n; j <= n; j++) { const key = (cx + i) + ',' + (cz + j); if (this.tiles.has(key)) continue; const d = Math.hypot((cx + i + 0.5) * TS - p.pos[0], (cz + j + 0.5) * TS - p.pos[2]); if (d < rr + TS) want.push([d, cx + i, cz + j, key]); }
+    want.sort((a, b) => a[0] - b[0]); const t0 = performance.now();          // a time budget: never more than ~2 ms a frame on new tiles
+    for (let q = 0; q < want.length; q++) { const [, tx, tz, key] = want[q]; this.tiles.set(key, this.makeTile(tx, tz)); if (performance.now() - t0 > 1.6) break; }
+    if (this.tiles.size > 120) for (const [key, t] of this.tiles) if (Math.hypot(t.cx - p.pos[0], t.cz - p.pos[2]) > rr + TS * 3) this.tiles.delete(key); }
+  draw(R, eye, planes) { const rr = this.radius, p = this.g.player; if (!rr || !this.mesh) return; if (eye[1] - terrainH(eye[0], eye[2]) > 70) return;
+    const dens = Math.min(1, this.lin), near = rr * 0.5;
+    for (const t of this.tiles.values()) { if (!t.list.length) continue; const d = Math.hypot(t.cx - p.pos[0], t.cz - p.pos[2]); if (d > rr + 11) continue;
+      if (planes && !sphereVisible(planes, t.cx, t.cy + 0.3, t.cz, 12)) continue;
+      const frac = d < near ? 1 : Math.max(0.15, 1 - (d - near) / (rr + 11 - near)), cnt = Math.floor(t.list.length * frac * dens);
+      for (let i = 0; i < cnt; i++) R.push(this.mesh, t.list[i], null, null, 1); } }
+}
+
+</script>
+<script>
+// ============================================================================ unstuck.js
+// A safety net for the open world: the game remembers the last few places the monkey (or its car) stood on open
+// ground. If you hold a direction and go nowhere for a few seconds, a prompt offers U to get unstuck; U (or GET
+// UNSTUCK in the pause menu) puts you back on the most recent safe spot a few metres away, the right way up.
+'use strict';
+
+class Unstuck {
+  constructor(g) { this.g = g; this.spots = []; this.t = 0; this.still = 0; this.ref = null; this.hintT = 0; }
+  safeHere() { const g = this.g, p = g.player, W = g.W, v = p.vehicle;
+    if (g.interiors && g.interiors.inside) return null;
+    if (v) { if (v.spec.fly || v.spec.sub || v.air || v.wrecked || Math.abs(v.speed) < 2) return null; return [v.pos[0], v.pos[1], v.pos[2]]; }
+    if (!p.onGround || p.state !== 'ground' || p.captured > 0 || p.lassoed) return null;
+    const x = p.pos[0], z = p.pos[2]; if (W.waterLevelAt(x, z) > p.pos[1] - 0.2) return null;
+    // open ground only: nothing solid within a body length around (so a spot inside a tight gap never counts)
+    for (const [dx, dz] of [[1.2, 0], [-1.2, 0], [0, 1.2], [0, -1.2]]) { const gy = W.groundAt(x + dx, z + dz, p.pos[1] + 1.6, 0, []).y; if (Math.abs(gy - p.pos[1]) > 0.6) return null; }
+    return [x, p.pos[1], z]; }
+  update(dt, input) { const g = this.g, p = g.player; if (!p || g.mode !== 'play') return;
+    this.t -= dt; if (this.t <= 0) { this.t = 0.8; const s = this.safeHere(); if (s) { const l = this.spots[0]; if (!l || Math.hypot(l[0] - s[0], l[2] - s[2]) > 3) { this.spots.unshift(s); if (this.spots.length > 12) this.spots.pop(); } } }
+    // stuck: pushing on the stick (or the throttle) and not getting anywhere
+    const pushing = input && (Math.abs(input.x) + Math.abs(input.z) > 0), v = p.vehicle, pos = v ? v.pos : p.pos;
+    const busy = p.state === 'climb' || p.state === 'swing' || p.state === 'zip' || p.captured > 0 || p.lassoed || (v && (v.spec.sub || v.air));
+    if (!this.ref || Math.hypot(pos[0] - this.ref[0], pos[1] - this.ref[1], pos[2] - this.ref[2]) > 0.8) { this.ref = [pos[0], pos[1], pos[2]]; this.still = 0; }
+    else if (pushing && !busy) this.still += dt; else this.still = Math.max(0, this.still - dt * 0.5);
+    if (this.still > 4 && this.hintT <= 0) { this.hintT = 10; g.ui.toast('Stuck? Press U to get unstuck.', 4); }
+    this.hintT -= dt;
+    if (input && input.pressed && input.pressed.KeyU) this.go(); }
+  go() { const g = this.g, p = g.player, W = g.W;
+    if (p.vehicle && (p.vehicle.spec.sub || p.vehicle.spec.fly)) g.vehicles.exit();          /* subs and aircraft stay where they are; the monkey goes back to land */
+    const v = p.vehicle, pos = v ? v.pos : p.pos;
+    let to = this.spots.find(s => Math.hypot(s[0] - pos[0], s[2] - pos[2]) > 2.5) || this.spots[0];
+    if (!to) { const x = pos[0] + 6, z = pos[2]; to = [x, terrainH(x, z), z]; }
+    const y = Math.max(W.groundAt(to[0], to[2], to[1] + 1.5, 0, []).y, terrainH(to[0], to[2])) + 0.15;
+    if (v) { v.pos = [to[0], y + 0.2, to[2]]; v.vel = [0, 0]; v.vy = 0; v.speed = v.speedOut = 0; v.pitch = v.roll = v.slopeP = v.slopeR = 0; v.air = false; if (v.col) v.col.move(v.pos[0], v.pos[1], v.pos[2], v.yaw); p.pos = [...v.pos]; }
+    else { p.pos = [to[0], y, to[2]]; p.vel = [0, 0, 0]; p.state = 'ground'; p.onGround = true; p.chute = false; }
+    this.still = 0; this.ref = null; this.hintT = 6; g.ui.toast('Unstuck.', 1.4); if (g.audio) g.audio.play('whoosh'); }
 }
 
 </script>
@@ -6407,6 +6543,7 @@ class Game {
     const sp = this.W.points.find(p => p.type === 'spawn'); this.player.pos = [sp.x, terrainH(sp.x, sp.z) + 0.1, sp.z]; this.cam.yaw = Math.PI;
     this.npcs = new NPCs(this); this.vehicles = new Vehicles(this); this.combat = new Combat(this); this.systems = new Systems(this); this.missions = new Missions(this); this.heists = new Heists(this); this.interiors = new Interiors(this); this.wild = new Wild(this); this.props = new Props(this); this.features = new Features(this); this.online = new Online(this);
     this.destruct = new Destruction(this);          // breakable buildings (destruct.js)
+    this.grass = new GrassField(this); this.unstuck = new Unstuck(this);          // thick grass that bends (grassfield.js), the get-unstuck safety net (unstuck.js)
     this.mode = 'play'; this.paused = false; this.frames = 0; this.fps = 60; this.quality = 1; this.resScale = 1; this.dynAnchors = [];
     this.autoLevel = 0; this.perfAcc = 0; this.perfFrames = 0; this.lastLevelChange = 0; this.errs = new Map(); this.lastGood = null; this.ctxLost = false;
     canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); this.onContextLost(); });
@@ -6454,6 +6591,7 @@ class Game {
     this.safe('features', () => { this.features.update(dt, input); this.features.postPlayer(dt); });
     this.safe('online', () => { this.online.update(dt); this.online.postPlayer(dt); });
     this.safe('destruct', () => { if (this.destruct) this.destruct.update(dt); });
+    this.safe('grass', () => { if (this.grass) this.grass.update(dt); }); this.safe('unstuck', () => { if (this.unstuck) this.unstuck.update(dt, input); });
     this.guardPlayer();
     this.safe('cam', () => this.cam.update(dt, this.player, input, this.W, this.player.vehicle ? 'vehicle' : 'play'));
     this.safe('ui', () => this.ui.update(dt, input));
@@ -6524,7 +6662,7 @@ class Game {
     R.begin();
     this.planes = planes; this.shadowNear = c0;
     const inside = this.interiors && this.interiors.inside;          // indoors: the street isn't drawn at all
-    if (!inside) { if (R.shadowsOn === false) W.drawStatics(R, cam.eye, planes, null, 0, null, 0); else if (R.shadowFar === false) W.drawStatics(R, cam.eye, planes, c0, 30, null, 0); else W.drawStatics(R, cam.eye, planes, c1, 165, c0, 30); this.wild.draw(R); this.props.draw(R); this.features.draw(R); } else this.interiors.draw(R);
+    if (!inside) { if (R.shadowsOn === false) W.drawStatics(R, cam.eye, planes, null, 0, null, 0); else if (R.shadowFar === false) W.drawStatics(R, cam.eye, planes, c0, 30, null, 0); else W.drawStatics(R, cam.eye, planes, c1, 165, c0, 30); this.wild.draw(R); if (this.grass) this.grass.draw(R, cam.eye, planes); this.props.draw(R); this.features.draw(R); } else this.interiors.draw(R);
     this.player.rig.draw(R); if (this.online) this.online.draw(R);
     this.npcs.draw(R); if (!inside) { this.vehicles.draw(R); if (this.destruct) this.destruct.draw(R); } this.combat.draw(R); this.systems.draw(R);
     R.upload();

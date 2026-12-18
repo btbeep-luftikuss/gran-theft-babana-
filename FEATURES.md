@@ -97,3 +97,5 @@ the map and minimap, the phone (Journal tab), and the save file.
 - **Graphics presets picked for your hardware** (PC ports' auto-detect).
 - **A map with a filterable key** (GTA V's pause map).
 - **Highway on-ramps.**
+- **Grass that parts as you walk through it** (Ghost of Tsushima, Breath of the Wild).
+- **A get-unstuck button** (most open-world games' "respawn at last safe position").

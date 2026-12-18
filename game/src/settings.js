@@ -28,7 +28,7 @@ const SET_ROWS = [
   ['World'],
   ['view', 'Draw distance', 'range', 0.4, 1.5, 0.05, v => Math.round(v * 100) + '%', 'How far away buildings, trees and props are still drawn.'],
   ['foliage', 'Foliage density', 'range', 0.25, 1, 0.05, v => Math.round(v * 100) + '%', 'How many bushes, flowers, ferns, reeds and rocks are drawn.'],
-  ['grass', 'Grass distance', 'range', 0.3, 1.6, 0.05, v => Math.round(v * 100) + '%', 'How far out the grass clumps go.'],
+  ['grass', 'Grass distance', 'range', 0.3, 1.6, 0.05, v => Math.round(v * 100) + '%', 'How far out the grass clumps go, and how far and thick the grass around you grows.'],
   ['traffic', 'Traffic', 'range', 0, 1.5, 0.05, v => Math.round(v * 100) + '%', 'How many cars drive round the city.'],
   ['peds', 'Pedestrians', 'range', 0, 1.5, 0.05, v => Math.round(v * 100) + '%', 'How many people walk the streets.'],
   ['fur', 'Fur detail', 'range', 0.3, 1, 0.05, v => Math.round(v * 100) + '%', "Layers in the monkey's fur up close."],

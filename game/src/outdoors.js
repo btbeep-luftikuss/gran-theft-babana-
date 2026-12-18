@@ -85,16 +85,25 @@ function buildOutdoorAssets(W) {
   add('od_canopy', { cols: [[0, 4.2, 0, 3.6, 0.2, 3.0, 'plat'], [2.8, 2, 2.2, 0.12, 2, 0.12, 'solid'], [-2.8, 2, 2.2, 0.12, 2, 0.12, 'solid'], [2.8, 2, -2.2, 0.12, 2, 0.12, 'solid'], [-2.8, 2, -2.2, 0.12, 2, 0.12, 'solid'], [0, 0.8, 0, 0.4, 0.8, 0.3, 'solid']] }, b => {
     odg(b, 'metal'); for (const x of [-2.8, 2.8]) for (const z of [-2.2, 2.2]) OB.box(b, x - 0.12, 0, z - 0.12, x + 0.12, 4.0, z + 0.12, [0.8, 0.8, 0.82]); OB.box(b, -3.6, 4.0, -3, 3.6, 4.4, 3, [0.92, 0.92, 0.9]);
     odg(b, 'paint'); OB.box(b, -0.4, 0, -0.3, 0.4, 1.6, 0.3, [0.85, 0.15, 0.1]); odg(b, 'red'); OB.box(b, -3.6, 4.05, 2.98, 3.6, 4.35, 3.02, [1, 0.2, 0.1]); });
-  // fire lookout tower: legs, braces, a ladder up the front, a cabin on top (floor at 14 m)
-  add('od_lookout', { cols: [[0, 7, 2.35, 0.45, 7, 0.12, 'solid'], [0, 14.1, 0, 2.4, 0.15, 2.4, 'plat'], [0, 15.0, 2.35, 2.4, 0.75, 0.06, 'thin'], [0, 15.0, -2.35, 2.4, 0.75, 0.06, 'thin'], [2.35, 15.0, 0, 0.06, 0.75, 2.4, 'thin'], [-2.35, 15.0, 0, 0.06, 0.75, 2.4, 'thin'], [0, 17.6, 0, 2.6, 0.2, 2.6, 'plat']], climb: 1 }, b => {
+  // fire lookout tower: legs, braces, a ladder up the front, an open deck on top (floor at 14 m) under a roof on four posts.
+  // The ladder stands just outside the deck and arrives at a gap in the waist-high railing, so you can climb in and step
+  // (or jump, or glide) back out; the railing is low enough to hop over anywhere.
+  add('od_lookout', { cols: [[0, 7.15, 2.62, 0.45, 7.15, 0.1, 'solid'], [0, 14.1, 0, 2.4, 0.15, 2.4, 'plat'], [-1.475, 14.75, 2.35, 0.925, 0.5, 0.06, 'thin'], [1.475, 14.75, 2.35, 0.925, 0.5, 0.06, 'thin'],
+      [0, 14.75, -2.35, 2.4, 0.5, 0.06, 'thin'], [2.35, 14.75, 0, 0.06, 0.5, 2.4, 'thin'], [-2.35, 14.75, 0, 0.06, 0.5, 2.4, 'thin'], [0, 17.6, 0, 2.6, 0.2, 2.6, 'plat']], climb: 1 }, b => {
     odg(b, 'wood'); const c = [0.42, 0.32, 0.22]; for (const sx of [-1, 1]) for (const sz of [-1, 1]) OB.tube(b, [sx * 2.3, 0, sz * 2.3], [sx * 1.7, 14, sz * 1.7], 0.16, 0.12, 6, c);
     for (let y = 3; y < 14; y += 3.5) { const r = 2.3 - y * 0.043; for (const [a, q] of [[[-r, y, -r], [r, y, -r]], [[r, y, -r], [r, y, r]], [[r, y, r], [-r, y, r]], [[-r, y, r], [-r, y, -r]]]) OB.tube(b, a, q, 0.07, 0.07, 4, c); }
-    for (const x of [-0.42, 0.42]) OB.box(b, x - 0.05, 0, 2.3, x + 0.05, 14.1, 2.4, c); for (let y = 0.4; y < 14; y += 0.42) OB.box(b, -0.42, y, 2.33, 0.42, y + 0.05, 2.38, c);
-    OB.box(b, -2.4, 13.95, -2.4, 2.4, 14.25, 2.4, [0.5, 0.4, 0.28]); for (const s of [-1, 1]) { OB.box(b, -2.4, 14.25, s * 2.35 - 0.05, 2.4, 15.3, s * 2.35 + 0.05, c); OB.box(b, s * 2.35 - 0.05, 14.25, -2.4, s * 2.35 + 0.05, 15.3, 2.4, c); }
+    for (const x of [-0.42, 0.42]) OB.box(b, x - 0.05, 0, 2.57, x + 0.05, 15.2, 2.67, c); for (let y = 0.4; y < 14.3; y += 0.42) OB.box(b, -0.42, y, 2.6, 0.42, y + 0.05, 2.65, c);
+    for (const sx of [-1, 1]) OB.box(b, sx * 0.42 - 0.04, 13.9, 2.38, sx * 0.42 + 0.04, 13.98, 2.62, c);
+    OB.box(b, -2.4, 13.95, -2.4, 2.4, 14.25, 2.4, [0.5, 0.4, 0.28]);
+    // railings: a top rail and a mid rail on posts, 1 m high, with the gap at the ladder
+    const rail = (x0, z0, x1, z1) => { for (const y of [14.72, 15.2]) OB.box(b, Math.min(x0, x1) - 0.04, y, Math.min(z0, z1) - 0.04, Math.max(x0, x1) + 0.04, y + 0.06, Math.max(z0, z1) + 0.04, c);
+      const L = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(L / 1.2)); for (let i = 0; i <= n; i++) { const x = x0 + (x1 - x0) * i / n, z = z0 + (z1 - z0) * i / n; OB.box(b, x - 0.04, 14.25, z - 0.04, x + 0.04, 15.26, z + 0.04, c); } };
+    rail(-2.35, -2.35, 2.35, -2.35); rail(-2.35, -2.35, -2.35, 2.35); rail(2.35, -2.35, 2.35, 2.35); rail(-2.35, 2.35, -0.55, 2.35); rail(0.55, 2.35, 2.35, 2.35);
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) OB.box(b, sx * 2.3 - 0.08, 15.3, sz * 2.3 - 0.08, sx * 2.3 + 0.08, 17.4, sz * 2.3 + 0.08, c);
-    odg(b, 'roof'); OB.cyl(b, 0, 0, 17.4, 19.2, 3.4, 0.05, 4, [0.3, 0.2, 0.15]); odg(b, 'glass'); for (const s of [-1, 1]) { OB.box(b, -2.3, 15.3, s * 2.3 - 0.02, 2.3, 17.4, s * 2.3 + 0.02, [0.55, 0.7, 0.75]); OB.box(b, s * 2.3 - 0.02, 15.3, -2.3, s * 2.3 + 0.02, 17.4, 2.3, [0.55, 0.7, 0.75]); } });
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) OB.box(b, sx * 2.3 - 0.08, 14.25, sz * 2.3 - 0.08, sx * 2.3 + 0.08, 15.3, sz * 2.3 + 0.08, c);
+    odg(b, 'roof'); OB.cyl(b, 0, 0, 17.4, 19.2, 3.4, 0.05, 4, [0.3, 0.2, 0.15]); OB.box(b, -2.45, 17.3, -2.45, 2.45, 17.45, 2.45, [0.36, 0.25, 0.17]); });
   // the lighthouse (door on +z, gallery at 24 m)
-  add('od_lighthouse', { cols: [[0, 12, 0, 2.5, 12, 2.5, 'solid'], [0, 24.15, 0, 3.4, 0.15, 3.4, 'plat'], [0, 25.8, 0, 1.3, 1.5, 1.3, 'solid'], [0, 24.9, 3.35, 3.4, 0.6, 0.05, 'thin'], [0, 24.9, -3.35, 3.4, 0.6, 0.05, 'thin'], [3.35, 24.9, 0, 0.05, 0.6, 3.4, 'thin'], [-3.35, 24.9, 0, 0.05, 0.6, 3.4, 'thin'], [0, 28.4, 0, 1.4, 0.15, 1.4, 'plat']], building: 'lighthouse' }, b => {
+  add('od_lighthouse', { cols: [[0, 12, 0, 2.5, 12, 2.5, 'solid'], [0, 24.15, 0, 3.4, 0.15, 3.4, 'plat'], [0, 25.8, 0, 1.3, 1.5, 1.3, 'solid'], [0, 24.8, 3.35, 3.4, 0.5, 0.05, 'thin'], [0, 24.8, -3.35, 3.4, 0.5, 0.05, 'thin'], [3.35, 24.8, 0, 0.05, 0.5, 3.4, 'thin'], [-3.35, 24.8, 0, 0.05, 0.5, 3.4, 'thin'], [0, 28.4, 0, 1.4, 0.15, 1.4, 'plat']], building: 'lighthouse' }, b => {
     odg(b, 'paint'); for (let i = 0; i < 6; i++) { const y0 = i * 4, y1 = y0 + 4, r0 = 3.0 - y0 * 0.035, r1 = 3.0 - y1 * 0.035; OB.cyl(b, 0, 0, y0, y1, r0, r1, 14, i % 2 ? [0.82, 0.12, 0.1] : [0.95, 0.94, 0.9]); }
     OB.box(b, -0.7, 0, 2.85, 0.7, 2.3, 3.05, [0.2, 0.15, 0.1]); OB.cyl(b, 0, 0, 23.9, 24.3, 3.45, 3.45, 16, [0.2, 0.2, 0.22], true);
     odg(b, 'metal'); for (let i = 0; i < 16; i++) { const a = i / 16 * TAU; OB.box(b, Math.cos(a) * 3.3 - 0.04, 24.3, Math.sin(a) * 3.3 - 0.04, Math.cos(a) * 3.3 + 0.04, 25.4, Math.sin(a) * 3.3 + 0.04, [0.15, 0.15, 0.16]); }

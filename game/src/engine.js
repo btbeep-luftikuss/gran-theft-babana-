@@ -109,7 +109,7 @@ uniform vec4 uTintA; uniform vec4 uTintB;
 layout(location=4) in vec4 i0; layout(location=5) in vec4 i1; layout(location=6) in vec4 i2; layout(location=7) in vec4 i3;
 layout(location=8) in vec4 aTA; layout(location=9) in vec4 aTB;
 #endif
-uniform mat4 uVP; uniform float uTime; uniform float uWind;
+uniform mat4 uVP; uniform float uTime; uniform float uWind; uniform float uBend; uniform vec4 uBenders[8];
 out vec3 vN; out vec4 vC; out vec2 vT; out vec3 vW; out vec4 vA; out vec4 vB;
 #ifdef SHELL
 uniform float uShellH; uniform float uFurLen; uniform vec3 uFurVel;
@@ -129,6 +129,13 @@ void main() {
   lp += aN * (uShellH * uFurLen * aC.a);                                  // shell i of the coat, along the rest normal
 #endif
   vec4 wp = M * vec4(lp, 1.0);
+#ifndef SKINNED
+  // grass and plants part around whatever walks or drives through them (uBenders: xyz = feet, w = radius); taller parts bend more
+  if (uBend > 0.0) { float hh = max(aP.y, 0.0) * length(M[1].xyz); vec2 pd = vec2(0.0); float pf = 0.0;
+    for (int i = 0; i < 8; i++) { vec4 b = uBenders[i]; if (b.w <= 0.0) continue; vec2 d = wp.xz - b.xz; float dist = length(d), dy = M[3].y - b.y;
+      if (dist < b.w && dy < 1.2 && dy > -2.5) { float f = 1.0 - dist / b.w; f = f * f * (3.0 - 2.0 * f); pd += d / max(dist, 0.03) * f; pf = max(pf, f); } }
+    float pl = length(pd); if (pl > 1e-4) { float k = min(hh, 1.4) * uBend; wp.xz += pd / pl * min(pl, 1.0) * k * 0.85; wp.y -= pf * k * 0.55; } }
+#endif
 #ifdef SHELL
   float fh = uShellH * uShellH * uFurLen * aC.a * (1.0 - 0.75 * smoothstep(0.84, 0.9, aP.y));   // strands droop under gravity and trail behind motion (not on the face)
   wp.xyz += vec3(0.0, -0.55, 0.0) * fh - uFurVel * fh * 0.06;
@@ -257,6 +264,11 @@ void main() {
     if (uHasA == 1) alb = texture(uAlb, uv);
     if (uCut > 0.0 && alb.a < uCut) discard;
     base = pow(vC.rgb, vec3(2.2)) * alb.rgb;
+    // the grass field's blades take the colour of the ground they grow from (the terrain's grass layer, dry and lush patches and all)
+    if ((uFlags & 1024) != 0) { vec3 ga = mix(texture(uTerrA, vec3(vW.xz / 4.0, 0.0)).rgb, texture(uTerrA, vec3(vW.xz / 17.0, 0.0)).rgb, 0.35) * mix(0.78, 1.18, fbm4(vW.xz * 0.012));
+      float gdry = smoothstep(0.42, 0.72, fbm4(vW.xz * 0.0065 + vec2(17.0, -3.0))), glush = smoothstep(0.5, 0.78, fbm4(vW.xz * 0.021 + vec2(-9.0, 4.0)));
+      ga *= mix(vec3(1.0), vec3(1.22, 1.08, 0.66), gdry * 0.75) * mix(1.0, 0.78, glush * (1.0 - gdry));
+      base = ga * vC.r * mix(vec3(1.0), vec3(1.08, 1.1, 0.72), vC.g); }
     if (uHasN == 1) N = perturb(N, texture(uNrm, uv).xyz * 2.0 - 1.0);
   }
 #ifdef SHELL
@@ -812,6 +824,7 @@ class Renderer {
     gl.disable(gl.POLYGON_OFFSET_FILL); gl.enable(gl.CULL_FACE); gl.bindVertexArray(null); }
   setMainUniforms(p, VP, eye) { const gl = this.gl, u = p.u, L = this.light;
     gl.useProgram(p.p); this.setSkyUniforms(p);
+    if (u.uBenders) gl.uniform4fv(u.uBenders, this.benders || (this.benders = new Float32Array(32)));
     gl.uniformMatrix4fv(u.uVP, false, VP); gl.uniform3fv(u.uEye, eye);
     gl.uniformMatrix4fv(u.uS0, false, this.shadow[0].VP); gl.uniformMatrix4fv(u.uS1, false, this.shadow[1].VP); gl.uniform1f(u.uSMTexel0, this.shadow[0].texel); gl.uniform1f(u.uSMTexel1, this.shadow[1].texel);
     gl.uniform1f(u.uShadowOn, this.shadowsOn ? 1 : 0); gl.uniform1f(u.uFogD, L.fogD); gl.uniform1f(u.uFogB, L.fogB); gl.uniform3fv(u.uFogCol, L.FOG); gl.uniform1f(u.uAmb, L.amb);
@@ -830,7 +843,7 @@ class Renderer {
     this.setMainUniforms(p, VP, eye);
     gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, this.shadow[0].tex); gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, this.shadow[1].tex);
     gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.terrA); gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.terrN);
-    for (const m of this.meshes.values()) { if (!m.nMain) continue; gl.bindVertexArray(m.vao); this.setInstanceOffset(m, 0); gl.uniform1f(p.u.uWind, m.wind);
+    for (const m of this.meshes.values()) { if (!m.nMain) continue; gl.bindVertexArray(m.vao); this.setInstanceOffset(m, 0); gl.uniform1f(p.u.uWind, m.wind); if (p.u.uBend) gl.uniform1f(p.u.uBend, m.bend || 0);
       for (const g of m.groups) { this.bindGroup(p, g); gl.drawElementsInstanced(gl.TRIANGLES, g.n, gl.UNSIGNED_INT, g.s * 4, m.nMain); this.stats.draws++; this.stats.tris += g.n / 3 * m.nMain; }
       this.stats.inst += m.nMain; }
     if (this.skinDraws.length) { p = this.progSkin; this.setMainUniforms(p, VP, eye); gl.uniform1f(p.u.uWind, 0);
