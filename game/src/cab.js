@@ -116,4 +116,8 @@ const bgPickCab = a => a[Math.floor(Math.random() * a.length)];
     const TT = Phone.prototype.title; Phone.prototype.title = function () { if (this.app === 'cab') return 'Banana Cabs: where to?'; return TT.call(this); };
     const FF = Phone.prototype.footFor; Phone.prototype.footFor = function () { if (this.app === 'cab') return 'Enter: call a cab there · the fare is paid up front'; return FF.call(this); };
     const i = PHONE_APPS.findIndex(a => a[0] === 'gps'); if (i >= 0 && !PHONE_APPS.some(a => a[0] === 'cab')) PHONE_APPS.splice(i + 1, 0, ['cab', '🚕', 'Cabs', '#f4b400']);
+    // menus show the mouse: whenever one is open (pause, phone, map, court, online, a cab ride with its SKIP button) the
+    // pointer lock is let go and the cursor is visible, also over the game picture around the menu
+    setInterval(() => { const g = window.game; if (!g || !g.started) return; const menu = (g.mode !== 'play' && g.mode !== 'photo') || g.paused || (g.phone && g.phone.open) || (g.cab && g.cab.r && g.cab.r.stage === 'ride') || (() => { const c = document.getElementById('controls'); return !!(c && c.style.display !== 'none' && c.offsetParent !== null); })();
+      if (menu !== g._menu) { g._menu = menu; document.body.classList.toggle('menu', !!menu); } if (menu && document.pointerLockElement) try { document.exitPointerLock(); } catch (e) { } }, 100);
   }; hook(); })();

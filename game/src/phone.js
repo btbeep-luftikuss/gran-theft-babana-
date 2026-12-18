@@ -97,14 +97,39 @@ class Phone {
 #phonebadge { position: fixed; right: 30px; bottom: 26px; z-index: 55; background: #000a; border-radius: 16px; padding: 5px 10px; font: 700 14px system-ui; color: #fff; display: none; pointer-events: none; }
 #phonebadge b { background: #ff3b30; border-radius: 8px; padding: 0 6px; margin-left: 5px; font-size: 11px; } #phonebadge.ring { animation: phshake .25s infinite; } @keyframes phshake { 50% { transform: rotate(8deg); } }
 #phonefade { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; z-index: 58; transition: opacity .5s; } #phonefade.on { opacity: 1; }
+#phonehs .xclose { display: none; }
+#phonehs.full { right: 0; left: 0; width: 100vw; height: 100vh; bottom: -105vh; border-radius: 0; padding: 0; box-shadow: none; transform: none !important; transition: bottom .3s cubic-bezier(.2,.9,.3,1.05); }
+#phonehs.full.open { bottom: 0; } #phonehs.full .scr { border-radius: 0; } #phonehs.full .notch { display: none; }
+#phonehs.full .xclose { display: grid; place-items: center; position: absolute; top: 14px; right: 18px; width: 44px; height: 44px; border-radius: 50%; background: #0007; font-size: 22px; font-weight: 800; cursor: pointer; z-index: 4; }
+#phonehs.full .xclose:hover { background: #000a; }
+#phonehs.full .stat { font-size: 15px; padding: 14px 80px 2px 28px; height: 22px; }
+#phonehs.full .ttl, #phonehs.full .body, #phonehs.full .foot { width: 100%; max-width: 1000px; margin: 0 auto; box-sizing: border-box; }
+#phonehs.full .ttl { font-size: 28px; padding: 12px 28px; } #phonehs.full .ttl .bk { font-size: 34px; } #phonehs.full .body { padding: 0 28px 12px; font-size: 16px; }
+#phonehs.full .grid { grid-template-columns: repeat(var(--cols, 6), 1fr); gap: clamp(6px, 3vh, 30px) 14px; padding: clamp(6px, 3.2vh, 34px) 10px 6px; }
+#phonehs.full .app { font-size: clamp(12px, 2.2vh, 15px); gap: clamp(4px, 1.2vh, 9px); border-radius: 22px; padding: clamp(4px, 1.2vh, 10px) 0; } #phonehs.full .app .ic { width: clamp(50px, 11.5vh, 88px); height: clamp(50px, 11.5vh, 88px); border-radius: clamp(14px, 3vh, 24px); font-size: clamp(26px, 6vh, 46px); } #phonehs.full .app .bd { right: 22%; font-size: 13px; padding: 1px 7px; }
+#phonehs.full .dots { gap: 10px; padding: 14px; } #phonehs.full .dots i { width: 11px; height: 11px; cursor: pointer; }
+#phonehs.full .row { padding: 13px 18px; border-radius: 16px; margin-bottom: 9px; gap: 14px; } #phonehs.full .row .t { font-size: 18px; } #phonehs.full .row .s { font-size: 14px; margin-top: 3px; } #phonehs.full .row .r { font-size: 16px; }
+#phonehs.full .row .ri { font-size: 28px; width: 38px; } #phonehs.full .row img.th { width: 72px; height: 72px; border-radius: 12px; } #phonehs.full .row img.bigpic { max-height: 62vh; object-fit: contain; background: #0006; }
+#phonehs.full .foot { font-size: 14px; padding: 8px 10px 18px; } #phonehs.full .gal { grid-template-columns: repeat(4, 1fr); gap: 10px; }
+#phonehs.full .keys { max-width: 380px; margin: 0 auto; gap: 14px; } #phonehs.full .key { font-size: 30px; } #phonehs.full .key small { font-size: 11px; } #phonehs.full .disp { font-size: 40px; min-height: 52px; }
+#phonehs.full canvas { width: min(92%, 640px); height: auto; image-rendering: pixelated; } #phonehs.full .snakehud { max-width: 640px; margin: 0 auto; font-size: 16px; }
+#phonehs.full .callscr { gap: 18px; } #phonehs.full .av { width: 150px; height: 150px; font-size: 78px; } #phonehs.full .callscr { font-size: 20px; } #phonehs.full .cbtn { padding: 15px 30px; font-size: 19px; }
+#phonehs .bigapp .row { display: block; line-height: 1.45; } #phonehs .bigapp .dim { opacity: .7; } #phonehs .bigapp .small { font-size: .85em; } #phonehs .bigapp .ok { color: #7dff9a; } #phonehs .bigapp .warn { color: #ff6a4a; font-weight: 700; }
+#phonehs .bigapp .treehead { font-size: .8em; font-weight: 900; letter-spacing: .12em; color: #ffd447; margin: 12px 2px 6px; text-shadow: 0 1px 2px #000; }
+#phonehs .bigapp .btn { display: inline-block; background: #243040; border: 1px solid #3a4a60; color: #fff; padding: 4px 11px; border-radius: 8px; font-size: .9em; cursor: pointer; margin: 4px 4px 0 0; } #phonehs .bigapp .btn:hover { background: #ffd447; color: #000; }
+#phonehs .bigapp .sw { display: inline-block; width: 18px; height: 18px; border-radius: 4px; vertical-align: middle; border: 1px solid #fff4; } #phonehs .bigapp > :not(.row):not(.treehead) { text-shadow: 0 1px 2px #000a; }
 #phonehs .snakehud { display: flex; justify-content: space-between; padding: 0 6px; font-size: 12px; font-weight: 700; }`; document.head.appendChild(st); }
-    const el = this.el = document.createElement('div'); el.id = 'phonehs'; el.className = 'ui';
-    el.innerHTML = '<div class="scr"><div class="notch"></div><div class="stat"><span class="clk"></span><span class="sig">▂▄▆ 5G 🔋</span></div><div class="ttl"></div><div class="body"></div><div class="foot"></div></div>';
+    const el = this.el = document.createElement('div'); el.id = 'phonehs'; el.className = 'ui full';
+    el.innerHTML = '<div class="scr"><div class="notch"></div><div class="stat"><span class="clk"></span><span class="sig">▂▄▆ 5G 🔋</span></div><div class="ttl"></div><div class="body"></div><div class="foot"></div><div class="xclose" title="Close (Tab, N or Esc)">✕</div></div>';
     document.body.appendChild(el); this.badge = document.createElement('div'); this.badge.id = 'phonebadge'; document.body.appendChild(this.badge);
     this.fade = document.createElement('div'); this.fade.id = 'phonefade'; document.body.appendChild(this.fade);
     this.q = s => el.querySelector(s);
-    el.addEventListener('click', e => { const a = e.target.closest('[data-i]'); if (a) { const i = +a.dataset.i; if (this.app) { this.sel = i; this.activate(); } else { this.sel = i % 9; this.activate(); } return; }
+    el.addEventListener('mousedown', () => { this.mDown = true; }); addEventListener('mouseup', () => setTimeout(() => { this.mDown = false; }, 0));          // no live refresh in the middle of a click
+    el.addEventListener('click', e => { const a = e.target.closest('[data-i]'); if (a) { const i = +a.dataset.i; if (this.app) { this.sel = i; this.activate(); } else { this.sel = i % this.perPage(); this.activate(); } return; }
       const b = e.target.closest('[data-b]'); if (b) { const k = b.dataset.b; if (k === 'back') this.back(); else if (k === 'answer') this.answer(true); else if (k === 'decline' || k === 'hang') this.answer(false); else if (k.startsWith('key')) this.dialKey(k.slice(3)); else if (k === 'dial') this.dialCall(); return; }
+      if (e.target.closest('.xclose')) { this.close(); return; }
+      const ba = e.target.closest('.bigapp [data-act]'); if (ba) { const r = ba.closest('.row'), rs = [...this.el.querySelectorAll('.bigapp .row')]; if (r && rs.indexOf(r) >= 0) this.sel = rs.indexOf(r); this.bigAct(ba.dataset.act, ba.dataset.arg); return; }
+      const br = e.target.closest('.bigapp .row'); if (br) { this.sel = [...this.el.querySelectorAll('.bigapp .row')].indexOf(br); this.render(); return; }
       const d = e.target.closest('[data-pg]'); if (d) { this.page = +d.dataset.pg; this.sel = 0; this.render(); } });
     el.addEventListener('wheel', e => e.stopPropagation(), { passive: true });
     this.applyLook(); }
@@ -121,18 +146,20 @@ class Phone {
     if (app) { this.app = app; this.sel = 0; } this.g.audio.tone(1320, 0.05, 'sine', 0.08); this.render(); }
   close() { const g = this.g; this.open = false; this.el.classList.remove('open'); g.input.arrowsBusy = false; g.player.phoneUp = false; if (g.mode === 'play') g.input.wantLock = true; if (this.call && this.call.st !== 'in') this.endCall(); this.g.audio.tone(990, 0.05, 'sine', 0.06); }
   apps() { return PHONE_APPS; }
-  nav(d) { if (!this.app) { const n = this.apps().length, pages = Math.ceil(n / 9); let col = this.sel % 3, row = Math.floor(this.sel / 3);
-      if (d === 'Left') { if (col > 0) col--; else if (this.page > 0) { this.page--; col = 2; } } else if (d === 'Right') { if (col < 2) col++; else if (this.page < pages - 1) { this.page++; col = 0; } }
-      else if (d === 'Up') row = Math.max(0, row - 1); else row = Math.min(2, row + 1); this.sel = row * 3 + col; const onPage = Math.min(9, n - this.page * 9); if (this.sel >= onPage) this.sel = onPage - 1; }
+  gridC() { return this.el && this.el.classList.contains('full') ? (innerWidth < 700 ? 4 : 6) : 3; } gridR() { return this.el && this.el.classList.contains('full') ? (innerHeight < 640 ? 3 : 4) : 3; } perPage() { return this.gridC() * this.gridR(); }
+  nav(d) { if (PHONE_BIG[this.app]) { if (d === 'Up') this.sel = Math.max(0, this.sel - 1); else if (d === 'Down') this.sel = Math.min(Math.max(0, (this.bigN || 1) - 1), this.sel + 1); this.render(); return; }
+    if (!this.app) { const C = this.gridC(), Rw = this.gridR(), PP = C * Rw, n = this.apps().length, pages = Math.ceil(n / PP); let col = this.sel % C, row = Math.floor(this.sel / C);
+      if (d === 'Left') { if (col > 0) col--; else if (this.page > 0) { this.page--; col = C - 1; } } else if (d === 'Right') { if (col < C - 1) col++; else if (this.page < pages - 1) { this.page++; col = 0; } }
+      else if (d === 'Up') row = Math.max(0, row - 1); else row = Math.min(Rw - 1, row + 1); this.sel = row * C + col; const onPage = Math.min(PP, n - this.page * PP); if (this.sel >= onPage) this.sel = onPage - 1; }
     else if (this.app === 'gallery' && this.sub == null) { const n = this.photos.length; if (!n) return; const st = { Up: -2, Down: 2, Left: -1, Right: 1 }[d]; this.sel = Math.max(0, Math.min(n - 1, this.sel + st)); }
     else { const rows = this.rows(); if (!rows.length) return; if (d === 'Up') this.sel = (this.sel + rows.length - 1) % rows.length; else if (d === 'Down') this.sel = (this.sel + 1) % rows.length; else if (d === 'Left') { this.back(); return; } else { this.activate(); return; } }
     this.g.audio.tone(1500, 0.025, 'square', 0.03); this.render(); }
-  back() { if (this.call) { this.answer(false); return; } if (this.stack.length) { const s = this.stack.pop(); this.app = s[0]; this.sel = s[1]; this.sub = s[2]; this.render(); return; } if (this.app) { const i = this.apps().findIndex(a => a[0] === this.app); this.app = null; this.sub = null; if (i >= 0) { this.page = Math.floor(i / 9); this.sel = i % 9; } this.render(); return; } this.close(); }
+  back() { if (this.call) { this.answer(false); return; } if (this.stack.length) { const s = this.stack.pop(); this.app = s[0]; this.sel = s[1]; this.sub = s[2]; this.render(); return; } if (this.app) { const i = this.apps().findIndex(a => a[0] === this.app); this.app = null; this.sub = null; if (i >= 0) { this.page = Math.floor(i / this.perPage()); this.sel = i % this.perPage(); } this.render(); return; } this.close(); }
   go(app, sub) { this.stack.push([this.app, this.sel, this.sub]); this.app = app; this.sub = sub; this.sel = 0; this.render(); }
-  activate() { const g = this.g; if (this.app === 'gallery' && this.sub == null) { if (this.photos[this.sel]) this.go('gallery', this.sel); return; } if (!this.app) { const a = this.apps()[this.page * 9 + this.sel]; if (!a) return; this.openApp(a[0]); return; }
+  activate() { const g = this.g; if (PHONE_BIG[this.app]) { const b = this.q('.bigapp .row.sel [data-act]') || this.q('.bigapp .row.sel[data-act]'); if (b) this.bigAct(b.dataset.act, b.dataset.arg); return; } if (this.app === 'gallery' && this.sub == null) { if (this.photos[this.sel]) this.go('gallery', this.sel); return; } if (!this.app) { const a = this.apps()[this.page * this.perPage() + this.sel]; if (!a) return; this.openApp(a[0]); return; }
     const r = this.rows()[this.sel]; if (r && r.act) { g.audio.tone(1200, 0.04, 'sine', 0.05); try { r.act(); } catch (e) { console.warn('phone', e); } this.render(); } }
   openApp(id) { const g = this.g; g.audio.tone(1000, 0.05, 'sine', 0.06);
-    if (PHONE_BIG[id]) { this.close(); g.ui.phoneTab = PHONE_BIG[id]; g.ui.sel = 0; g.ui.open('phone'); return; }
+    if (PHONE_BIG[id]) { this.stack = []; this.app = id; this.sub = null; this.sel = 0; g.ui.phoneTab = PHONE_BIG[id]; g.ui.sel = 0; this.render(); return; }
     if (id === 'camera') { this.close(); g.ui.open('photo'); g.ui.toast('📷 Enter: take a photo · 1-8 filters · photos go to the phone Gallery', 4); return; }
     if (id === 'online') { this.close(); g.ui.open('online'); return; }
     if (id === 'controls') { this.close(); if (typeof showControls === 'function') showControls(true); return; }
@@ -140,17 +167,25 @@ class Phone {
     this.stack = [];
     this.app = id; this.sub = null; this.sel = 0; this.render(); }
 
+  // ---------------------------------------------------------------- Pockets' menus, drawn by the UI and shown inside the phone
+  drawBig(body) { const ui = this.g.ui, real = ui.el.phone, tmp = document.createElement('div'); ui.el.phone = tmp; ui.phoneTab = PHONE_BIG[this.app]; ui.sel = this.sel;
+    try { ui.renderPhone(); } catch (e) { console.warn('phone app', e); } finally { ui.el.phone = real; }
+    const src = tmp.querySelector('.body'), box = this.E('div', 'bigapp'); box.innerHTML = src ? src.innerHTML : ''; body.appendChild(box);          // the game's own menu markup (the same the old menu showed)
+    this.bigN = box.querySelectorAll('.row').length; if (this.sel >= this.bigN && this.bigN) { this.sel = this.bigN - 1; return this.render(); } const s = box.querySelector('.row.sel'); if (s) s.scrollIntoView({ block: 'nearest' }); }
+  bigAct(act, arg) { const g = this.g, ui = g.ui; try { ui.action(act, arg); } catch (e) { console.warn('phone action', e); } if (!this.open) return;
+    const id = Object.keys(PHONE_BIG).find(k => PHONE_BIG[k] === ui.phoneTab); if (id && id !== this.app) { this.app = id; this.sel = 0; } if (g.mode !== 'play') { this.close(); return; } this.render(); }
   // ---------------------------------------------------------------- drawing
   E(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   render() { if (!this.open) return; const g = this.g, body = this.q('.body'), ttl = this.q('.ttl'), foot = this.q('.foot'); body.textContent = ''; ttl.textContent = ''; foot.textContent = '';
     this.q('.clk').textContent = this.clock();
     if (this.call) { this.drawCall(body); return; }
-    if (!this.app) { const apps = this.apps(), pages = Math.ceil(apps.length / 9), gr = this.E('div', 'grid'); ttl.appendChild(this.E('span', '', this.greeting()));
-      apps.slice(this.page * 9, this.page * 9 + 9).forEach((a, i) => { const d = this.E('div', 'app' + (i === this.sel ? ' sel' : '')); d.dataset.i = i; const ic = this.E('div', 'ic', a[1]); ic.style.background = a[3]; d.appendChild(ic); d.appendChild(this.E('span', '', a[2]));
+    if (!this.app) { const PP = this.perPage(), apps = this.apps(), pages = Math.ceil(apps.length / PP), gr = this.E('div', 'grid'); gr.style.setProperty('--cols', this.gridC()); if (this.page >= pages) this.page = Math.max(0, pages - 1); ttl.appendChild(this.E('span', '', this.greeting()));
+      apps.slice(this.page * PP, this.page * PP + PP).forEach((a, i) => { const d = this.E('div', 'app' + (i === this.sel ? ' sel' : '')); d.dataset.i = i; const ic = this.E('div', 'ic', a[1]); ic.style.background = a[3]; d.appendChild(ic); d.appendChild(this.E('span', '', a[2]));
         const n = this.badgeFor(a[0]); if (n) d.appendChild(this.E('span', 'bd', String(n))); gr.appendChild(d); }); body.appendChild(gr);
       const dots = this.E('div', 'dots'); for (let i = 0; i < pages; i++) { const d = this.E('i', i === this.page ? 'on' : ''); d.dataset.pg = i; dots.appendChild(d); } body.appendChild(dots);
       foot.textContent = 'arrows + Enter · Backspace back · Tab close'; return; }
     const a = PHONE_APPS.find(q => q[0] === this.app), bk = this.E('span', 'bk', '‹'); bk.dataset.b = 'back'; ttl.appendChild(bk); ttl.appendChild(this.E('span', '', this.title() || (a ? a[2] : this.app)));
+    if (PHONE_BIG[this.app]) { this.drawBig(body); foot.textContent = '↑↓ choose · Enter or click: select · Backspace: back'; return; }
     if (this.app === 'snake') { this.drawSnake(body); foot.textContent = 'arrows steer · Enter restart · Backspace quit'; return; }
     if (this.app === 'dialer') { this.drawDialer(body); foot.textContent = 'type digits · Enter call · 911 · 1-999-...'; return; }
     if (this.app === 'gallery' && this.sub == null) { this.drawGallery(body); foot.textContent = 'arrows pick · Enter open'; return; }
@@ -353,7 +388,7 @@ class Phone {
     if (g.features) g.features.headphones = !!this.cfg.headphones;
     this.updateCall(dt); if (this.open && this.app === 'snake') this.snakeTick(dt);
     this.stockT -= dt; if (this.stockT <= 0) { this.stockT = 6; const lv = S.captureLevel || 0; if (lv > (this.lastLv || 0)) this.bump('NETZ', 0.04); this.lastLv = lv; this.stockTick(); if (this.open && (this.app === 'stocks' || this.app === 'bank')) this.render(); }
-    this.liveT -= dt; if (this.liveT <= 0) { this.liveT = 1; if (this.open && !this.call && this.app !== 'snake' && this.app !== 'dialer' && this.app !== 'gallery') { const s = this.q('.body'), y = s.scrollTop; this.render(); s.scrollTop = y; } else if (this.open) this.q('.clk').textContent = this.clock(); }
+    this.liveT -= dt; if (this.liveT <= 0) { this.liveT = 1; if (this.open && !this.call && this.app && !this.mDown && this.app !== 'snake' && this.app !== 'dialer' && this.app !== 'gallery') { const s = this.q('.body'), y = s.scrollTop; this.render(); s.scrollTop = y; } else if (this.open) this.q('.clk').textContent = this.clock(); }
     if (this.tele) { this.tele.t -= dt; if (this.tele.t <= 0) { const T = this.tele; this.tele = null; if (p.vehicle) g.vehicles.exit(); const y = g.W.groundAt(T.x, T.z, terrainH(T.x, T.z) + 3, 0, []).y; p.pos = [T.x, y + 0.2, T.z]; p.vel = [0, 0, 0]; p.state = 'air'; p.onGround = false; g.cam.snap = true; setTimeout(() => this.fade.classList.remove('on'), 350); g.ui.toast('🚕 You\'ve arrived. Thanks for riding Banana Cabs!', 3); } }
     if (this.louT > 0) { this.louT -= dt; if (this.louT <= 0) { S.captureLevel = 0; S.heat = 0; g.audio.play('levelup'); g.ui.toast('⚖️ Lawyer Lou: "It\'s handled." Animal Control called off.', 3); this.text('Lawyer Lou', 'Done. You were never there. Pleasure doing business.'); } }
     if (this.dropped) { this.dropped.t += dt; if (p.vehicle === this.dropped.v || this.dropped.t > 600) this.dropped = null; }

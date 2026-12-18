@@ -24,7 +24,7 @@ const CRIMES = { 'cars jacked': 'stealing a car', 'shops robbed': 'robbing a sho
 class Justice {
   constructor(g) { this.g = g; this.el = null; }
   ui() { if (this.el) return this.el; const st = document.createElement('style'); st.textContent = `
-#justice { position: fixed; inset: 0; z-index: 70; background: radial-gradient(circle at 50% 30%, #2b2a33ee, #0b0b10f8); color: #fff; display: none; align-items: center; justify-content: center; font: 15px system-ui, sans-serif; }
+#justice { position: fixed; inset: 0; z-index: 70; pointer-events: auto; background: radial-gradient(circle at 50% 30%, #2b2a33ee, #0b0b10f8); color: #fff; display: none; align-items: center; justify-content: center; font: 15px system-ui, sans-serif; }
 #justice .card { width: min(640px, 92vw); max-height: 92vh; overflow-y: auto; background: #17161ce8; border: 1px solid #ffffff22; border-radius: 18px; padding: 22px 24px; box-shadow: 0 20px 60px #000a; }
 #justice h2 { margin: 0 0 4px; font-size: 24px; letter-spacing: .5px; } #justice .sub { opacity: .7; margin-bottom: 14px; } #justice .scene { font-size: 54px; text-align: center; margin: 6px 0 10px; }
 #justice .q { background: #000a; border-radius: 12px; padding: 12px 14px; margin: 10px 0; font-size: 16px; line-height: 1.4; } #justice .who { font-weight: 800; color: #ffd447; margin-right: 6px; }

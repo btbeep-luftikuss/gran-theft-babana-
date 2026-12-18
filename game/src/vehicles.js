@@ -242,30 +242,66 @@ class Vehicles {
     for (const v of this.list) if (v.alive && !v.wrecked && v.dents > 7 && Math.hypot(v.pos[0] - pp[0], v.pos[2] - pp[2]) < 90) { v.smoke2 = (v.smoke2 || 0) - dt; if (v.smoke2 <= 0) { const f = v.fwd, hot = v.dents > 11; v.smoke2 = hot ? 0.08 : 0.25; this.g.combat.fx.push({ pos: [v.pos[0] + f[0] * v.spec.len * 0.75, v.pos[1] + v.spec.seatY + 0.2, v.pos[2] + f[2] * v.spec.len * 0.75], t: hot ? 0.8 : 1.6, kind: hot ? 'fire' : 'smoke', life: hot ? 0.8 : 1.6, s: hot ? 0.6 : 0.8, dark: hot }); } }
   }
   // ---------------------------------------------------------------- AI
-  laneTarget(v, from, to) { const a = this.J[from], b = this.J[to]; const d = V3.norm([b[0] - a[0], 0, b[1] - a[1]]); const right = [-d[2], 0, d[0]]; const lane = 2.1; return [b[0] + right[0] * lane, b[1] + right[2] * lane, d]; }
+  laneTarget(v, from, to) { const a = this.J[from], b = this.J[to]; const d = V3.norm([b[0] - a[0], 0, b[1] - a[1]]); const right = [-d[2], 0, d[0]]; const lane = 1.95; return [b[0] + right[0] * lane, b[1] + right[2] * lane, d]; }
+  // ---------------------------------------------------------------- smarter traffic
+  // Drivers follow their lane (aiming a little way up it, not at the far corner), keep a two-second gap, slow for
+  // corners, wait their turn at junctions without lights, go round parked or broken-down cars when the other lane is
+  // clear, and back up and try again when they're boxed in.
+  laneFrame(v, from, to) { const a = this.J[from], b = this.J[to], dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz) || 1, d = [dx / L, dz / L], r = [-d[1], d[0]]; return { a, b, L, d, r }; }
+  inMyLane(v, o, F, off) { const rx = o.pos[0] - v.pos[0], rz = o.pos[2] - v.pos[2], along = rx * F.d[0] + rz * F.d[1]; const lat = (o.pos[0] - F.a[0]) * F.r[0] + (o.pos[2] - F.a[1]) * F.r[1] - off; return { along, lat }; }
   trafficAI(v, dt, dist) {
     if (v.next == null) { v.alive = false; return; }
     if (v.pushT > 0 || v.wrecked) { v.pushT -= dt; v.physics(dt, 0, 0, true); return; }        // shunted / wrecked: no driving until it settles
-    const [tx, tz, d] = this.laneTarget(v, v.node, v.next); const dx = tx - v.pos[0], dz = tz - v.pos[2]; const L = Math.hypot(dx, dz);
-    let want = v.speedWant; const g = this.g, p = g.player;
-    // keep a gap to the car ahead (a two-second rule, roughly)
-    const ahead = this.carAhead(v, 6 + Math.abs(v.speed) * 1.4); if (ahead) { const gap = Math.hypot(ahead.pos[0] - v.pos[0], ahead.pos[2] - v.pos[2]) - v.spec.len - ahead.spec.len; want = Math.min(want, Math.max(0, Math.min(ahead.speed + gap * 0.5, gap * 0.9))); }
-    if (L < 14) want = Math.min(want, 7);                                                   // slow for the turn
+    const g = this.g, p = g.player; v.uid = v.uid || (this._uid = (this._uid || 0) + 1);
+    if (v.revT > 0) { v.revT -= dt; v.physics(dt, -0.55, v.revSteer || 0, false); return; }        // backing out of a tight spot
+    const F = this.laneFrame(v, v.node, v.next), lane = 1.95, sp = v.speed, f = v.fwd;
+    const s0 = (v.pos[0] - F.a[0]) * F.d[0] + (v.pos[2] - F.a[1]) * F.d[1], toEnd = F.L - s0;
+    // overtaking: drive in the other lane until the obstacle is behind us
+    let off = lane; if (v.pass) { const q = v.pass.o, rel = this.inMyLane(v, q, F, lane); if (!q.alive || rel.along < -7 || v.pass.t > 9 || toEnd < 12) v.pass = null; else { v.pass.t += dt; off = -lane; } }
+    // where to steer: a point up the lane, or the corner itself once we're close to it
+    const look = 6 + Math.abs(sp) * 0.6; let tx, tz; if (s0 + look < F.L - 2) { const s = Math.max(0, s0) + look; tx = F.a[0] + F.d[0] * s + F.r[0] * off; tz = F.a[1] + F.d[1] * s + F.r[1] * off; } else { tx = F.b[0] + F.r[0] * lane; tz = F.b[1] + F.r[1] * lane; }
+    const [jx, jz] = [F.b[0] + F.r[0] * lane, F.b[1] + F.r[1] * lane], L = Math.hypot(jx - v.pos[0], jz - v.pos[2]);
+    let want = v.speedWant;
+    // what's ahead in this lane: follow a moving car; plan to pass a stopped one
+    let lead = null, ld = 1e9; const range = 8 + Math.abs(sp) * 1.8;
+    for (const o of this.list) { if (o === v || !o.alive || o.highway || (o.spec && (o.spec.fly || o.spec.boat || o.spec.sub))) continue; const ox = o.pos[0] - v.pos[0], oz = o.pos[2] - v.pos[2]; if (Math.abs(ox) > range + 6 || Math.abs(oz) > range + 6) continue;
+      const rel = this.inMyLane(v, o, F, off); if (rel.along < 1 || rel.along > range || Math.abs(rel.lat) > (v.spec.wid + (o.spec ? o.spec.wid : 0.9)) * 0.9) continue;          /* overlapping my lane, not just parked at the kerb beside it */ const gap = rel.along - v.spec.len - o.spec.len; if (gap < ld) { ld = gap; lead = o; } }
+    v._lead = lead; v._ld = ld; if (lead) { const oSp = Math.abs(lead.speed) < 0.5 ? 0 : lead.speed * ((lead.fwd[0] * f[0] + lead.fwd[2] * f[2]) > 0 ? 1 : -1); want = Math.min(want, Math.max(0, Math.min(oSp + ld * 0.5, ld * 0.9)));
+      const stopped = Math.abs(lead.speed) < 0.5, why = lead.parked || lead.wrecked || lead.player || !lead.traffic || (lead.idleT || 0) > 3.5, lj = this.J[v.next], leadToJ = Math.hypot(lead.pos[0] - lj[0], lead.pos[2] - lj[1]);
+      if (stopped && why && !lead.atLight && !v.pass && ld < 12 && ((leadToJ > 16 && s0 > 6) || (v.waitT || 0) > 4 || (stopped && (lead.parked || lead.wrecked) && ld < 3))) { v.waitT = (v.waitT || 0) + dt;
+        if (v.waitT > 1.2 && this.laneClear(v, F, 38)) { v.pass = { o: lead, t: 0 }; v.waitT = 0; v.honkT = 0.5; } else if (v.waitT > 1.2) { v.honkT -= dt; if (v.honkT <= 0) { v.honkT = 2.5 + Math.random() * 2; if (dist < 70) g.audio.play('honk', 0.3); } } } }
+    else v.waitT = 0;
+    if (L < 14) want = Math.min(want, 7);                                                   // slow for the corner
     // traffic lights: stop at the line on red (and on amber if there's room to)
-    const jn = this.J[v.next], ns = Math.abs(d[2]) > Math.abs(d[0]), sig = this.signal(v.next, ns), toJ = Math.hypot(jn[0] - v.pos[0], jn[1] - v.pos[2]);
-    if (sig && toJ > 9.5 && toJ < 40 && !(sig === 1 && toJ < 9.5 + v.speed * 0.6)) { want = Math.min(want, Math.max(0, (toJ - 10.5) * 0.9)); v.atLight = toJ < 13; } else v.atLight = false;
+    const ns = Math.abs(F.d[1]) > Math.abs(F.d[0]), sig = this.signal(v.next, ns), jn = this.J[v.next], toJ = Math.hypot(jn[0] - v.pos[0], jn[1] - v.pos[2]);
+    if (sig && toJ > 9.5 && toJ < 40 && !(sig === 1 && toJ < 9.5 + sp * 0.6)) { want = Math.min(want, Math.max(0, (toJ - 10.5) * 0.9)); v.atLight = toJ < 13; } else v.atLight = false;
+    // no lights here: take turns. Whoever's in the junction or reaches it first goes; ties go by number; nobody waits forever
+    if (!sig && toJ < 18 && toJ > 6 && !v.pass) { let yieldTo = null; const myT = toJ / Math.max(1.5, sp);
+      for (const o of this.list) { if (o === v || !o.alive || !(o.traffic || o.player || o.ac) || o.highway || Math.abs(o.speed) < 0.6) continue; const dx = o.pos[0] - jn[0], dz = o.pos[2] - jn[1], od = Math.hypot(dx, dz); if (od > 22) continue;
+        const crossing = Math.abs(o.fwd[0] * f[0] + o.fwd[2] * f[2]) < 0.6; if (!crossing) continue; const coming = (-dx * o.fwd[0] - dz * o.fwd[2]) > -3; if (!coming) continue;
+        const oT = od / Math.max(1.5, Math.abs(o.speed)); if (od < 7 || oT < myT - 0.3 || (Math.abs(oT - myT) < 0.3 && (o.uid || 0) < v.uid) || o.player) { yieldTo = o; break; } }
+      if (yieldTo) { v.yieldT = (v.yieldT || 0) + dt; if (v.yieldT < 4) want = Math.min(want, Math.max(0, (toJ - 9) * 0.8)); } else v.yieldT = 0; } else v.yieldT = 0;
     // people in the road: stop and lean on the horn
-    const f = v.fwd; let blocked = false;
-    const inPath = (q) => { const rx = q[0] - v.pos[0], rz = q[2] - v.pos[2], al = rx * f[0] + rz * f[2]; return al > 1.5 && al < 5 + Math.abs(v.speed) * 0.9 && Math.abs(rx * f[2] - rz * f[0]) < v.spec.wid + 0.9; };
+    let blocked = false; const inPath = (q) => { const rx = q[0] - v.pos[0], rz = q[2] - v.pos[2], al = rx * f[0] + rz * f[2]; return al > 1.5 && al < 5 + Math.abs(sp) * 0.9 && Math.abs(rx * f[2] - rz * f[0]) < v.spec.wid + 0.9; };
     if (!p.vehicle && inPath(p.pos)) blocked = true; else for (const n of g.npcs.peds) if (!n.down && inPath(n.pos)) { blocked = true; n.carNear = v; break; }
-    if (blocked) { want = 0; v.honkT -= dt; if (v.honkT <= 0 && Math.abs(v.speed) < 3) { v.honkT = 1.6 + Math.random() * 2; g.audio.play('honk', 0.4); } }
+    if (blocked) { want = 0; v.honkT -= dt; if (v.honkT <= 0 && Math.abs(sp) < 3) { v.honkT = 1.6 + Math.random() * 2; g.audio.play('honk', 0.4); } }
     if (v.scareT > 0) { v.scareT -= dt; want = 0; }
     if (v.driver && v.driver.scared > 0) { want = Math.max(want, 14); }
-    const steer = this.steerTo(v, tx, tz), sp = v.speed, brakeHard = sp > want + 4;
+    const steer = this.steerTo(v, tx, tz), brakeHard = sp > want + 4;
     v.physics(dt, sp < want - 0.3 ? clamp((want - sp) * 0.35, 0.25, 1) : sp > want + 0.8 ? -clamp((sp - want) * 0.25, 0.15, 1) : 0, steer, brakeHard && want === 0 && sp < 2);
-    if (L < 3.5) { const prev = v.node; v.node = v.next; const opts = this.adj[v.node].filter(n => n !== prev); v.next = opts.length ? opts[Math.floor(Math.random() * opts.length)] : prev; }
-    if (Math.abs(v.speed) < 0.5 && want > 1) { v.stuck += dt; if (v.stuck > 5) { v.pos[0] = tx; v.pos[2] = tz; v.vel = [0, 0]; v.w = 0; v.stuck = 0; } } else v.stuck = 0;
+    if (L < 3.5 || (toEnd < 1.5 && L < 6)) { const prev = v.node; v.node = v.next; const opts = this.adj[v.node].filter(n => n !== prev); v.next = opts.length ? opts[Math.floor(Math.random() * opts.length)] : prev; v.pass = null; }
+    // boxed in: something solid in the way and no reason to be standing still -> reverse a little, then try again;
+    // if that keeps failing somewhere you can't see, the car quietly moves on to its lane
+    v.idleT = Math.abs(sp) < 0.4 ? (v.idleT || 0) + dt : 0;
+    const hemmed = lead && Math.abs(lead.speed) < 0.5 && (lead.parked || lead.wrecked || !lead.traffic) && (v.waitT || 0) > 6;          // parked in, and no way round yet
+    if (Math.abs(sp) < 0.5 && (want > 1 || hemmed)) { v.stuck += dt; if (v.stuck > 2.2) { v.stuck = 0; v.tries = (v.tries || 0) + 1; const hit = v.contacts && v.contacts.length;
+        if (hit || v.tries < 3) { v.revT = 1.1; v.revSteer = -clamp(wrapAngle(Math.atan2(tx - v.pos[0], tz - v.pos[2]) - v.yaw) * 2, -1, 1); }
+        if (v.tries >= 3 && (dist > 60 || !(g.planes && sphereVisible(g.planes, v.pos[0], v.pos[1] + 1, v.pos[2], 3)))) { const s = Math.min(F.L - 4, Math.max(6, s0 + 10)); v.pos[0] = F.a[0] + F.d[0] * s + F.r[0] * lane; v.pos[2] = F.a[1] + F.d[1] * s + F.r[1] * lane; v.yaw = Math.atan2(F.d[0], F.d[1]); v.vel = [0, 0]; v.w = 0; v.tries = 0; v.pass = null; } } }
+    else { v.stuck = 0; if (Math.abs(sp) > 3) v.tries = 0; }
   }
+  // is the other lane free for a pass? (nothing coming within reach, nothing parked in it either)
+  laneClear(v, F, reach) { for (const o of this.list) { if (o === v || !o.alive || o.highway) continue; const rel = this.inMyLane(v, o, F, -1.95); if (rel.along < -4 || rel.along > reach || Math.abs(rel.lat) > (v.spec.wid + (o.spec ? o.spec.wid : 0.9)) * 0.9) continue; return false; } const g = this.g, p = g.player;
+    if (!p.vehicle) { const rel = this.inMyLane(v, { pos: p.pos }, F, -1.95); if (rel.along > -2 && rel.along < 20 && Math.abs(rel.lat) < 2) return false; } return true; }
   highwayAI(v, dt) { const y = this.g.W.world.hwy_y; const f = v.fwd; v.physics(dt, v.speed < 26 ? 1 : 0, 0, false); v.pos[1] = y;
     const Wd = this.g.W.world, E = (Wd.hwy_ext || 505) - 5, ZE = Wd.hwy_ew_z ?? 180, XN = Wd.hwy_ns_x ?? 232;
     // the causeways end on Lighthouse Key, Skull Key and in the wilds: out of sight, cars wrap round; in sight, they turn round at the end

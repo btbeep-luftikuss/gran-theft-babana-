@@ -72,7 +72,7 @@ class Settings {
   // called every frame by the game loop: the crowd sizes (other systems reset them), the frame cap, dynamic resolution, the counter
   frame(now, real) {
     const g = this.g, v = this.v;
-    if (g.vehicles) g.vehicles.maxTraffic = Math.round(18 * v.traffic);
+    if (g.vehicles) g.vehicles.maxTraffic = Math.round(34 * v.traffic);          /* twice the traffic of old */
     if (g.npcs) g.npcs.densityMul = v.peds;
     if (v.fpsShow && this.fpsEl && (this.fpsT = (this.fpsT || 0) + real) > 0.25) { this.fpsT = 0; this.fpsEl.textContent = Math.round(g.fps) + ' FPS · ' + Math.round(this.renderPct()) + '% res'; }
     if (v.dyn && !document.hidden && real < 0.5) { this.dynAcc += real; this.dynN++;

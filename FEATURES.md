@@ -137,3 +137,15 @@ the map and minimap, the phone (Journal tab), and the save file.
 - Easier phone access (N, backquote, an on-screen button, the pause menu).
 - Online play on GitHub Pages through PeerJS.
 - No more vape store; the building-exit bug is fixed; vehicles collide properly.
+
+## Update: wildlife, full-screen phone, smarter traffic
+- 19 animal species with their own habitats and behaviour: deer, boar, capybara, goat, gorilla (chest-beating
+  silverback), elephant herds, jaguar, rabbit, frog, tortoise, crab, duck, flamingo, parrot/toucan, eagle, bat,
+  butterfly, firefly, snake. Shy ones flee, aggressive ones charge, birds flock and soar.
+- Wildlife sightings pay $60 each, with a Wildlife phone app and a bonus for seeing every species. Bananagram photos
+  with an animal in them get a boost.
+- Tropical trees in Big Banana Jungle.
+- Full-screen phone, with Pockets' menus inside it as apps.
+- Traffic AI: lane following, gap keeping, corner braking, junction yielding, overtaking parked cars, and reversing
+  out of jams. Parked cars moved to the kerb.
+- The cursor shows on every menu, and the court buttons work again.

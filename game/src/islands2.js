@@ -61,7 +61,9 @@ function genIslands2(W) {
   const thin = { jungle: 0.72, volcano: 0.5, grove: 0.4, heights: 0.55 }; const inIsle = (id, x, z) => { const I = ISLANDS.find(i => i.id === id); return I && Math.abs(x - I.x) < I.rx * 1.4 && Math.abs(z - I.z) < I.rz * 1.4; };
   for (let i = P.length - 1; i >= 0; i--) { const r = P[i]; if (!veg.test(r[0])) continue; const x = r[1], z = r[3];
     if (clear.some(c => Math.hypot(x - c[0], z - c[1]) < c[2])) { P.splice(i, 1); continue; }
-    for (const id in thin) if (inIsle(id, x, z) && R(Math.round(x), Math.round(z)) > thin[id]) { P.splice(i, 1); break; } }
+    let gone = false; for (const id in thin) if (inIsle(id, x, z) && R(Math.round(x), Math.round(z)) > thin[id]) { P.splice(i, 1); gone = true; break; } if (gone) continue;
+    // Big Banana Jungle is a jungle: banyans, palms and banana plants instead of pines and oaks
+    if (/^od_(pine|oak|dead)/.test(r[0]) && inIsle('jungle', x, z)) { const q = R(Math.round(x) + 5, Math.round(z) - 9), aid = q < 0.38 ? 'tree_banyan' : q < 0.62 ? 'palm' : 'od_banana' + Math.floor(q * 30) % 3; if (W.assets[aid]) { r[0] = aid; r[5] = aid === 'tree_banyan' ? 0.7 + q * 0.4 : 0.85 + q * 0.4; r[8] = { wt: aid === 'palm' ? 'palm' : aid === 'tree_banyan' ? 'banyan' : W.assets[aid].wt }; } } }
   // 2. the neighborhoods
   const asphalt = (pts, id) => { const b = new MeshBuilder(); b.group(id + '_m', { rough: 0.9 }); let minx = 1e9, maxx = -1e9, minz = 1e9, maxz = -1e9; const L = typeof crSample === 'function' ? crSample(pts, 3) : pts; const cx = L.reduce((s, p) => s + p[0], 0) / L.length, cz = L.reduce((s, p) => s + p[1], 0) / L.length; let prev = null, prevC = null;
     for (let i = 0; i < L.length; i++) { const p = L[i], q = L[Math.min(L.length - 1, i + 1)], o = L[Math.max(0, i - 1)], dx = q[0] - o[0], dz = q[1] - o[1], l = Math.hypot(dx, dz) || 1, nx = dz / l, nz = -dx / l;

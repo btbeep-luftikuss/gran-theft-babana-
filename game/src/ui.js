@@ -34,7 +34,7 @@ class UI {
     const g = this.g;
     if (i.esc) { if (g.mode !== 'play') this.closeAll(); else { g.paused = !g.paused; this.el.pause.style.display = g.paused ? '' : 'none'; if (g.paused) this.renderPause(); g.input.wantLock = !g.paused; if (g.paused) document.exitPointerLock(); } return; }
     if (g.paused) return;
-    if (i.phone) { if (g.mode === 'phone') this.closeAll(); else if (g.mode === 'play' && g.phone) g.phone.toggle(); else this.open('phone'); return; }
+    if (i.phone) { if (g.phone) { if (g.mode !== 'play') this.closeAll(); g.phone.toggle(); } else if (g.mode === 'phone') this.closeAll(); else this.open('phone'); return; }          /* everything opens on Pockets' own phone now */
     if (i.online) { if (g.mode === 'online') this.closeAll(); else this.open('online'); return; }
     if (i.chat && g.mode === 'play' && g.online) { g.online.openChat(); return; } if (i.wave && g.mode === 'play' && g.online) g.online.wave();
     if (i.map) { if (g.mode === 'map') this.closeAll(); else this.open('map'); return; }

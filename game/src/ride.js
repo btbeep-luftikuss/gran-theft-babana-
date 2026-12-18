@@ -6,7 +6,11 @@
     // remember where every vehicle was, to know how far it moved this frame
     // vehicle colliders stood only seat-high: a bus roof was 1.2 m up in the air of physics. Make them as tall as the body.
     const fit = (v, W) => { v._colH = true; const m = W.meshes[v.aid] || W.assets[v.aid], bb = m && m.bb;          /* the drawn mesh (roofs were rebuilt by drivers.js), not the source asset */ const top = bb ? (Array.isArray(bb[1]) ? bb[1][1] : bb[4]) : null; if (v.col && top > v.col.hy && top < 6) { v.col.hy = top * 0.97; v.col.move(v.pos[0], v.pos[1], v.pos[2], v.yaw); } };
-    const vu = Vehicles.prototype.update; Vehicles.prototype.update = function (dt, ...a) { for (const v of this.list) { if (!v._colH) fit(v, this.g.W); v._pp = v._pp || [0, 0, 0]; v._pp[0] = v.pos[0]; v._pp[1] = v.pos[1]; v._pp[2] = v.pos[2]; v._py = v.yaw; }
+    // parked cars stood with a wheel in the traffic lane (nobody noticed while traffic drove through them): line them up at the kerb
+    const kerb = V => { const W = V.g.W, roads = W.world.roads, half = W.world.road / 2; for (const v of V.list) { if (!v.parked || v.player || v.traffic || !v.spec || v.spec.fly || v.spec.boat || v.spec.sub) continue;
+        for (const q of roads) { const ns = q[0] === 'ns', along = ns ? v.pos[2] : v.pos[0]; if (along < q[2] || along > q[3]) continue; const o = (ns ? v.pos[0] : v.pos[2]) - q[1], ao = Math.abs(o), alongRoad = ns ? Math.abs(Math.cos(v.yaw)) > 0.7 : Math.abs(Math.sin(v.yaw)) > 0.7;
+          if (!alongRoad || ao > half - 0.3) continue; const want = (Math.sign(o) || 1) * (half - Math.max(0.85, v.spec.wid) - 0.08);          /* also the few left in the middle of the street */ if (ns) v.pos[0] = q[1] + want; else v.pos[2] = q[1] + want; if (v.col) v.col.move(v.pos[0], v.pos[1], v.pos[2], v.yaw); break; } } };
+    const vu = Vehicles.prototype.update; Vehicles.prototype.update = function (dt, ...a) { if (!this._kerb) { this._kerb = true; try { kerb(this); } catch (e) { } } for (const v of this.list) { if (!v._colH) fit(v, this.g.W); v._pp = v._pp || [0, 0, 0]; v._pp[0] = v.pos[0]; v._pp[1] = v.pos[1]; v._pp[2] = v.pos[2]; v._py = v.yaw; }
       const r = vu.call(this, dt, ...a); const p = this.g.player, W = this.g.W;
       // moving cars kept their collision box filed under the street they spawned on, so away from it nothing could stand on
       // (or bump into) them. Re-file each car's box under the cells it covers now.

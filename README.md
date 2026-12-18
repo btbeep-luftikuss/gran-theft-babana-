@@ -59,6 +59,38 @@ type the same code. Friends need the game shared with them first (Share button o
   connect to them). Private session codes work there too. If PeerJS can't be reached (a school or office network
   that blocks it), the game says so and plays solo.
 
+## Wildlife, a full-screen phone and smarter traffic
+
+![An elephant herd in Big Banana Jungle, a silverback and wild boars, deer in the wilds, flamingos off Turtle Island](renders/wildlife.jpg)
+
+- **19 kinds of animal live in the wild**, each where it belongs:
+  - **Monkey Mountain Wilds:** deer, wild boar, rabbits, capybaras, mountain goats on the steep slopes, and eagles
+    over the peaks.
+  - **Big Banana Jungle:** gorillas (the silverback beats his chest, then charges), elephant herds with calves,
+    parrots and toucans, a jaguar that stalks you, and snakes.
+  - **Mount Mango:** goats and eagles.
+  - **Shores and water:** crabs on every beach, tortoises on Turtle Island, flamingos wading in the warm shallows
+    (they fly off if you rush them), and ducks on the lakes and the park pond.
+  - **By time of day:** butterflies by day; fireflies, bats and croaking frogs at night.
+
+  Shy animals run from you and from fast cars. Boars, goats, gorillas, the jaguar and crowded elephants knock you
+  flying. Each new kind you see pays $60; seeing all of them pays a $2000 bonus. The phone's Wildlife app lists what
+  you've seen and where to look for the rest. Photos with an animal in them do much better on Bananagram. Big Banana
+  Jungle is now a real jungle, with banyans, palms and banana plants.
+- **The phone fills the whole screen**, with big apps and a ✕ to close it. Pockets' menus (Jobs, Fences, Ransom,
+  Hideouts, Skills, Wardrobe, Journal, Stats, Help) now open inside the phone as apps instead of a separate window.
+- **Smarter traffic:**
+  - Cars follow their lane properly and keep a safe gap.
+  - They slow down for corners.
+  - They take turns at junctions without lights.
+  - They overtake parked or broken-down cars when the other lane is clear.
+  - If they get boxed in, they back up and try again.
+
+  Cars stay solid. Parked cars now sit right at the kerb, out of the traffic lanes. The traffic setting goes up to
+  twice the old number of cars.
+- **The mouse cursor shows whenever a menu is open:** pause, phone, map, court, online, or a cab ride's Skip button.
+  The court's buttons can be clicked again.
+
 ## Three times the map, two neighborhoods, cabs, Bananagram, jail and court
 
 ![Palm Heights, the archipelago map, a Banana Cabs ride and a Bananagram selfie](renders/islands_cabs_bananagram.jpg)
