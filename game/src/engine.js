@@ -894,7 +894,7 @@ class Renderer {
     gl.uniform1f(u.uFogD, L.fogD); gl.uniform1f(u.uFogB, L.fogB); gl.uniform3fv(u.uFogCol, L.FOG); gl.uniform1f(u.uAmb, L.amb);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, T.cB); gl.uniform1i(u.uSceneCol, 0); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, T.dB); gl.uniform1i(u.uSceneDepth, 1);
     gl.disable(gl.CULL_FACE); gl.depthMask(false);
-    const K = { sea: [[0.42, 0.075, 0.05], [0.02, 0.32, 0.36], 1.0, 1.0], swamp: [[0.55, 0.42, 0.6], [0.06, 0.07, 0.03], 0.25, 0.35], pool: [[0.35, 0.05, 0.03], [0.05, 0.42, 0.62], 0.0, 0.18] };
+    const K = { sea: [[0.42, 0.075, 0.05], [0.02, 0.32, 0.36], 1.0, 1.0], swamp: [[0.55, 0.42, 0.6], [0.06, 0.07, 0.03], 0.25, 0.35], pool: [[0.35, 0.05, 0.03], [0.05, 0.42, 0.62], 0.0, 0.18], pond: [[0.5, 0.2, 0.16], [0.03, 0.16, 0.13], 0.02, 0.1] };
     for (const w of this.water) { const k = K[w.kind] || K.sea; gl.uniform3fv(u.uAbsorb, k[0]); gl.uniform3fv(u.uScatter, k[1]); gl.uniform1f(u.uFoamAmt, k[2]); gl.uniform1f(u.uWaveAmp, k[3]);
       gl.bindVertexArray(w.vao); gl.drawArrays(gl.TRIANGLES, 0, w.n); }
     gl.bindVertexArray(null); gl.depthMask(true); gl.enable(gl.CULL_FACE); }

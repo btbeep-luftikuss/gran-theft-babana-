@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Gran Theft Banana</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/bebas-neue@5.0.8/index.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/inter@5.0.8/latin-600.css">
@@ -1048,7 +1048,7 @@ class Renderer {
     gl.uniform1f(u.uFogD, L.fogD); gl.uniform1f(u.uFogB, L.fogB); gl.uniform3fv(u.uFogCol, L.FOG); gl.uniform1f(u.uAmb, L.amb);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, T.cB); gl.uniform1i(u.uSceneCol, 0); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, T.dB); gl.uniform1i(u.uSceneDepth, 1);
     gl.disable(gl.CULL_FACE); gl.depthMask(false);
-    const K = { sea: [[0.42, 0.075, 0.05], [0.02, 0.32, 0.36], 1.0, 1.0], swamp: [[0.55, 0.42, 0.6], [0.06, 0.07, 0.03], 0.25, 0.35], pool: [[0.35, 0.05, 0.03], [0.05, 0.42, 0.62], 0.0, 0.18] };
+    const K = { sea: [[0.42, 0.075, 0.05], [0.02, 0.32, 0.36], 1.0, 1.0], swamp: [[0.55, 0.42, 0.6], [0.06, 0.07, 0.03], 0.25, 0.35], pool: [[0.35, 0.05, 0.03], [0.05, 0.42, 0.62], 0.0, 0.18], pond: [[0.5, 0.2, 0.16], [0.03, 0.16, 0.13], 0.02, 0.1] };
     for (const w of this.water) { const k = K[w.kind] || K.sea; gl.uniform3fv(u.uAbsorb, k[0]); gl.uniform3fv(u.uScatter, k[1]); gl.uniform1f(u.uFoamAmt, k[2]); gl.uniform1f(u.uWaveAmp, k[3]);
       gl.bindVertexArray(w.vao); gl.drawArrays(gl.TRIANGLES, 0, w.n); }
     gl.bindVertexArray(null); gl.depthMask(true); gl.enable(gl.CULL_FACE); }
@@ -1460,7 +1460,8 @@ function cityH(x, z) {
   if (x > 300) { const t = Math.min(1, (x - 300) / 105); h -= 1.8 * t * t * bz; }
   if (x > 405) h -= (x - 405) * 0.08 * bz;
   if (x > 60) { if (z > 482) h -= Math.min(6, (z - 482) * 3); if (x > 482 && z > 230) h -= Math.min(6, (x - 482) * 3) * (1 - bz); }
-  if (z > 250 && x < -100) { const t = Math.min(1, (z - 250) / 40) * Math.min(1, (-100 - x) / 25) * clamp((530 - z) / 25, 0, 1) * clamp((x + 530) / 25, 0, 1);
+  if (z > 230 && x < -80) { const wz = 9 * Math.sin(x * 0.043 + 1.7) + 5 * Math.sin(x * 0.11 + 0.4) + 3 * Math.sin(x * 0.31), wx = 8 * Math.sin(z * 0.05 + 0.6) + 4 * Math.sin(z * 0.13 + 2);          /* a ragged shore, not a rectangle */
+    const t = clamp((z - 250 + wz) / 40, 0, 1) * clamp((-100 - x + wx) / 25, 0, 1) * clamp((530 - z) / 25, 0, 1) * clamp((x + 530) / 25, 0, 1);
     h -= 1.2 * t; h += 0.5 * Math.sin(x * 0.05) * Math.cos(z * 0.07) * t; }
   const e = Math.max(Math.abs(x) - 540, -z - 540, z - 540); if (e > 0) h = cityEdgeH(x, z, h, e);          // the natural coast (bay.js)
   return h;
@@ -1526,7 +1527,9 @@ class World {
     this.waterTris = []; this.waterZones = [];
     if (typeof genOutdoors === 'function') genOutdoors(this);          // the wilds and the islands add their own assets and placements (outdoors.js)
     if (typeof buildRamps === 'function') buildRamps(this);          // roads up onto the highway bridges (ramps.js)
-    this.buildRoads(); this.buildGround(); this.buildStreetscape(); this.place(); this.buildWater(); if (this.afterPlace) this.afterPlace();
+    if (typeof shapeCity === 'function') shapeCity(this);            // fewer squares: a real park, promenades, looser street trees (cityshape.js)
+    if (typeof Reef === 'function') Reef.build(this);                // coral round Ruins Isle and Coconut Cay (reef.js)
+    this.buildRoads(); this.buildGround(); this.buildStreetscape(); this.place(); if (typeof openCabins === 'function') openCabins(this); this.buildWater(); if (this.afterPlace) this.afterPlace();
     if (typeof openRampJoins === 'function') openRampJoins(this);
   }
   // ---------------------------------------------------------------- ground: one splat-textured terrain mesh
@@ -2051,7 +2054,8 @@ class Player {
     // breathing + blink + look
     a.blink -= dt; if (a.blink < -0.15) a.blink = 2 + Math.random() * 3;
     const blink = a.blink < 0 ? 0.1 : 1; r.bscale[r.bone('eye_l') * 3 + 1] = blink; r.bscale[r.bone('eye_r') * 3 + 1] = blink;
-    a.lookT -= dt; if (a.lookT < 0) { a.lookT = 1 + Math.random() * 2.5; a.look = [(Math.random() - 0.5) * 0.6, (Math.random() - 0.5) * 0.3]; }
+    a.lookT -= dt; if (a.lookT < 0) { a.lookT = 1 + Math.random() * 2.5; a.rlook = [(Math.random() - 0.5) * 0.6, (Math.random() - 0.5) * 0.3]; }
+    const gz = this.gazeTarget(dt), want = gz ? gz : (a.rlook || [0, 0]); a.look = a.look || [0, 0]; a.look[0] = smooth(a.look[0], want[0], dt, gz ? 7 : 4); a.look[1] = smooth(a.look[1], want[1], dt, gz ? 7 : 4);
     const breath = Math.sin(t * 2.2) * 0.02;
     // expression: brows
     let browY = 0, browL = 0, browR = 0, jaw = 0;
@@ -2060,8 +2064,8 @@ class Player {
     else { browY = -0.12; browL = 0.12; browR = -0.05; }                                          // cocky
     if (a.talkT > 0) { a.talkT -= dt; jaw = 0.25 + Math.abs(Math.sin(t * 18)) * 0.35; }
     r.set('brow_l', browY, 0, browL); r.set('brow_r', browY, 0, browR); r.set('jaw', jaw, 0, 0);
-    r.set('eye_l', a.look[1], a.look[0], 0); r.set('eye_r', a.look[1], a.look[0], 0);
-    let tiltX = 0, roll = 0, pelvY = 0, pelvZ = 0, headX = a.look[1] * 0.5, headY = a.look[0] * 0.5;
+    const ex = clamp(a.look[1] * 0.45, -0.3, 0.3), ey = clamp(a.look[0] * 0.4, -0.42, 0.42); r.set('eye_l', ex, ey, 0); r.set('eye_r', ex, ey, 0);
+    let tiltX = 0, roll = 0, pelvY = 0, pelvZ = 0, headX = a.look[1] * 0.6, headY = clamp(a.look[0] * 0.75, -0.95, 0.95);
     const tailWag = (amp, f) => { for (let i = 1; i <= 4; i++) r.set('tail' + i, Math.sin(t * f + i * 0.9) * amp * 0.3 + (i === 1 ? -0.3 : 0.2), 0, Math.sin(t * f * 0.7 + i * 0.6) * amp); };
     const legs = (amp, k) => { const f = Math.sin(ph), g = Math.cos(ph);
       r.set('thigh_l', -f * amp, 0, 0.05); r.set('thigh_r', f * amp, 0, -0.05);
@@ -2140,6 +2144,22 @@ class Player {
     // vault: hands planted on the obstacle, legs tucked through
     if (this.vaultT > 0 && !this.vehicle) { const k = 1 - this.vaultT / 0.42; tiltX = 0.9 - k * 0.8; r.set('uarm_l', -1.2 - k, 0, 0.25); r.set('uarm_r', -1.2 - k, 0, -0.25); r.set('farm_l', -0.2, 0, 0); r.set('farm_r', -0.2, 0, 0);
       r.set('thigh_l', -1.6, 0, 0.2); r.set('thigh_r', -1.5, 0, -0.2); r.set('shin_l', 1.9, 0, 0); r.set('shin_r', 1.9, 0, 0); r.set('head', -0.8, 0, 0); }
+    // body dynamics on foot: follow the slope, lean with acceleration, dip and bounce back on landing, pant when tired
+    if (!this.vehicle) { const ground = s === 'ground' && this.onGround && !this.mantle;
+      a.acc = smooth(a.acc || 0, (sp - (a.psp ?? sp)) / Math.max(dt, 1e-3), dt, 6); a.psp = sp;
+      if (ground && sp > 0.3 && this.pos[1] - terrainH(this.pos[0], this.pos[2]) < 0.3) { const fx = Math.sin(this.yaw), fz = Math.cos(this.yaw);
+        const hF = terrainH(this.pos[0] + fx * 0.4, this.pos[2] + fz * 0.4), hB = terrainH(this.pos[0] - fx * 0.4, this.pos[2] - fz * 0.4); a.slope = smooth(a.slope || 0, clamp(Math.atan2(hF - hB, 0.8), -0.6, 0.6), dt, 8); }
+      else a.slope = smooth(a.slope || 0, 0, dt, 6);
+      if (ground) { tiltX += -a.slope * 0.8 + clamp(a.acc * 0.03, -0.2, 0.2); headX += a.slope * 0.5; }
+      if (this.onGround && !a.wasGround && (a.pvy || 0) < -4.5) { a.lv = (a.lv || 0) + clamp(a.pvy * 0.045, -1.2, 0); this.game.cam.shake = Math.max(this.game.cam.shake, clamp(-a.pvy * 0.012, 0, 0.25)); }
+      a.wasGround = this.onGround; a.pvy = this.vel[1];
+      a.lx = (a.lx || 0) + (a.lv || 0) * dt; a.lv = (a.lv || 0) + (-140 * a.lx - 13 * (a.lv || 0)) * dt; if (Math.abs(a.lx) < 1e-4 && Math.abs(a.lv) < 1e-3) { a.lx = 0; a.lv = 0; }
+      pelvY += a.lx; tiltX += -a.lx * 1.8; headX += a.lx * 1.2;
+      if (this.stamina < 45 && !this.melee) { const k = (45 - this.stamina) / 45, pf = t * (7 + k * 4); r.set('jaw', Math.max(jaw, 0.15 + k * 0.25 + Math.sin(pf) * 0.1), 0, 0); r.add('torso', Math.sin(pf) * 0.03 * k, 0, 0); } }
+    // the tail lags behind: it swings out of turns and lifts when falling (a damped spring per axis)
+    { const tt = [clamp(-(this.turnRate || 0) * Math.min(sp, 10) * 0.045, -0.75, 0.75), clamp((this.onGround ? -a.acc * 0.02 : -this.vel[1] * 0.06), -0.6, 0.6)];
+      a.ts = a.ts || [0, 0, 0, 0]; for (let k = 0; k < 2; k++) { a.ts[k] += a.ts[k + 2] * dt; a.ts[k + 2] += ((tt[k] - a.ts[k]) * 45 - a.ts[k + 2] * 7) * dt; }
+      if (!this.vehicle) for (let i = 1; i <= 4; i++) r.add('tail' + i, a.ts[1] * (0.12 + i * 0.06), 0, a.ts[0] * (0.1 + i * 0.07)); }
     // lean into turns when running
     if (s === 'ground' && this.onGround && sp > 3 && !this.vehicle) roll += clamp(-(this.turnRate || 0) * sp * 0.012, -0.32, 0.32);
     // apply root (a landing roll spins the whole body once, unsmoothed)
@@ -2153,6 +2173,18 @@ class Player {
     this.posture = smooth(this.posture || 0, (s === 'ground' || s === 'slide') && this.onGround && !this.held && !this.aiming && !this.melee && !this.vehicle ? 1 : 0, dt, 4);
     if (r.furInfo) { r.furInfo.vel[0] = this.vel[0]; r.furInfo.vel[1] = this.vel[1]; r.furInfo.vel[2] = this.vel[2]; }
   }
+  // what the monkey looks at: Animal Control first, then a car coming at it, another player, a person close in front.
+  // Returns [yaw, pitch] relative to the body, or null to let the eyes wander.
+  gazeTarget(dt) { const a = this.anim, g = this.game; a.gzT = (a.gzT || 0) - dt;
+    if (a.gzT <= 0) { a.gzT = 0.35; a.gz = null; if (!this.vehicle && !(this.melee) && !this.aiming) { const P = this.pos; let best = null, bs = 0;
+      const cand = (pos, h, score) => { const dx = pos[0] - P[0], dz = pos[2] - P[2], d = Math.hypot(dx, dz); if (d < 0.6) return; const rel = wrapAngle(Math.atan2(dx, dz) - this.yaw); if (Math.abs(rel) > 2.0) return; const sc = score / (1 + d * 0.15) * (Math.abs(rel) < 1.2 ? 1 : 0.6); if (sc > bs) { bs = sc; best = [pos[0], pos[1] + h, pos[2]]; } };
+      const N = g.npcs; for (const o of N.ac) if (o.alive && o.dist(P) < 20) cand(o.pos, 1.6, 5);
+      for (const v of N.cars || []) { const sp = Math.hypot(v.vel[0], v.vel[1] || 0); if (sp > 5 && Math.hypot(v.pos[0] - P[0], v.pos[2] - P[2]) < 14) cand(v.pos, 0.8, 3.2); }
+      if (g.online) for (const r of g.online.remotes.values()) if (r.p && r.p.pos && Math.hypot(r.p.pos[0] - P[0], r.p.pos[2] - P[2]) < 10) cand(r.p.pos, 0.5, 2.5);
+      for (const n of N.peds) if (n.alive && n.dist(P) < 6.5) cand(n.pos, n.state === 'knocked' ? 0.2 : 1.55, n.state === 'flee' || n.state === 'chase' ? 2.4 : 1.2);
+      a.gz = best; } }
+    if (!a.gz) return null; const P = this.pos, dx = a.gz[0] - P[0], dz = a.gz[2] - P[2], d = Math.hypot(dx, dz);
+    return [clamp(wrapAngle(Math.atan2(dx, dz) - this.yaw), -1.3, 1.3), clamp(-Math.atan2(a.gz[1] - (P[1] + 0.55), d), -0.6, 0.5)]; }
   stepSound(a, vol) { const n = Math.floor(a.phase / Math.PI); if (n !== a.lastStep) { a.lastStep = n; this.game.audio.play('step', vol); if (this.speed > 9) this.fx.push({ kind: 'step', t: 0 }); } }
   // on all fours. Primates walk with a diagonal sequence (hind left, fore right, hind right, fore left) and break into a
   // bound at speed (hinds together, fores together, the back flexing and extending, a moment in the air every stride).
@@ -2883,7 +2915,8 @@ class NPCs {
   // procedural human animation. Rig conventions: -x swings an arm or thigh forward, +x on a shin bends the knee,
   // -x on a forearm bends the elbow, +x on the torso / head leans forward
   animHuman(n, dt, speed) { const r = n.rig; r.resetTargets(); const t = n.t; const stride = n.stride || 0.6;
-    n.phase += dt * Math.PI * 2 * Math.max(0.5, speed) / (speed > 2.5 ? 2.2 : 1.35) * 0.5;      // cadence follows pace (about 1.7 steps a second walking)
+    const G = this.gaitStyle(n), L = (speed > 2.6 ? 2.35 : 1.32 + Math.max(0, speed - 1.3) * 0.35) * G.len * (n.scale || 1);
+    n._pdt = dt; n.phase += dt * Math.PI * 2 * Math.max(0.45, speed) / L;      // one stride (two steps) per L metres: about 1.8 steps a second at a walk, 3 at a run
     const ph = n.phase; let tilt = 0, roll = 0, pelv = 0; const P = r.bone('pelvis') * 3 + 1, look = n.look || [0, 0];
     const head = (x, y) => r.set('head', x + look[1], y + look[0] * 0.8, 0), arms = (l, rr, fl, fr) => { r.set('uarm_l', l, 0, 0.14); r.set('uarm_r', rr, 0, -0.14); r.set('farm_l', fl, 0, 0); r.set('farm_r', fr, 0, 0); };
     const st = n.state;
@@ -2906,17 +2939,59 @@ class NPCs {
       else { arms(0.05, -0.55, -0.2, -1.6); if (Math.sin(t * 0.5) > 0.6) r.set('head', 0.5, 0, 0); }                         // checks a watch now and then
       head(Math.sin(t * 0.7) * 0.05, Math.sin(t * 0.33) * 0.6); r.set('torso', Math.sin(t * 1.5) * 0.015, 0, 0); r.set('thigh_r', -0.05, 0, -0.12); pelv = -0.01; }
     else if (st === 'dodge') { tilt = -0.25; arms(-1.6, -1.6, -0.6, -0.6); r.set('uarm_l', -1.6, 0, 0.6); r.set('uarm_r', -1.6, 0, -0.6); r.set('thigh_l', -0.7, 0, 0.2); r.set('shin_l', 0.9, 0, 0); r.set('head', -0.3, 0, 0); }
-    else if (speed > 0.3) { const run = speed > 2.5, amp = (run ? 1.05 : stride) * Math.min(1, 0.6 + speed * 0.25), f = Math.sin(ph), gph = Math.cos(ph), sw = (n.swing || 0.7) * (run ? 1.2 : 1);
-      r.set('thigh_l', -f * amp, 0, 0.04); r.set('thigh_r', f * amp, 0, -0.04); r.set('shin_l', Math.max(0, -gph) * amp * 1.3 + 0.08, 0, 0); r.set('shin_r', Math.max(0, gph) * amp * 1.3 + 0.08, 0, 0);
-      r.set('foot_l', Math.max(0, -gph) * 0.3, 0, 0); r.set('foot_r', Math.max(0, gph) * 0.3, 0, 0);
-      r.set('uarm_l', f * amp * sw, 0, 0.12); r.set('uarm_r', -f * amp * sw, 0, -0.12); r.set('farm_l', -0.35 - Math.max(0, -f) * 0.5 * sw - (run ? 0.9 : 0), 0, 0); r.set('farm_r', -0.35 - Math.max(0, f) * 0.5 * sw - (run ? 0.9 : 0), 0, 0);
-      tilt = (run ? 0.18 : 0.03) + (n.slouch || 0) * 0.5; r.set('torso', n.slouch || 0, -f * 0.1, f * 0.03); head(-tilt * 0.6 + (st === 'phone' ? 0.45 : 0), st === 'phone' ? 0 : Math.sin(t * 0.37) * 0.15);
-      pelv = Math.abs(gph) * (run ? 0.06 : 0.025) - 0.01; roll = f * 0.03;
-      if (st === 'phone') { r.set('uarm_r', -0.9, 0, -0.25); r.set('farm_r', -1.6, 0, 0); r.set('uarm_l', f * amp * 0.3, 0, 0.12); }
-      if (n.tool === 'pole' && n.kind !== 'ped') { r.set('uarm_r', -0.9, 0, -0.2); r.set('farm_r', -0.8, 0, 0); } if (n.tool === 'net') { r.set('uarm_r', -1.2, 0, -0.2); r.set('farm_r', -1.0, 0, 0); r.set('uarm_l', -1.0, 0, 0.5); r.set('farm_l', -1.4, 0, 0); } }
-    else { const b = Math.sin(t * 1.5) * 0.02; r.set('torso', b, 0, 0); head(Math.sin(t * 0.7) * 0.05, Math.sin(t * 0.4) * 0.3); arms(0.05, 0.05, -0.2, -0.2);
-      if (n.tool === 'pole') { r.set('uarm_r', -0.6, 0, -0.2); r.set('farm_r', -0.9, 0, 0); } }
+    else if (speed > 0.3) { this.gaitHuman(n, r, ph, speed, st, t, head); tilt = n._g.tilt; roll = n._g.roll; pelv = n._g.pelv; }
+    else { this.standHuman(n, r, t, head); pelv = n._g.pelv; roll = n._g.roll; }
     r.trans[P] = pelv; r.pos = [...n.pos]; r.yaw = n.yaw; r.tilt = smooth(r.tilt, tilt, dt, n.flying ? 30 : 8); r.roll = smooth(r.roll || 0, roll, dt, n.flying ? 30 : 8); r.update(dt); }
+  // ---------------------------------------------------------------- how a person walks
+  // Everyone gets a style: stride, arm swing, bounce, hip sway, posture, how far the feet turn out.
+  gaitStyle(n) { if (n._gs) return n._gs; const R = Math.random; n._g = { tilt: 0, roll: 0, pelv: 0 };
+    return (n._gs = { len: 0.92 + R() * 0.16, arm: (n.swing || 0.7) * (0.8 + R() * 0.5), bounce: 0.7 + R() * 0.6, hip: 0.4 + R() * 1.2, out: 0.04 + R() * 0.1, elbow: 0.15 + R() * 0.25, lean: R() * 0.05, shift: R() * 6.28, rest: R() < 0.5 ? 'l' : 'r', fidget: 4 + R() * 6 }); }
+  // A real walk cycle (left leg at phase ph, right at ph + pi): the hip swings further forward than back; the knee stays
+  // nearly straight through stance (a little give at heel strike) and folds about 60 degrees just after toe-off; the foot
+  // lands toes-up, rolls flat, then pushes off toes-down. The pelvis rises over the standing leg, turns with the swinging
+  // leg and drops on the swing side; the shoulders turn the other way and the head steadies itself against all of it.
+  // Running: longer reach, the heel kicks up high, arms pump bent at 90 degrees, a lean into the pace and into turns.
+  gaitHuman(n, r, ph, speed, st, t, head) { const G = this.gaitStyle(n), O = n._g, run = clamp((speed - 2.2) / 1.2, 0, 1), walk = 1 - run, sc = clamp(speed / 1.4, 0.55, 1.15);
+    const hipA = (0.34 * sc) * walk + 0.68 * run, hipB = 0.06 * walk + 0.12 * run;
+    const leg = (sd, p) => { const sn = Math.sin(p), cs = Math.cos(p);
+      const hip = hipA * sn + hipB;                                                                                // + = thigh forward
+      const swingK = Math.pow(Math.max(0, Math.cos(p + 0.55)), 1.4) * (0.95 * walk + 1.85 * run);                     // knee fold just after toe-off
+      const loadK = Math.pow(Math.max(0, Math.cos(p - 2.0)), 2) * (0.16 * walk + 0.4 * run);                         // give at heel strike / mid-stance
+      const knee = 0.06 + swingK + loadK;
+      const push = Math.pow(Math.max(0, Math.cos(p + 1.25)), 3) * (0.5 * walk + 0.7 * run), heel = Math.pow(Math.max(0, Math.cos(p - 1.45)), 4) * 0.22 * walk;
+      const k = sd === 'l' ? 1 : -1;
+      r.set('thigh_' + sd, -hip, k * G.out * 0.5, 0.04 * k); r.set('shin_' + sd, knee, 0, 0);
+      r.set('foot_' + sd, (hip - knee) * 0.92 + push - heel, 0, 0); return hip; };          /* sole kept level against hip + knee, then heel strike and push-off */
+    const hl = leg('l', ph), hr = leg('r', ph + Math.PI);
+    // pelvis: up over the standing leg (twice a stride), turning with the legs, dropping toward the swing side
+    const s1 = Math.sin(ph), c2 = Math.cos(ph * 2);
+    O.pelv = (walk * (0.022 * G.bounce * c2 - 0.012) + run * (-0.035 * c2 * G.bounce - 0.03)) * sc;
+    const pYaw = s1 * (0.09 * walk + 0.12 * run) * G.hip, pRoll = Math.cos(ph) * 0.045 * G.hip * walk;
+    r.set('pelvis', 0, pYaw, pRoll);
+    const lean = (0.035 + G.lean) * walk + 0.2 * run + (n.slouch || 0) * 0.5;
+    r.set('torso', (n.slouch || 0) + 0.02 * run * c2, -pYaw * 2.1, -pRoll * 0.8);
+    // arms: opposite to the legs, a beat behind them; the elbow bends more as the arm comes forward
+    const aA = (0.3 * walk * sc + 0.62 * run) * G.arm, el = G.elbow * walk + 1.45 * run;
+    for (const [sd, hip, k] of [['l', hl, 1], ['r', hr, -1]]) { const lag = Math.sin((sd === 'l' ? ph : ph + Math.PI) - 0.25);
+      const sw = -lag * aA; r.set('uarm_' + sd, sw, 0, (0.1 + 0.05 * run) * k); r.set('farm_' + sd, -el - Math.max(0, -sw) * (0.55 * walk + 0.35 * run), 0, 0); r.set('hand_' + sd, -0.1 - 0.15 * run, 0, 0); }
+    // lean into turns at a run; the head stays level and looks where it's going (or at the phone)
+    const turn = clamp(wrapAngle(n.yaw - (n._py ?? n.yaw)) / Math.max(1e-3, n._pdt || 0.016), -3, 3); n._py = n.yaw;
+    O.tilt = lean; O.roll = -turn * 0.05 * run;
+    head(-lean * 0.75 + (st === 'phone' ? 0.45 : 0) + c2 * 0.015 * walk, (st === 'phone' ? 0 : Math.sin(t * 0.37) * 0.12) + pYaw * 1.2);
+    if (st === 'phone') { r.set('uarm_r', -0.9, 0, -0.25); r.set('farm_r', -1.6, 0, 0); r.set('hand_r', -0.3, 0, 0); r.set('uarm_l', -Math.sin(ph) * aA * 0.5, 0, 0.12); }
+    if (n.tool === 'pole' && n.kind !== 'ped') { r.set('uarm_r', -0.9, 0, -0.2); r.set('farm_r', -0.8, 0, 0); }
+    if (n.tool === 'net') { r.set('uarm_r', -1.2, 0, -0.2); r.set('farm_r', -1.0, 0, 0); r.set('uarm_l', -1.0, 0, 0.5); r.set('farm_l', -1.4, 0, 0); } }
+  // Standing: nobody stands still. Weight sits on one leg with the other knee relaxed and swaps every few seconds,
+  // the hips sway a little, they breathe, and look about.
+  standHuman(n, r, t, head) { const G = this.gaitStyle(n), O = n._g; const per = G.fidget, w = Math.sin(t * Math.PI * 2 / (per * 2) + G.shift), side = w > 0 ? 1 : -1, k = Math.min(1, Math.abs(w) * 3);
+    const breath = Math.sin(t * 1.6 + G.shift) * 0.018;
+    r.set('pelvis', 0, side * 0.05 * k, side * 0.06 * k); O.roll = 0; O.pelv = -0.012 * k;
+    const relaxed = side > 0 ? 'r' : 'l', loaded = side > 0 ? 'l' : 'r';
+    r.set('thigh_' + relaxed, -0.12 * k, 0, 0); r.set('shin_' + relaxed, 0.28 * k, 0, 0); r.set('foot_' + relaxed, -0.12 * k, 0, 0); r.set('thigh_' + loaded, 0.02, 0, 0); r.set('shin_' + loaded, 0.03, 0, 0);
+    r.set('torso', breath - 0.01, -side * 0.04 * k, -side * 0.05 * k);
+    head(Math.sin(t * 0.7) * 0.04 + breath, Math.sin(t * 0.4 + G.shift) * 0.3);
+    r.set('uarm_l', 0.04 + breath * 0.5, 0, 0.1 + breath); r.set('uarm_r', 0.04 + breath * 0.5, 0, -0.1 - breath); r.set('farm_l', -0.22, 0, 0); r.set('farm_r', -0.22, 0, 0);
+    if (n.tool === 'pole') { r.set('uarm_r', -0.6, 0, -0.2); r.set('farm_r', -0.9, 0, 0); } }
   // ---------------------------------------------------------------- draw
   draw(R) { const W = this.g.W; const pp = this.g.player.pos; const P = this.g.player;
     if (P.netT > 0) { const M = M4.trs([pp[0], pp[1] + 0.9, pp[2]], P.anim.t * 2, 0.7); const Rm = M4.rotXYZ(Math.sin(P.anim.t * 20) * 0.1, 0, Math.cos(P.anim.t * 17) * 0.1); M4.mul(M, Rm, M); R.push(W.meshes.net, M, [1, 0.9, 0.3, 0.3]); }
@@ -5607,6 +5682,224 @@ function openRampJoins(W) {
 
 </script>
 <script>
+// ============================================================================ cityshape.js - a city that isn't one big square
+// Port Mango was a perfect grid of identical 60 m blocks. This runs before the roads are built and loosens it up:
+//  - Banyan Park loses the four streets that cut it into nine squares: one park with winding gravel paths, a pond with
+//    an uneven shore, reeds and lily pads, low grassy hills and trees in clumps instead of rows;
+//  - three streets become pedestrian promenades (Neon Walk, the Midtown Greenway, Palm Walk): a meandering paved path,
+//    trees, benches, lamps and planting, so the blocks either side merge into long irregular superblocks;
+//  - street trees lose their perfect spacing (nudged, resized, some gaps) and the mangrove shore goes ragged (world.js).
+// The traffic graph, sidewalks, crosswalks and the map all come from the trimmed road list, so they follow along.
+'use strict';
+const CITY_CUTS = [
+  ['ns', 0, 0, 180, 'park'], ['ns', 60, 0, 180, 'park'], ['ew', 60, -60, 120, 'park'], ['ew', 120, -60, 120, 'park'],
+  ['ew', -300, -60, 60, 'Neon Walk'], ['ns', 180, -180, -60, 'Midtown Greenway'], ['ns', -180, 60, 180, 'Palm Walk']];
+const PARK = { x0: -55, x1: 115, z0: 5, z1: 175 }, POND = { x: 56, z: 104, r: 16.5 };
+// winding gravel paths (control points; a loop round the pond and spokes out to the park's edges and its sights)
+const PARK_PATHS = [
+  [[30, 85], [44, 82], [62, 81], [76, 90], [80, 104], [76, 120], [60, 128], [42, 126], [31, 114], [29, 98], [30, 85]],
+  [[-55, 92], [-36, 86], [-14, 76], [4, 80], [18, 90], [30, 92]],
+  [[30, 5], [34, 24], [26, 44], [33, 62], [31, 78], [30, 85]],
+  [[115, 62], [98, 70], [86, 84], [80, 98]],
+  [[62, 175], [68, 156], [61, 140], [60, 128]],
+  [[-55, 168], [-34, 150], [-12, 136], [12, 128], [31, 114]],
+  [[115, 172], [100, 152], [84, 136], [76, 120]],
+  [[-55, 28], [-36, 34], [-20, 46], [-4, 62], [8, 76], [18, 90]],
+  [[-20, 46], [-12, 22], [-26, 5]]];
+const PARK_HILLS = [[-32, 112, 15, 1.5], [96, 38, 17, 1.3], [6, 160, 13, 1.1], [100, 158, 13, 1.4], [-38, 14, 10, 0.8], [88, 74, 9, 0.7]];
+const PROMENADES = { 'Neon Walk': 1, 'Midtown Greenway': 1, 'Palm Walk': 1 };
+
+function crSample(pts, step) { const out = []; const P = [pts[0], ...pts, pts[pts.length - 1]];
+  for (let i = 1; i < P.length - 2; i++) { const [p0, p1, p2, p3] = [P[i - 1], P[i], P[i + 1], P[i + 2]], L = Math.hypot(p2[0] - p1[0], p2[1] - p1[1]), n = Math.max(2, Math.ceil(L / step));
+    for (let k = 0; k < n; k++) { const t = k / n, t2 = t * t, t3 = t2 * t; out.push([0, 1].map(c => 0.5 * (2 * p1[c] + (-p0[c] + p2[c]) * t + (2 * p0[c] - 5 * p1[c] + 4 * p2[c] - p3[c]) * t2 + (-p0[c] + 3 * p1[c] - 3 * p2[c] + p3[c]) * t3))); } }
+  out.push(pts[pts.length - 1]); return out; }
+const PARK_LINES = PARK_PATHS.map(p => crSample(p, 2));
+function parkPathDist(x, z) { let best = 99; for (const L of PARK_LINES) for (let i = 0; i < L.length - 1; i++) { const a = L[i], b = L[i + 1]; if (Math.abs(a[0] - x) > 12 && Math.abs(a[1] - z) > 12) continue; const r = segInfo(x, z, a[0], a[1], b[0], b[1]); if (r[0] < best) best = r[0]; } return best; }
+// the pond's shore: a lumpy circle (negative inside)
+function pondDist(x, z) { const dx = x - POND.x, dz = z - POND.z, a = Math.atan2(dz, dx); const r = POND.r + 3.6 * Math.sin(3 * a + 1.1) + 2.2 * Math.sin(5 * a + 2.4) + 1.3 * Math.sin(8 * a + 0.3); return Math.hypot(dx, dz) - r; }
+const inParkBox = (x, z) => x > PARK.x0 - 3 && x < PARK.x1 + 3 && z > PARK.z0 - 3 && z < PARK.z1 + 3;
+
+// ground: low hills in the park (kept off the paths) and the pond's basin
+(() => { if (typeof cityH !== 'function') return; const base = cityH;
+  cityH = function (x, z) { let h = base(x, z); if (!inParkBox(x, z)) return h;
+    const edge = Math.min(x - PARK.x0, PARK.x1 - x, z - PARK.z0, PARK.z1 - z), inner = sstep(0, 10, edge);
+    let hill = 0; for (const [hx, hz, r, a] of PARK_HILLS) { const d = Math.hypot(x - hx, z - hz) / r; if (d < 2.2) hill += a * Math.exp(-d * d * 1.7); }
+    if (hill > 0.01) { const pd = parkPathDist(x, z); hill *= sstep(2.2, 7, pd); }
+    const pdist = pondDist(x, z); if (pdist < 6) { hill *= sstep(-1, 6, pdist); h -= 1.9 * (1 - sstep(-6, 1.2, pdist)) + 0.25 * (1 - sstep(1.2, 4, pdist)); }
+    return h + hill * inner; };
+  const sp = splatAt; splatAt = function (x, z, y) { const w = sp(x, z, y); if (!inParkBox(x, z)) return w; const pd = pondDist(x, z);
+    if (pd < 3.5) { const k = 1 - sstep(0.5, 3.5, pd); return [w[0] * (1 - k), w[1] * (1 - k) + k * 0.55, w[2] * (1 - k), w[3] * (1 - k) + k * 0.45]; } return w; };
+})();
+
+function shapeCity(W) {
+  const Wd = W.world, P = Wd.places, R = Wd.road || 10, SW = Wd.sw || 2;
+  // 1. cut the streets
+  for (const [dir, c, a, b] of CITY_CUTS) { const out = [];
+    for (const rd of Wd.roads) { if (rd[0] !== dir || Math.abs(rd[1] - c) > 0.1 || rd[3] <= a || rd[2] >= b) { out.push(rd); continue; }
+      if (rd[2] < a - 0.1) out.push([dir, c, rd[2], a]); if (rd[3] > b + 0.1) out.push([dir, c, b, rd[3]]); }
+    Wd.roads = out; }
+  const inCut = (x, z, pad) => CITY_CUTS.some(([dir, c, a, b]) => dir === 'ns' ? Math.abs(x - c) < pad && z > a - 1 && z < b + 1 : Math.abs(z - c) < pad && x > a - 1 && x < b + 1);
+  // junctions left after the cut (for traffic lights)
+  const ns = Wd.roads.filter(r => r[0] === 'ns'), ew = Wd.roads.filter(r => r[0] === 'ew'), J = [];
+  for (const q of ns) for (const e of ew) if (q[1] >= e[2] - 0.1 && q[1] <= e[3] + 0.1 && e[1] >= q[2] - 0.1 && e[1] <= q[3] + 0.1) J.push([q[1], e[1]]);
+  const nearJ = (x, z) => J.some(j => Math.abs(j[0] - x) < 13 && Math.abs(j[1] - z) < 13);
+  const streetThing = /^(car_|veh_(?!icecream)|traffic_light|traffic_cone|busstop|mailbox|hydrant|bollard|ped_box|phone$|sign_stop|sign_street)/;
+  const keep = []; let removed = 0;
+  for (const p of P) { const id = String(p[0]), x = p[1], z = p[3];
+    if (Math.abs(x) < 560 && Math.abs(z) < 560) {
+      if (id === 'traffic_light' && !nearJ(x, z)) { removed++; continue; }
+      if (inCut(x, z, R / 2 + SW + 2.5) && (streetThing.test(id) || (id === 'street_lamp' && inParkBox(x, z)))) { removed++; continue; }
+      if (pondDist(x, z) < 2.5 && inParkBox(x, z) && !/treehouse|stall|tree_banyan|goldbanana|briefcase|handbag/.test(id)) { removed++; continue; }
+      // street trees stop standing in perfect rows: nudged, resized, turned, a few gaps
+      if (/^(street_palm|palm|od_oak)$/.test(id) && !inParkBox(x, z)) { const h = _hh(Math.round(x * 7), Math.round(z * 13)); if (h < 0.09) { removed++; continue; }
+        p[1] = x + (_hh(Math.round(z * 3), Math.round(x * 5)) - 0.5) * 1.6; p[3] = z + (_hh(Math.round(x * 11), Math.round(z * 2)) - 0.5) * 1.6; p[4] = h * 360; p[5] = (p[5] || 1) * (0.82 + h * 0.4); } }
+    keep.push(p); }
+  Wd.places = keep;
+  const add = (id, x, z, yaw, sc, opts) => { Wd.places.push([id, x, terrainH(x, z), z, yaw || 0, sc || 1, null, null, opts || null]); };
+  const ok = (x, z, r) => !Wd.places.some(q => Math.abs(q[1] - x) < r && Math.abs(q[3] - z) < r && !/grass_clump|od_flowers/.test(q[0]));
+  let seed = 1; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  // 2. Banyan Park: clumps of trees, bushes and rocks off the paths, benches along them, reeds and lily pads round the pond
+  for (let k = 0; k < 2600; k++) { const x = PARK.x0 + 4 + rnd() * (PARK.x1 - PARK.x0 - 8), z = PARK.z0 + 4 + rnd() * (PARK.z1 - PARK.z0 - 8);
+    const pd = parkPathDist(x, z), wd = pondDist(x, z); if (pd < 3.2 || wd < 2) continue; const clump = Math.sin(x * 0.07 + 1) * Math.cos(z * 0.06 - 0.5) + 0.6 * Math.sin(x * 0.17 + z * 0.11);
+    if (clump > 0.28 && ok(x, z, 7)) add(rnd() < 0.55 ? 'od_oak' : 'palm', x, z, rnd() * 360, 0.8 + rnd() * 0.5, { tree: 1 });
+    else if (clump > 0.15 && ok(x, z, 2.4) && k % 2 === 0) add('bush', x, z, rnd() * 360, 0.7 + rnd() * 0.6);
+    else if (clump < -0.9 && ok(x, z, 3) && k % 7 === 0) add('rock', x, z, rnd() * 360, 0.6 + rnd() * 0.8);
+    else if (k % 5 === 0 && pd > 4 && ok(x, z, 1.2)) add('od_flowers', x, z, rnd() * 360, 0.8 + rnd() * 0.5); }
+  for (const L of PARK_LINES) for (let i = 6; i < L.length - 2; i += 13) { const a = L[i], b = L[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1, nx = dz / l, nz = -dx / l, sd = i % 2 ? 1 : -1;
+    const x = a[0] + nx * 2.6 * sd, z = a[1] + nz * 2.6 * sd; if (pondDist(x, z) > 1 && ok(x, z, 2.5)) add(i % 3 ? 'parkbench' : 'street_lamp', x, z, Math.atan2(-nx * sd, -nz * sd) * 180 / Math.PI, 1); }
+  for (let k = 0; k < 64; k++) { const a = k / 64 * TAU + _hh(k, 3) * 0.08, x0 = POND.x + Math.cos(a) * POND.r * 1.4, z0 = POND.z + Math.sin(a) * POND.r * 1.4; let lo = 0, hi = 1;
+    for (let it = 0; it < 18; it++) { const m = (lo + hi) / 2, x = POND.x + (x0 - POND.x) * m, z = POND.z + (z0 - POND.z) * m; if (pondDist(x, z) < 0) lo = m; else hi = m; }
+    const x = POND.x + (x0 - POND.x) * lo, z = POND.z + (z0 - POND.z) * lo; if (parkPathDist(x, z) < 3) continue; if (k % 3 !== 2) add('od_reeds', x + (_hh(k, 9) - 0.5) * 1.5, z + (_hh(k, 5) - 0.5) * 1.5, _hh(k, 1) * 360, 0.8 + _hh(k, 2) * 0.6); else if (k % 6 === 5) add('rock', x, z, _hh(k, 4) * 360, 0.7 + _hh(k, 6) * 0.5); }
+  // 3. promenades: a meandering paved walk, trees and planting staggered either side, benches and lamps
+  const proms = [];
+  for (const [dir, c, a, b, name] of CITY_CUTS) { if (!PROMENADES[name]) continue; const pts = [], n = Math.round((b - a) / 9);
+    for (let i = 0; i <= n; i++) { const u = a + (b - a) * i / n, off = i === 0 || i === n ? 0 : Math.sin(i * 1.3 + c * 0.01) * 2.6 + Math.sin(i * 0.55) * 1.2; pts.push(dir === 'ns' ? [c + off, u] : [u, c + off]); }
+    const L = crSample(pts, 2); proms.push({ name, L, w: 4.2 });
+    for (let i = 0; i < L.length - 1; i += 3) { const p = L[i], q = L[i + 1], dx = q[0] - p[0], dz = q[1] - p[1], l = Math.hypot(dx, dz) || 1, nx = dz / l, nz = -dx / l; const h = _hh(Math.round(p[0] * 3 + i), Math.round(p[1] * 5));
+      for (const sd of [-1, 1]) { const x = p[0] + nx * sd * (4 + h * 2), z = p[1] + nz * sd * (4 + h * 2), k = (i / 3 + (sd > 0 ? 1 : 0)) % 4;
+        if (k === 0 && ok(x, z, 6)) add(name === 'Palm Walk' ? 'palm' : (h < 0.5 ? 'od_oak' : 'palm'), x, z, h * 360, 0.75 + h * 0.4, { tree: 1 });
+        else if (k === 2 && ok(x, z, 3)) add(h < 0.35 ? 'parkbench' : h < 0.6 ? 'street_lamp' : 'bush', x, z, Math.atan2(-nx * sd, -nz * sd) * 180 / Math.PI, h < 0.6 ? 1 : 0.8 + h * 0.4);
+        else if (ok(x, z, 1.5)) add('od_flowers', x, z, h * 360, 0.8 + h * 0.6); } } }
+  // 4. path ribbons (the ground mesh is too coarse to paint a 3 m path on): gravel in the park, pale paving on the walks
+  const ribbon = (L, w, col, id, rough) => { const b = new MeshBuilder(); b.group(id + '_m', { rough }); let minx = 1e9, maxx = -1e9, minz = 1e9, maxz = -1e9;
+    const cx = L.reduce((s, p) => s + p[0], 0) / L.length, cz = L.reduce((s, p) => s + p[1], 0) / L.length; let prev = null;
+    for (let i = 0; i < L.length; i++) { const p = L[i], q = L[Math.min(L.length - 1, i + 1)], o = L[Math.max(0, i - 1)], dx = q[0] - o[0], dz = q[1] - o[1], l = Math.hypot(dx, dz) || 1, nx = dz / l, nz = -dx / l;
+      const ww = w * (0.92 + 0.16 * Math.sin(i * 0.7)) / 2, A = [p[0] + nx * ww, p[1] + nz * ww], B = [p[0] - nx * ww, p[1] - nz * ww];
+      const ya = terrainH(A[0], A[1]) + 0.05, yb = terrainH(B[0], B[1]) + 0.05, tint = col.map(v => v * (0.94 + 0.08 * _hh(i, 17)));
+      const ia = b.vert([A[0] - cx, ya, A[1] - cz], [0, 1, 0], tint, [A[0] / 3, A[1] / 3]), ib = b.vert([B[0] - cx, yb, B[1] - cz], [0, 1, 0], tint, [B[0] / 3, B[1] / 3]);
+      if (prev) b.quad(prev[1], ib, ia, prev[0]); prev = [ia, ib]; for (const v of [A, B]) { minx = Math.min(minx, v[0]); maxx = Math.max(maxx, v[0]); minz = Math.min(minz, v[1]); maxz = Math.max(maxz, v[1]); } }
+    W.meshes[id] = b.build(W.R, id, { icap: 2 }); W.meshes[id].noShadow = true; W.assets[id] = { cols: [], bb: [[minx - cx, -1, minz - cz], [maxx - cx, 2, maxz - cz]], far: 1 };
+    Wd.places.push([id, cx, 0, cz, 0, 1, null, null, { far: 1 }]); };
+  PARK_LINES.forEach((L, i) => ribbon(L, 3.0, [0.72, 0.65, 0.52], 'park_path' + i, 0.95));
+  proms.forEach((P2, i) => ribbon(P2.L, P2.w, [0.8, 0.77, 0.72], 'prom_path' + i, 0.8));
+  // 5. lily pads on the pond
+  { const b = new MeshBuilder(); b.group('lily_m', { rough: 0.55 }); for (let k = 0; k < 26; k++) { const a = _hh(k, 31) * TAU, rr = POND.r * (0.35 + 0.5 * _hh(k, 37)), x = Math.cos(a) * rr, z = Math.sin(a) * rr, s = 0.35 + 0.35 * _hh(k, 41), c = [0.2 + 0.1 * _hh(k, 2), 0.45 + 0.15 * _hh(k, 3), 0.18];
+      const ctr = b.vert([x, 0, z], [0, 1, 0], c, [0, 0]), ring = []; for (let i = 0; i <= 10; i++) { const t = 0.35 + i / 10 * (TAU - 0.6); ring.push(b.vert([x + Math.cos(t) * s, 0, z + Math.sin(t) * s], [0, 1, 0], c, [0, 0])); } for (let i = 0; i < 10; i++) b.tri(ctr, ring[i + 1], ring[i]);
+      if (k % 4 === 0) OB.box(b, x - 0.06, 0, z - 0.06, x + 0.06, 0.12, z + 0.06, [0.95, 0.6, 0.75]); }
+    W.meshes.pond_lilies = b.build(W.R, 'pond_lilies', { icap: 2 }); W.meshes.pond_lilies.noShadow = true; W.assets.pond_lilies = { cols: [], bb: [[-POND.r, -0.2, -POND.r], [POND.r, 0.4, POND.r]], far: 1 }; Wd.places.push(['pond_lilies', POND.x, -0.33, POND.z, 0, 1, null, null, { far: 1 }]); }
+  Wd.water.push(['pond', POND.x - POND.r - 9, POND.z - POND.r - 9, POND.x + POND.r + 9, POND.z + POND.r + 9, -0.36]);
+  // places of interest for the map and the phone
+  W.points.push({ type: 'park', x: POND.x, z: POND.z, name: 'Banyan Park Pond' });
+  for (const P2 of proms) { const m = P2.L[Math.floor(P2.L.length / 2)]; W.points.push({ type: 'park', x: m[0], z: m[1], name: P2.name }); }
+  W.cityShape = { cuts: CITY_CUTS, removed, promenades: proms.map(p => p.name) };
+}
+
+</script>
+<script>
+// ============================================================================ reef.js - Rainbow Reef and the Coconut Cay reef
+// Coral grows on the shallow shelf round Ruins Isle (the big one) and Coconut Cay (a small patch by the airfield), only
+// where the water is 2 to 12 m deep: brain coral, staghorn, table coral, sea fans, tube sponges, anemones and sea grass
+// (fans, anemones and grass sway with the current), starfish and rocks. Shallow water gets the bright branching corals,
+// deeper water the fans and sponges. Schools of fish wheel round the reef and scatter when you swim or drive a sub
+// through them; sea turtles cruise slow loops. Find it by boat, by sub (Captain Coco delivers) or by swimming out.
+'use strict';
+const REEF_SITES = [{ name: 'Rainbow Reef', isle: 'Ruins Isle', n: 2300, schools: 7, turtles: 3 }, { name: 'Coconut Cay Reef', isle: 'Coconut Cay', n: 520, schools: 3, turtles: 1 }];
+const REEF_COLS = { brain: [[0.95, 0.55, 0.3], [0.85, 0.8, 0.35], [0.55, 0.75, 0.45], [0.9, 0.45, 0.6]], stag: [[0.95, 0.45, 0.55], [0.6, 0.45, 0.95], [0.95, 0.75, 0.3], [0.35, 0.85, 0.85]],
+  table: [[0.55, 0.8, 0.6], [0.85, 0.65, 0.4], [0.7, 0.55, 0.85]], fan: [[0.85, 0.3, 0.55], [0.95, 0.6, 0.2], [0.55, 0.35, 0.9]], tube: [[0.95, 0.55, 0.15], [0.55, 0.3, 0.75], [0.9, 0.8, 0.3]],
+  anem: [[0.95, 0.45, 0.65], [0.6, 0.9, 0.55], [0.95, 0.85, 0.5]], grass: [[0.35, 0.62, 0.3]], star: [[0.95, 0.35, 0.25], [0.95, 0.65, 0.2], [0.4, 0.45, 0.95]], rock: [[0.52, 0.5, 0.46]] };
+const FISH_COLS = [[[1, 0.55, 0.1], [1, 1, 1]], [[0.2, 0.45, 1], [1, 0.9, 0.2]], [[1, 0.9, 0.2], [0.1, 0.1, 0.1]], [[0.9, 0.3, 0.7], [0.4, 0.9, 1]], [[0.75, 0.85, 0.9], [0.5, 0.6, 0.7]], [[0.2, 0.85, 0.6], [1, 0.4, 0.3]]];
+
+// ---------------------------------------------------------------- geometry helpers
+function reefTube(b, p0, p1, r0, r1, col, sides) { sides = sides || 6; const d = [p1[0] - p0[0], p1[1] - p0[1], p1[2] - p0[2]], L = Math.hypot(...d) || 1, ax = d.map(v => v / L);
+  const up = Math.abs(ax[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0], u = V3.norm(V3.cross(ax, up)), v = V3.cross(ax, u), ring = (p, r) => { const o = []; for (let i = 0; i < sides; i++) { const a = i / sides * TAU, n = [u[0] * Math.cos(a) + v[0] * Math.sin(a), u[1] * Math.cos(a) + v[1] * Math.sin(a), u[2] * Math.cos(a) + v[2] * Math.sin(a)]; o.push(b.vert([p[0] + n[0] * r, p[1] + n[1] * r, p[2] + n[2] * r], n, col, [i / sides, 0])); } return o; };
+  const A = ring(p0, r0), B = ring(p1, r1); for (let i = 0; i < sides; i++) { const j = (i + 1) % sides; b.quad(A[i], A[j], B[j], B[i]); } const tip = b.vert(p1, ax, col, [0, 1]); for (let i = 0; i < sides; i++) b.tri(B[i], B[(i + 1) % sides], tip); }
+function reefBlob(b, c, r, col, bump, rows, flat) { rows = rows || 7; const cols = rows * 2, V = [];
+  for (let j = 0; j <= rows; j++) { const ph = j / rows * Math.PI * (flat ? 0.5 : 1); const row = []; for (let i = 0; i <= cols; i++) { const th = i / cols * TAU, n = [Math.sin(ph) * Math.cos(th), Math.cos(ph), Math.sin(ph) * Math.sin(th)];
+      const k = 1 + bump * Math.sin(th * 9 + ph * 7) * Math.sin(ph * 11 - th * 3), cc = col.map(q => q * (0.85 + 0.15 * Math.sin(th * 9 + ph * 5))); row.push(b.vert([c[0] + n[0] * r * k, c[1] + n[1] * r * k * 0.8, c[2] + n[2] * r * k], n, cc, [i / cols, j / rows])); } V.push(row); }
+  for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) b.quad(V[j][i], V[j][i + 1], V[j + 1][i + 1], V[j + 1][i]); }
+function reefMesh(R, id, fn, wind) { const b = new MeshBuilder(); b.group(id + '_m', { rough: 0.7 }); fn(b); const m = b.build(R, id, { icap: 256, wind: wind || 0 }); return m; }
+
+class Reef {
+  constructor(g) { this.g = g; this.sites = []; this.found = new Set(); try { for (const n of JSON.parse(localStorage.getItem('ps-reef') || '[]')) this.found.add(n); } catch (e) { } }
+  // build the coral meshes and scatter them on the shelf (called while the world is being built, before placement)
+  static build(W) { const R = W.R, sea = (W.world.water.find(w => w[0] === 'sea') || [0, 0, 0, 0, 0, -1.9])[5], ids = {};
+    const reg = (id, fn, wind, bb) => { W.meshes[id] = reefMesh(R, id, fn, wind); W.meshes[id].noShadow = true; W.assets[id] = { cols: [], bb: bb || [[-1.5, 0, -1.5], [1.5, 2, 1.5]] }; return id; };
+    for (const [k, cols] of Object.entries(REEF_COLS)) ids[k] = cols.map((col, ci) => reg('reef_' + k + ci, b => {
+      const rnd = (s => () => (s = (s * 16807) % 2147483647) / 2147483647)(1234 + ci * 77 + k.length * 31);
+      if (k === 'brain') reefBlob(b, [0, 0, 0], 0.7, col, 0.07, 8, true);
+      else if (k === 'stag') { const grow = (p, d, len, r, depth) => { const q = [p[0] + d[0] * len, p[1] + d[1] * len, p[2] + d[2] * len]; reefTube(b, p, q, r, r * 0.7, col.map(v => v * (0.8 + depth * 0.06)), 5);
+          if (depth < 3) for (let i = 0; i < 2 + (depth < 1 ? 1 : 0); i++) { const a = rnd() * TAU, s = 0.5 + rnd() * 0.4, nd = V3.norm([d[0] + Math.cos(a) * s, d[1] + 0.25, d[2] + Math.sin(a) * s]); grow(q, nd, len * 0.72, r * 0.72, depth + 1); } };
+        for (let i = 0; i < 5; i++) { const a = i / 5 * TAU + rnd(); grow([Math.cos(a) * 0.15, 0, Math.sin(a) * 0.15], V3.norm([Math.cos(a) * 0.5, 1, Math.sin(a) * 0.5]), 0.45, 0.06, 0); } }
+      else if (k === 'table') { reefTube(b, [0, 0, 0], [0, 0.5, 0], 0.12, 0.08, col.map(v => v * 0.7), 6); const N = 24, ctr = b.vert([0, 0.58, 0], [0, 1, 0], col, [0, 0]), ring = [], under = b.vert([0, 0.5, 0], [0, -1, 0], col.map(v => v * 0.6), [0, 0]), ring2 = [];
+        for (let i = 0; i <= N; i++) { const a = i / N * TAU, r = 1.0 + 0.12 * Math.sin(a * 5) + 0.06 * Math.sin(a * 11); ring.push(b.vert([Math.cos(a) * r, 0.55 + 0.04 * Math.sin(a * 7), Math.sin(a) * r], [0, 1, 0], col, [0, 0])); ring2.push(b.vert([Math.cos(a) * r, 0.5, Math.sin(a) * r], [0, -1, 0], col.map(v => v * 0.55), [0, 0])); }
+        for (let i = 0; i < N; i++) { b.tri(ctr, ring[i + 1], ring[i]); b.tri(under, ring2[i], ring2[i + 1]); b.quad(ring2[i], ring[i], ring[i + 1], ring2[i + 1]); } }
+      else if (k === 'fan') { const rows = 5, cols = 12, G = [];                                                          // a lacy fan: a curved sheet (both sides) with darker ribs
+        for (let j = 0; j <= rows; j++) { const row = []; for (let i = 0; i <= cols; i++) { const a = -1.05 + i / cols * 2.1, r = (j / rows) * (1.05 + 0.08 * Math.sin(i * 1.7)), x = Math.sin(a) * r, y = Math.cos(a) * r * 1.1 + 0.05, zz = 0.06 * Math.sin(i * 0.9 + j);
+            const c = col.map(v => v * ((i % 3 === 0 || j % 2 === 0) ? 0.7 : 1.0)); row.push([b.vert([x, y, zz], [0, 0, 1], c, [0, 0]), b.vert([x, y, zz], [0, 0, -1], c, [0, 0])]); } G.push(row); }
+        for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) { if (j > 0 && (i * 7 + j * 3) % 5 === 0) continue;          /* holes: lace, not a sheet */ b.quad(G[j][i][0], G[j][i + 1][0], G[j + 1][i + 1][0], G[j + 1][i][0]); b.quad(G[j][i][1], G[j + 1][i][1], G[j + 1][i + 1][1], G[j][i + 1][1]); }
+        reefTube(b, [0, 0, 0], [0, 0.35, 0], 0.05, 0.03, col.map(v => v * 0.6), 5); }
+      else if (k === 'tube') { for (let i = 0; i < 6; i++) { const a = rnd() * TAU, r = rnd() * 0.3, h = 0.4 + rnd() * 0.7, x = Math.cos(a) * r, z = Math.sin(a) * r; reefTube(b, [x, 0, z], [x * 1.3, h, z * 1.3], 0.1, 0.13, col, 7); OB.box(b, x * 1.3 - 0.07, h - 0.02, z * 1.3 - 0.07, x * 1.3 + 0.07, h + 0.005, z * 1.3 + 0.07, col.map(v => v * 0.5)); } }
+      else if (k === 'anem') { reefBlob(b, [0, 0, 0], 0.22, col.map(v => v * 0.7), 0.05, 5, true); for (let i = 0; i < 26; i++) { const a = rnd() * TAU, r = rnd() * 0.2, x = Math.cos(a) * r, z = Math.sin(a) * r; reefTube(b, [x, 0.12, z], [x * 2.4 + (rnd() - 0.5) * 0.1, 0.45 + rnd() * 0.2, z * 2.4], 0.025, 0.012, col, 4); } }
+      else if (k === 'grass') { for (let i = 0; i < 22; i++) { const x = (rnd() - 0.5) * 1.4, z = (rnd() - 0.5) * 1.4, h = 0.5 + rnd() * 0.9; OB.box(b, x - 0.025, 0, z - 0.005, x + 0.025, h, z + 0.005, col.map(v => v * (0.8 + rnd() * 0.4))); } }
+      else if (k === 'star') { const ctr = b.vert([0, 0.05, 0], [0, 1, 0], col, [0, 0]), P = []; for (let i = 0; i <= 10; i++) { const a = i / 10 * TAU, r = i % 2 ? 0.07 : 0.2; P.push(b.vert([Math.cos(a) * r, 0.02, Math.sin(a) * r], [0, 1, 0], col, [0, 0])); } for (let i = 0; i < 10; i++) b.tri(ctr, P[i + 1], P[i]); }
+      else if (k === 'rock') { reefBlob(b, [0, -0.1, 0], 0.9, col, 0.18, 6); for (let i = 0; i < 5; i++) { const a = rnd() * TAU; reefBlob(b, [Math.cos(a) * 0.5, 0.45, Math.sin(a) * 0.5], 0.18, [0.6 + rnd() * 0.3, 0.35 + rnd() * 0.3, 0.5 + rnd() * 0.3], 0.1, 4, true); } }
+    }, k === 'fan' ? 22 : k === 'anem' ? 40 : k === 'grass' ? 24 : 0, k === 'table' ? [[-1.2, 0, -1.2], [1.2, 0.7, 1.2]] : k === 'fan' ? [[-1.3, 0, -0.1], [1.3, 1.4, 0.1]] : null));
+    // scatter on the shelf: patches by noise, bright branching coral in the shallows, fans and sponges deeper
+    const P = W.world.places, out = [];
+    for (const S of REEF_SITES) { const I = ISLANDS.find(i => i.name === S.isle); if (!I) continue; let seed = 99 + S.n; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647; let placed = 0, cx = 0, cz = 0;
+      for (let k = 0; k < S.n * 14 && placed < S.n; k++) { const a = rnd() * TAU, rr = 0.85 + rnd() * 1.25, x = I.x + Math.cos(a) * I.rx * rr, z = I.z + Math.sin(a) * I.rz * rr, h = terrainH(x, z), dep = sea - h;
+        if (dep < 2.2 || dep > 12) continue; const patch = Math.sin(x * 0.09 + 1.3) * Math.cos(z * 0.08 - 0.4) + 0.6 * Math.sin(x * 0.23 - z * 0.19); if (patch < -0.35 && rnd() < 0.85) continue;
+        const r = rnd(), t = dep < 5 ? (r < 0.3 ? 'stag' : r < 0.5 ? 'brain' : r < 0.62 ? 'anem' : r < 0.74 ? 'table' : r < 0.86 ? 'grass' : r < 0.93 ? 'star' : 'rock')
+          : (r < 0.24 ? 'fan' : r < 0.42 ? 'tube' : r < 0.56 ? 'brain' : r < 0.68 ? 'table' : r < 0.8 ? 'grass' : r < 0.88 ? 'anem' : r < 0.94 ? 'rock' : 'stag');
+        const v = ids[t][Math.floor(rnd() * ids[t].length)], sc = t === 'fan' ? 0.55 + rnd() * 0.5 : (t === 'rock' ? 0.8 + rnd() * 1.4 : t === 'table' ? 0.7 + rnd() * 1.0 : t === 'star' ? 0.8 + rnd() * 0.5 : 0.6 + rnd() * 0.9) * (dep > 7 ? 1.25 : 1);
+        P.push([v, x, h - 0.05, z, rnd() * 360, sc, null, null, null]); placed++; cx += x; cz += z; }
+      if (placed) { cx /= placed; cz /= placed; out.push({ name: S.name, x: cx, z: cz, isle: I, r: Math.max(I.rx, I.rz) * 2.2, schools: S.schools, turtles: S.turtles }); W.points.push({ type: 'reef', x: cx, z: cz, name: S.name }); } }
+    W.reefSites = out; reefHooks(); }
+  // fish and turtles
+  initLife() { const W = this.g.W, R = W.R, sea = W.seaY; this.sea = sea;
+    this.fishMesh = FISH_COLS.map((c, i) => reefMesh(R, 'reef_fish' + i, b => { reefBlob(b, [0, 0, 0], 0.09, c[0], 0.02, 5); for (let k = 0; k < 3; k++) OB.box(b, -0.093, -0.03 + k * 0.03 - 0.004, -0.04 + k * 0.035, 0.093, -0.03 + k * 0.03 + 0.004, -0.04 + k * 0.035 + 0.01, c[1]);
+      const t0 = b.vert([0, 0, -0.07], [1, 0, 0], c[0], [0, 0]), t1 = b.vert([0, 0.07, -0.17], [1, 0, 0], c[1], [0, 0]), t2 = b.vert([0, -0.07, -0.17], [1, 0, 0], c[1], [0, 0]); b.tri(t0, t1, t2); b.tri(t0, t2, t1); }));
+    this.turtleBody = reefMesh(R, 'reef_turtle', b => { reefBlob(b, [0, 0, 0], 0.55, [0.42, 0.36, 0.2], 0.05, 6, true); reefBlob(b, [0, -0.04, 0], 0.5, [0.75, 0.7, 0.5], 0.0, 5, true); reefBlob(b, [0, 0.05, 0.62], 0.14, [0.5, 0.55, 0.35], 0, 4); });
+    this.turtleFin = reefMesh(R, 'reef_tfin', b => OB.box(b, 0, -0.03, -0.12, 0.55, 0.03, 0.12, [0.5, 0.55, 0.35]));
+    this.schools = []; this.turtles = [];
+    for (const S of W.reefSites || []) { for (let i = 0; i < S.schools; i++) { const n = 14 + Math.floor(_hh(i, S.x) * 16), fish = []; for (let k = 0; k < n; k++) fish.push({ o: [(_hh(k, 1 + i) - 0.5) * 3, (_hh(k, 3 + i) - 0.5) * 1.4, (_hh(k, 5 + i) - 0.5) * 3], ph: _hh(k, 7) * 9, pos: null, yaw: 0, pitch: 0 });
+        this.schools.push({ site: S, a: _hh(i, 11) * TAU, rad: S.isle.rx * (1.05 + _hh(i, 13) * 0.6), sp: 0.03 + _hh(i, 17) * 0.03, dir: i % 2 ? 1 : -1, mesh: this.fishMesh[i % this.fishMesh.length], fish, scare: [0, 0], c: [0, 0, 0] }); }
+      for (let i = 0; i < S.turtles; i++) this.turtles.push({ site: S, a: _hh(i, 21) * TAU, rad: S.isle.rx * (1.1 + _hh(i, 23) * 0.5), sp: 0.012 + _hh(i, 25) * 0.01, y: 0, t: _hh(i, 27) * 9 }); } }
+  depthAt(x, z) { return Math.max(1.4, this.sea - terrainH(x, z)); }
+  update(dt) { const g = this.g; if (!g.W.reefSites) return; if (!this.schools) this.initLife();
+    const p = g.player, P = p.vehicle ? p.vehicle.pos : p.pos, under = P[1] < this.sea - 0.4;
+    for (const S of g.W.reefSites) { const d = Math.hypot(P[0] - S.x, P[2] - S.z); if (d < S.r && !this.found.has(S.name) && (under || (p.vehicle && (p.vehicle.spec.boat || p.vehicle.spec.sub)))) { this.found.add(S.name); try { localStorage.setItem('ps-reef', JSON.stringify([...this.found])); } catch (e) { } g.ui.toast(`🐠 Discovered ${S.name}!`, 3.5); g.audio.play('levelup'); if (g.systems) g.systems.earn(150, 'discovered ' + S.name); } }
+    const eye = g.cam.eye; this.near = (g.W.reefSites || []).some(S => Math.hypot(eye[0] - S.x, eye[2] - S.z) < S.r + 120); if (!this.near) return;
+    for (const s of this.schools) { s.a += s.sp * s.dir * dt; const S = s.site, bx = S.isle.x + Math.cos(s.a) * s.rad, bz = S.isle.z + Math.sin(s.a) * s.rad * (S.isle.rz / S.isle.rx);
+      const dep = this.depthAt(bx, bz), by = this.sea - dep * (0.45 + 0.2 * Math.sin(s.a * 3)); const dx = bx + s.scare[0] - P[0], dz = bz + s.scare[1] - P[2], dd = Math.hypot(dx, dz);
+      if (dd < 7 && Math.abs(by - P[1]) < 5) { s.scare[0] += dx / (dd || 1) * dt * 9; s.scare[1] += dz / (dd || 1) * dt * 9; } else { s.scare[0] *= 1 - dt * 0.4; s.scare[1] *= 1 - dt * 0.4; }
+      const c = [bx + s.scare[0], by, bz + s.scare[1]], vx = c[0] - s.c[0], vz = c[2] - s.c[2]; s.c = c; const hd = Math.atan2(vx, vz);
+      for (const f of s.fish) { const w = g.time * 0.7 + f.ph, tgt = [c[0] + f.o[0] + Math.sin(w) * 0.6, c[1] + f.o[1] + Math.sin(w * 1.3) * 0.2, c[2] + f.o[2] + Math.cos(w * 0.9) * 0.6];
+        if (!f.pos) f.pos = tgt.slice(); const mx = tgt[0] - f.pos[0], my = tgt[1] - f.pos[1], mz = tgt[2] - f.pos[2], k = 1 - Math.exp(-3 * dt); f.pos[0] += mx * k; f.pos[1] += my * k; f.pos[2] += mz * k;
+        if (f.pos[1] > this.sea - 0.3) f.pos[1] = this.sea - 0.3; const sp = Math.hypot(mx, mz); f.yaw = sp > 0.05 ? angleLerp(f.yaw, Math.atan2(mx, mz), 1 - Math.exp(-6 * dt)) : angleLerp(f.yaw, hd, 1 - Math.exp(-2 * dt)); f.pitch = clamp(-my * 0.8, -0.5, 0.5); } }
+    for (const t of this.turtles) { t.t += dt; t.a += t.sp * dt; const S = t.site; t.x = S.isle.x + Math.cos(t.a) * t.rad; t.z = S.isle.z + Math.sin(t.a) * t.rad * (S.isle.rz / S.isle.rx); t.yaw = Math.atan2(-Math.sin(t.a), Math.cos(t.a) * (S.isle.rz / S.isle.rx)) ; t.y = this.sea - this.depthAt(t.x, t.z) * 0.55 + Math.sin(t.t * 0.4) * 0.4; } }
+  draw(R) { if (!this.near || !this.schools) return; const eye = this.g.cam.eye, tmp = [0, 0, 0];
+    for (const s of this.schools) { if (Math.hypot(s.c[0] - eye[0], s.c[2] - eye[2]) > 90) continue; for (const f of s.fish) { if (!f.pos) continue; const M = M4.trs(f.pos, f.yaw + Math.sin(this.g.time * 14 + f.ph) * 0.18, 1.7); M4.mul(M, M4.rotXYZ(f.pitch, 0, 0), M); R.push(s.mesh, M, null, null, 1); } }
+    for (const t of this.turtles) { if (t.x == null || Math.hypot(t.x - eye[0], t.z - eye[2]) > 110) continue; const B = M4.trs([t.x, t.y, t.z], t.yaw, 1.3); R.push(this.turtleBody, B, null, null, 1); const fl = Math.sin(t.t * 1.6) * 0.55;
+      for (const [sx, sz, ph] of [[0.35, 0.3, 0], [-0.35, 0.3, Math.PI], [0.3, -0.35, 0.5], [-0.3, -0.35, Math.PI + 0.5]]) { const M = M4.mul(B, M4.trs([sx, 0, sz], sx > 0 ? -0.4 : Math.PI + 0.4, sz > 0 ? 1 : 0.6)); M4.mul(M, M4.rotXYZ(0, 0, (sx > 0 ? 1 : -1) * Math.sin(t.t * 1.6 + ph) * 0.55), M); R.push(this.turtleFin, M, null, null, 1); } } }
+}
+// hooks: build during world construction, update and draw with the other features
+function reefHooks() { if (reefHooks.done || typeof Features === 'undefined') return; reefHooks.done = true;
+  const fu = Features.prototype.update; Features.prototype.update = function (dt, ...a) { const r = fu.call(this, dt, ...a); try { (this.g.reef || (this.g.reef = new Reef(this.g))).update(dt); } catch (e) { const k = 'reef: ' + e.message; if (this.g.errs && !this.g.errs.has(k)) { this.g.errs.set(k, 1); console.warn(k, e.stack); } } return r; };
+  const fd = Features.prototype.draw; Features.prototype.draw = function (R, ...a) { const r = fd.call(this, R, ...a); if (this.g.reef) try { this.g.reef.draw(R); } catch (e) { } return r; }; }
+
+</script>
+<script>
 // ============================================================================ settings.js
 // Graphics and performance settings: presets (Low, Medium, High, Ultra) plus every option on its own, kept in
 // localStorage. The first time the game runs it looks at the computer (its graphics chip, memory, cores, screen) and picks
@@ -5874,7 +6167,7 @@ class GrassField {
       if (at(gw, u, v) < 0.55) continue; const h = terrainH(x, z); if (h < W.waterLevelAt(x, z) + 0.3) continue;
       const i = Math.min(n - 2, Math.floor(u)), j = Math.min(n - 2, Math.floor(v)), sx = (gh[j * n + i + 1] - gh[j * n + i]) / cs, sz = (gh[(j + 1) * n + i] - gh[j * n + i]) / cs; if (sx * sx + sz * sz > 0.8) continue;
       if (typeof roadAt === 'function' && roadAt(x, z)[0] < 4.2) continue;
-      if (W.groundAt(x, z, h + 2.2, 0, this.tmp).y > h + 0.25) continue;
+      if (W.groundAt(x, z, h + 2.2, 0, this.tmp).y > h + 0.08) continue;          /* anything on top, even a 15 cm sidewalk */
       const k = _hh(iz * 3 + 1, ix * 5 + 2); list.push(M4.trs([x, h - 0.03, z], k * TAU * 9, 0.8 + k * 0.5)); ys += h; }
     for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(_hh(tx * 131 + i, tz * 71 - i) * (i + 1)); const t = list[i]; list[i] = list[j]; list[j] = t; }   // shuffled: drawing the first n thins it evenly
     return { list, cx: x0 + TS / 2, cz: z0 + TS / 2, cy: list.length ? ys / list.length : terrainH(x0 + TS / 2, z0 + TS / 2) }; }
@@ -7157,7 +7450,7 @@ const CONTROLS = [
   ['Helicopters · hoverbike · blimp', [['Climb / descend', 'Space / C'], ['Fly forward / back', 'W / S · ↑ / ↓'], ['Turn', 'A / D · ← / →'], ['Boost', 'Shift'], ['Bail out (parachute up high)', 'V']]],
   ['Planes · jet · gyrocopter', [['Throttle up / down', 'W / S · ↑ / ↓'], ['Bank and turn', 'A / D · ← / →'], ['Pull up / dive', 'Space / C'], ['Afterburner (jet)', 'Shift'], ['Bail out', 'V']]],
   ['Balloon · submarines', [['Balloon burner / vent', 'Space / C'], ['Balloon drift and turn', 'W A S D · arrows'], ['Sub thrust / turn', 'W S / A D · arrows'], ['Sub rise / dive', 'Space / C']]],
-  ['Menus', [['Phone (arrows + Enter, Backspace = back)', 'Tab'], ['Cheats: dial a number', 'Tab → Dialer'], ['Map (click: waypoint)', 'M'], ['Photo mode', 'P'], ['Pause · settings · save', 'Esc'], ['Get unstuck', 'U'], ['Hide the HUD', 'H (on foot)']]],
+  ['Menus', [['Phone (arrows + Enter, Backspace = back)', 'Tab'], ['Cheats: dial a number', 'Tab → Dialer'], ['Touch screen: joystick left, drag right to look, buttons right', '👆 toggle'], ['Map (click: waypoint)', 'M'], ['Photo mode', 'P'], ['Pause · settings · save', 'Esc'], ['Get unstuck', 'U'], ['Hide the HUD', 'H (on foot)']]],
   ['Online', [['Online menu', 'O'], ['Chat (/me /roll /coin /c)', 'T'], ['Wave', 'Y'], ['Emotes and actions', 'X'], ['Ping a spot', 'Z'], ['Scoreboard', 'hold L'], ['Accept / decline an invite', 'J / K'], ['Ride in a friend\'s car', 'V next to it'], ['Free a captured friend', 'E next to them'], ['Stop watching a player', 'K']]],
 ];
 function showControls(open) { let el = document.getElementById('controls'); if (!open) { if (el) el.style.display = 'none'; return; }
@@ -7338,6 +7631,7 @@ const PHONE_TIPS = [
   ['Banana Cabs', 'Set a waypoint (M, click), then call us: we drop you right there. Not if you\'re wanted though.'],
   ['Gorilla Air', 'Need a chopper? We fly one to you for $600. Call 555-0133.'],
   ['Captain Coco', 'Boats and subs delivered to the nearest water. 555-0166. Arrr.'],
+  ['Captain Coco', 'Ever seen Rainbow Reef? Coral all round Ruins Isle, fish, turtles. Take a sub down. Quick GPS has it.'],
   ['Port Mango Tourism', 'Ziplines (⇘), stunt jumps (⤴) and viewpoints (◆) are all over the island. Trackify finds the closest.'],
   ['Bongo', 'Bar\'s open late. Call me after dark for a party (fireworks!).'],
   ['Unknown number', 'I know what you did. ...wait, wrong monkey. Sorry.'],
@@ -7482,7 +7776,7 @@ class Phone {
         const L = this.cfg.msgs.map((m, i) => [m, i]).reverse(); for (const [m, i] of L) R.push({ i: m.from === 'Mom' ? '👩' : '💬', t: m.from, s: m.body.slice(0, 44) + (m.body.length > 44 ? '…' : ''), unread: !m.read, act: () => { m.read = true; this.go('messages', i); } });
         if (L.length) R.push({ i: '🧹', t: 'Mark all read', act: () => this.cfg.msgs.forEach(m => m.read = true) }); break; }
       case 'gps': { const P = p.pos, near = (pts, lab, ic) => { let b = null, bd = 1e9; for (const q of pts) { const d = Math.hypot(q.x - P[0], q.z - P[2]); if (d < bd) { bd = d; b = q; } } if (b) R.push({ i: ic, t: lab, s: (b.title || b.name || '') + '', r: this.dist(bd), act: () => this.setWp(b.x, b.z, lab) }); };
-        const pts = k => g.W.points.filter(q => q.type === k); near(pts('bank'), 'Nearest bank', '🏦'); near(pts('shop'), 'Nearest shop', '🏪'); near(pts('market'), 'Nearest fence', '🦝'); near(pts('laundromat'), 'Laundromat', '🧺');
+        const pts = k => g.W.points.filter(q => q.type === k); near(pts('bank'), 'Nearest bank', '🏦'); near(pts('shop'), 'Nearest shop', '🏪'); near(pts('market'), 'Nearest fence', '🦝'); near(pts('laundromat'), 'Laundromat', '🧺'); near(pts('reef'), 'Coral reef', '🐠'); near(pts('park'), 'Park or promenade', '🌳');
         near(S.bases.filter(b => b.owned).length ? S.bases.filter(b => b.owned) : S.bases, 'Nearest hideout', '⌂'); near([this.garage()].filter(Boolean), 'Gus\'s Garage', '🔧');
         if (typeof AIRFIELD !== 'undefined') near([{ x: AIRFIELD.x, z: AIRFIELD.z, name: 'Port Mango Airfield' }], 'Airfield', '✈'); if (F && F.groomer) near([F.groomer], 'Groomer', '✂');
         const m = g.missions.active; if (m && m.marker) R.push({ i: '★', t: 'Current job', s: m.title, act: () => this.setWp(m.marker[0], m.marker[1], m.title) });
@@ -7834,6 +8128,91 @@ const brDir = (dx, dz) => ['north', 'north-east', 'east', 'south-east', 'south',
 
 </script>
 <script>
+// ============================================================================ drivers.js - people at the wheel
+// Traffic cars used to drive themselves. Now there's someone in the driver's seat of every car near you: hands on the
+// wheel turning with the steering, glancing at junctions and at the monkey, thumping the horn and waving a fist when
+// stuck. Carjack a car and the driver is dragged out and runs off (remembering you, see brains.js). Hit a car hard and
+// the driver may get out and come at you, leaving the car where it stopped.
+'use strict';
+const DRV_SKIP = /motorbike|scooter|kart|quad|bike|hover|jetski|cart/;
+const DRV_ANGRY = ['HEY! My CAR!', 'Are you kidding me?!', 'I just had it washed!', 'That\'s coming out of your bananas!', 'You\'re paying for that, monkey!'];
+const DRV_JACKED = ['MY CAR!', 'Somebody stop that monkey!', 'Not again!', 'Take it, take it!'];
+// Cars are built with one solid block of tinted glass and nothing inside it. Swap that for an open cabin: windows
+// down, the roof and pillars in the body colour, a dark interior with two seat backs, so you can see who's driving.
+function openCabins(W) { W.cabins = {};
+  for (const id in W._models) { const m = W._models[id]; if (!m || !m.groups || !/^(car_|veh_)/.test(id) || !W.meshes[id]) continue; const gi = m.groups.findIndex(g => g.mat === 'glass'); if (gi < 0) continue;
+    try { const vb = Renderer.unpackVB(m), ib = Renderer.unpackIB(m), G = m.groups[gi], nv = vb.length / 12; const gv = new Set(); for (let i = G.s; i < G.s + G.n; i++) gv.add(ib[i]);
+      let lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (const v of gv) for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], vb[v * 12 + k]); hi[k] = Math.max(hi[k], vb[v * 12 + k]); }
+      const H = hi[1] - lo[1], Wd = hi[0] - lo[0], L = hi[2] - lo[2]; if (H < 0.2 || H > 1.6 || Wd < 0.6 || L < 0.6) continue;
+      const box = (sel) => { const b = [1e9, -1e9, 1e9, -1e9]; for (const v of gv) { const y = vb[v * 12 + 1]; if (!sel(y)) continue; b[0] = Math.min(b[0], vb[v * 12]); b[1] = Math.max(b[1], vb[v * 12]); b[2] = Math.min(b[2], vb[v * 12 + 2]); b[3] = Math.max(b[3], vb[v * 12 + 2]); } return b; };
+      const T = box(y => y > hi[1] - H * 0.12), B = box(y => y < lo[1] + H * 0.12); if (!(T[1] > T[0]) || !(B[1] > B[0])) continue;
+      const b = new MeshBuilder(), dark = [0.07, 0.07, 0.08], seat = [0.16, 0.14, 0.13], pc = [0.82, 0.82, 0.82];
+      b.group('paint', { rough: 0.3, metal: 0.5 }); OB.box(b, T[0] - 0.01, hi[1] - 0.06, T[2] - 0.01, T[1] + 0.01, hi[1] + 0.005, T[3] + 0.01, pc);          // the roof
+      b.group('trim', { rough: 0.6 });
+      const yb = lo[1], yt = hi[1] - 0.04, zm = (B[2] + B[3]) / 2, zmt = (T[2] + T[3]) / 2;
+      for (const [xb, xt] of [[B[0] + 0.04, T[0] + 0.04], [B[1] - 0.04, T[1] - 0.04]]) { reefTube(b, [xb, yb, B[3] - 0.03], [xt, yt, T[3] - 0.03], 0.045, 0.04, dark, 4); reefTube(b, [xb, yb, B[2] + 0.03], [xt, yt, T[2] + 0.03], 0.06, 0.05, dark, 4); reefTube(b, [xb, yb, zm], [xt, yt, zmt], 0.04, 0.035, dark, 4);
+        reefTube(b, [xb, yb + 0.01, B[2] + 0.03], [xb, yb + 0.01, B[3] - 0.03], 0.03, 0.03, dark, 4); }
+      OB.box(b, B[0] + 0.02, yb - 0.32, B[2] + 0.02, B[1] - 0.02, yb - 0.02, B[3] - 0.02, dark);                                                     // the inside of the tub
+      for (const sx of [-1, 1]) { const cx = (B[0] + B[1]) / 2 + sx * Wd * 0.22, z = B[3] - L * 0.58; OB.box(b, cx - Wd * 0.17, yb - 0.25, z - 0.08, cx + Wd * 0.17, yb + H * 0.55, z + 0.06, seat); }   // seat backs
+      OB.box(b, (B[0] + B[1]) / 2 + Wd * 0.22 - 0.16, yb + 0.02, B[3] - L * 0.2 - 0.03, (B[0] + B[1]) / 2 + Wd * 0.22 + 0.16, yb + 0.26, B[3] - L * 0.2, dark);   // the steering wheel
+      const fvb = new Float32Array(b.vb), fib = b.ib, keep = []; for (let i = 0; i < ib.length; i++) if (i < G.s || i >= G.s + G.n) keep.push(ib[i]);
+      const VB = new Float32Array(vb.length + fvb.length); VB.set(vb); VB.set(fvb, vb.length); const IB = new Uint32Array(keep.length + fib.length); IB.set(keep); for (let i = 0; i < fib.length; i++) IB[keep.length + i] = fib[i] + nv;
+      const groups = m.groups.filter((g2, i) => i !== gi).map(g2 => Object.assign({}, g2, { s: g2.s > G.s ? g2.s - G.n : g2.s })); for (const fg of b.groups) groups.push(Object.assign({}, fg, { s: fg.s + keep.length }));
+      const old = W.meshes[id]; const mesh = W.R.addMeshRaw(id + '_open', VB, IB, { groups, tris: IB.length / 3, bb: m.bb }, { icap: old.icap || 64 }); mesh.noShadow = old.noShadow; W.meshes[id] = mesh;
+      W.cabins[id] = { lo, hi, B, T, Wd, L, H }; } catch (e) { console.warn('cabin', id, e); } } }
+class Drivers {
+  constructor(g) { this.g = g; this.pool = []; this.used = new Map(); }
+  seatable(v) { const sp = v.spec; return v.alive && v.traffic && !v.player && !v.remote && !v.parked && !v.ac && v.driver !== null && sp && !sp.fly && !sp.boat && !sp.sub && (sp.wheels || []).length >= 4 && !DRV_SKIP.test(v.kind); }
+  look(rig, v) { const pick = a => a[Math.floor(Math.random() * a.length)];
+    const sk = hexrgb(pick(SKINS)).map(q => Math.round(q * 255)), pc = hexrgb(pick(PANTS)); rig.tintA = [...hexrgb(pick(SHIRTS)), 0]; rig.tintB = [pc[0], pc[1], pc[2], sk[0] * 65536 + sk[1] * 256 + sk[2]];
+    rig.show('hat', Math.random() < 0.15); rig.show('shades', Math.random() < 0.35); }
+  rigFor(v) { let d = this.used.get(v); if (d) return d; const W = this.g.W; d = this.pool.pop() || { rig: new RigInstance(W.rigTypes.human) }; this.look(d.rig, v);
+    d.t = Math.random() * 9; d.lookT = 0; d.lookY = 0; d.rage = 0; d.name = NAMES[Math.floor(Math.random() * NAMES.length)]; d.rig.snap(); this.used.set(v, d); return d; }
+  free(v) { const d = this.used.get(v); if (d) { this.used.delete(v); this.pool.push(d); } }
+  // the pose: seated, hands at ten and two turning with the wheel, head checking about; a fist when blocked
+  pose(d, v, dt) { const r = d.rig, sp = v.spec, g = this.g, p = g.player; r.resetTargets(); d.t += dt; const steer = clamp(v.steer || 0, -1, 1);
+    r.set('pelvis', 0, 0, 0); r.set('torso', -0.12 + Math.sin(d.t * 1.3) * 0.01, steer * 0.08, steer * 0.04);
+    for (const [sd, k] of [['l', 1], ['r', -1]]) { r.set('thigh_' + sd, -1.45, 0, 0.12 * k); r.set('shin_' + sd, 1.5, 0, 0); r.set('foot_' + sd, -0.15, 0, 0); }
+    const wl = -1.05 + steer * 0.35, wr = -1.05 - steer * 0.35; r.set('uarm_l', wl, 0, 0.22); r.set('uarm_r', wr, 0, -0.22); r.set('farm_l', -0.75 - steer * 0.25, 0, 0); r.set('farm_r', -0.75 + steer * 0.25, 0, 0);
+    d.lookT -= dt; if (d.lookT <= 0) { d.lookT = 1.2 + Math.random() * 3; const dp = Math.hypot(p.pos[0] - v.pos[0], p.pos[2] - v.pos[2]); if (dp < 14 && Math.random() < 0.6) { d.lookY = clamp(wrapAngle(Math.atan2(p.pos[0] - v.pos[0], p.pos[2] - v.pos[2]) - v.yaw), -1.2, 1.2); } else d.lookY = Math.random() < 0.5 ? 0 : (Math.random() - 0.5) * 1.6; }
+    d.hy = smooth(d.hy || 0, d.lookY + steer * 0.4, dt, 5); r.set('head', 0.05 + Math.sin(d.t * 2.1) * 0.02, d.hy, 0);
+    if (v.honkT > 1.2 && Math.abs(v.speed) < 3) { d.rage = 1.2; } if (d.rage > 0) { d.rage -= dt; r.set('uarm_r', -2.4, 0, -0.35); r.set('farm_r', -0.6 + Math.sin(d.t * 14) * 0.35, 0, 0); r.set('head', -0.1, 0.4, 0); }
+    if (v.driver && v.driver.scared > 0) { r.set('uarm_l', -2.3, 0, 0.5); r.set('uarm_r', -2.3, 0, -0.5); r.set('farm_l', -1.6, 0, 0); r.set('farm_r', -1.6, 0, 0); r.set('head', 0.2, 0, 0); }
+    r.pos = [v.pos[0], v.pos[1], v.pos[2]]; r.yaw = v.yaw; r.tilt = (v.slopeP || 0) + (v.pitch || 0); r.roll = (v.slopeR || 0) + (v.roll || 0);
+    const C = this.g.W.cabins && this.g.W.cabins[v.aid || (v.spec && v.spec.aid)], P = r.bone('pelvis') * 3, sc = 0.78; r.scale = sc;
+    const off = r.type.bones[P / 3].off;                                                       // where the hips sit when standing: the seat is measured from there
+    const want = C ? [(C.B[0] + C.B[1]) / 2 + C.Wd * 0.22, C.lo[1] - 0.24, C.B[3] - C.L * 0.52] : [sp.seatX ?? 0.35, sp.seatY - 0.35, (sp.seatZ || 0) + 0.02];
+    r.trans[P] = want[0] / sc - off[0]; r.trans[P + 1] = want[1] / sc - off[1]; r.trans[P + 2] = want[2] / sc - off[2]; r.update(dt, 10); }
+  update(dt) { const g = this.g, eye = g.cam.eye, near = new Set();
+    for (const v of g.vehicles.list) { if (!this.seatable(v)) continue; const d2 = (v.pos[0] - eye[0]) ** 2 + (v.pos[2] - eye[2]) ** 2; if (d2 > 90 * 90) continue; near.add(v); }
+    for (const v of [...this.used.keys()]) if (!near.has(v)) this.free(v);
+    let n = 0; for (const v of near) { if (n++ > 28) break; this.pose(this.rigFor(v), v, dt); } }
+  draw(R) { for (const [v, d] of this.used) if (v.alive && this.seatable(v)) d.rig.draw(R); }
+  // a driver gets out (carjacked or angry): a pedestrian appears at the driver's door
+  bail(v, mode) { const g = this.g, N = g.npcs, W = g.W, d = this.used.get(v); const s = v.spec.seatX ?? 0.35, side = (v.spec.wid || 0.9) + 0.6;
+    const x = v.pos[0] + Math.cos(v.yaw) * (s + side), z = v.pos[2] - Math.sin(v.yaw) * (s + side);
+    const n = new NPC(g, W.rigTypes.human, 'ped'); n.pos = [x, terrainH(x, z), z]; n.yaw = v.yaw + Math.PI / 2; n.name = d ? d.name : NAMES[Math.floor(Math.random() * NAMES.length)];
+    if (d) { n.rig.tintA = d.rig.tintA.slice(); n.rig.tintB = d.rig.tintB.slice(); } else this.look(n.rig, v); n.scale = 0.95; n.rig.scale = 0.95; n.stride = 0.6; n.swing = 0.7; n.slouch = 0.05; n.look = [0, 0]; n.loot = null; n.district = districtAt(x, z); n.phase = 0; n.t = 0; n.act = 'walk'; n.dir = 1; n.side = 1;
+    let best = null, bd = 1e9; for (const s2 of W.roadSegs || []) { const r2 = segInfo(x, z, s2[0], s2[1], s2[2], s2[3])[0]; if (r2 < bd) { bd = r2; best = s2; } } n.seg = best; n.side = 1; n.dir = 1; n.speed = 1.4; n.state = 'flee'; n.rig.snap(); N.peds.push(n); this.free(v);
+    if (mode === 'jacked') { n.threat = [...g.player.pos]; n.fleeT = 7; n.stun = 0.6; N.bubble(n, DRV_JACKED[Math.floor(Math.random() * DRV_JACKED.length)], 0.95); if (N.remember) N.remember(n, 1, 'carjack'); }
+    else { N.bubble(n, DRV_ANGRY[Math.floor(Math.random() * DRV_ANGRY.length)], 0.95); if (N.remember) { N.remember(n, 1, 'crash'); n.pers = 'brave'; n.recogCd = 0; n.alertT = 5; } v.traffic = false; v.parked = true; v.locked = false; v.driver = null; v.speed = 0; }
+    return n; }
+}
+(() => {
+  const hook = () => { if (typeof Vehicles === 'undefined' || typeof NPCs === 'undefined') return setTimeout(hook, 100); if (Vehicles.prototype._drv) return; Vehicles.prototype._drv = true;
+    const D = g => g.drivers || (g.drivers = new Drivers(g));
+    const vd = Vehicles.prototype.draw; Vehicles.prototype.draw = function (R, ...a) { const r = vd.call(this, R, ...a); try { D(this.g).draw(R); } catch (e) { } return r; };
+    const nu = NPCs.prototype.update; NPCs.prototype.update = function (dt, ...a) { const r = nu.call(this, dt, ...a); try { D(this.g).update(dt); } catch (e) { const k = 'drivers: ' + e.message; if (this.g.errs && !this.g.errs.has(k)) { this.g.errs.set(k, 1); console.warn(k, e.stack); } } return r; };
+    // carjacking: drag the driver out
+    const en = Vehicles.prototype.enter; Vehicles.prototype.enter = function (v) { const jack = v && v.traffic && !v.ac && !v.remote && D(this.g).seatable(v); const r = en.call(this, v); if (jack) try { D(this.g).bail(v, 'jacked'); } catch (e) { } return r; };
+    // a hard knock from the player's car: sometimes the driver gets out to have words
+    const VU = Vehicles.prototype.update; Vehicles.prototype.update = function (dt, ...a) { const r = VU.call(this, dt, ...a); const g = this.g, pv = g.player.vehicle;
+      if (pv) for (const v of this.list) { if (v === pv || !v.traffic || !(v.hitCd > v.t - 0.05) || v._rageChecked === v.hitCd) continue; v._rageChecked = v.hitCd; if (Math.random() < 0.35 && Math.abs(v.speed) < 6 && D(g).seatable(v)) try { D(g).bail(v, 'angry'); } catch (e) { } }
+      return r; };
+  }; hook(); })();
+
+</script>
+<script>
 // ============================================================================ main.js - bootstrap, input, camera, loop
 'use strict';
 
@@ -7976,6 +8355,7 @@ class Game {
     this.safe('grass', () => { if (this.grass) this.grass.update(dt); }); this.safe('unstuck', () => { if (this.unstuck) this.unstuck.update(dt, input); });
     this.guardPlayer();
     this.safe('cam', () => this.cam.update(dt, this.player, input, this.W, this.player.vehicle ? 'vehicle' : 'play'));
+    if (window.__camOv) { const o = window.__camOv(this); if (o) { this.cam.eye = o.eye; this.cam.target = o.target; } }          /* test harness: a fixed camera for close-ups */
     this.safe('ui', () => this.ui.update(dt, input));
     this.safeRender(dt);
   }
@@ -8078,6 +8458,91 @@ window.addEventListener('DOMContentLoaded', () => {
     document.getElementById('loader').innerHTML = '<div class="err">Could not start: ' + String(e.message || e).replace(/[<>&]/g, '') + '<br><small>' + (gl2 ? 'This computer has WebGL2 but ran out of graphics memory or hit a driver problem. Close other tabs and reload; the game will start on Low settings.' : 'Gran Theft Banana needs WebGL2. Try the latest Chrome, Edge or Firefox, and make sure hardware acceleration is on (Chrome: Settings → System → Use graphics acceleration when available). On school computers WebGL can be turned off by the administrator.') + '</small></div>';
     try { if (gl2) localStorage.setItem('ps-settings', JSON.stringify({ preset: 'low', v: SET_PRESETS.low })); } catch (q) { } console.error(e); }
 });
+
+</script>
+<script>
+// ============================================================================ touch.js - playing on a phone or tablet
+// Switches itself on for touch screens (or with the 👆 button). Left thumb: a joystick that appears where you touch it
+// (push to the rim to gallop / floor it). Right thumb: drag anywhere empty to look around. Buttons on the right change
+// with what you're doing: on foot (jump, hit, dash, swing, slide, use, aim, throw, car), driving or flying (brake/up,
+// down, boost, horn, exit), in photo mode (snap). The top row has pause, phone, map, online, chat, emotes and photo.
+// Everything is fed into the game's normal Input as if it were keys and mouse, so nothing else needs to know.
+'use strict';
+const TOUCH_BTNS = [
+  // id, label, small text, key / mouse, position from the bottom-right corner [x, y], radius, contexts, hold
+  ['jump', '⤒', 'JUMP', 'Space', [-86, -96], 46, 'foot'], ['hit', '✊', 'HIT', 'mouse:l', [-188, -62], 38, 'foot'], ['dash', '»', 'DASH', 'KeyQ', [-196, -164], 32, 'foot'],
+  ['swing', '⤴', 'SWING', 'KeyR', [-92, -206], 32, 'foot'], ['slide', '⤓', 'SLIDE', 'KeyC', [-284, -96], 30, 'foot'], ['use', 'E', 'USE', 'KeyE', [-290, -190], 30, 'foot', 1],
+  ['aim', '◎', 'AIM', 'mouse:r', [-388, -64], 30, 'foot', 'toggle'], ['throw', '🍌', 'THROW', 'KeyG', [-384, -160], 26, 'foot'], ['car', '🚗', 'CAR', 'KeyV', [-40, -300], 28, 'foot'],
+  ['brake', '⏸', 'BRAKE / UP', 'Space', [-86, -96], 46, 'veh', 1], ['down', '⤓', 'DOWN', 'KeyC', [-196, -60], 34, 'veh', 1], ['boost', '🔥', 'BOOST', 'ShiftLeft', [-196, -168], 34, 'veh', 1],
+  ['horn', '📯', 'HORN', 'KeyH', [-300, -90], 28, 'veh', 1], ['exit', '🚪', 'EXIT', 'KeyV', [-92, -214], 30, 'veh'], ['snap', '📸', 'SNAP', 'Enter', [-86, -96], 46, 'photo']];
+const TOUCH_TOP = [['pause', '☰', 'Escape'], ['phone', '📱', 'Tab'], ['map', '🗺', 'KeyM'], ['online', '🌐', 'KeyO'], ['chat', '💬', 'KeyT'], ['emote', '😀', 'KeyX'], ['photo', '📷', 'KeyP'], ['unstuck', '⟲', 'KeyU']];
+
+class TouchPad {
+  constructor() { this.on = false; this.ids = new Map(); this.stick = null; this.look = [0, 0]; this.aimOn = false;
+    this.auto = (matchMedia && matchMedia('(pointer: coarse)').matches) || 'ontouchstart' in window || navigator.maxTouchPoints > 1;
+    let pref = null; try { pref = localStorage.getItem('ps-touch'); } catch (e) { }
+    this.build(); this.set(pref ? pref === '1' : this.auto); }
+  build() { const st = document.createElement('style'); st.textContent = `
+#touchui { position: fixed; inset: 0; z-index: 40; pointer-events: none; display: none; touch-action: none; user-select: none; -webkit-user-select: none; font: 700 12px system-ui, sans-serif; color: #fff; }
+body.touch #touchui { display: block; } body.touch canvas { touch-action: none; }
+#touchui .tb { position: absolute; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ffffff40, #00000055); border: 2px solid #ffffff70; display: grid; place-items: center; pointer-events: auto; box-shadow: 0 2px 8px #0006; text-shadow: 0 1px 2px #000; }
+#touchui .tb b { font-size: 22px; line-height: 1; } #touchui .tb i { position: absolute; bottom: -15px; font-style: normal; font-size: 9px; opacity: .85; letter-spacing: .5px; white-space: nowrap; }
+#touchui .tb.down { background: radial-gradient(circle at 35% 30%, #ffd84a90, #b8860b90); border-color: #ffe27a; transform: scale(0.94); } #touchui .tb.lit { border-color: #ffd447; box-shadow: 0 0 12px #ffd447; }
+#touchui .top { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); display: flex; gap: 6px; pointer-events: auto; }
+#touchui .top span { width: 38px; height: 38px; border-radius: 12px; background: #000a; border: 1px solid #ffffff40; display: grid; place-items: center; font-size: 18px; }
+#touchui .stick { position: absolute; width: 130px; height: 130px; margin: -65px 0 0 -65px; border-radius: 50%; border: 2px solid #ffffff60; background: #00000030; display: none; }
+#touchui .knob { position: absolute; left: 50%; top: 50%; width: 56px; height: 56px; margin: -28px 0 0 -28px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff, #bbb); opacity: .85; }
+#touchui .hint { position: absolute; left: 18%; bottom: 22%; transform: translateX(-50%); opacity: .5; font-size: 11px; text-align: center; }
+#touchtoggle { position: fixed; right: 6px; bottom: 6px; z-index: 41; width: 26px; height: 26px; border-radius: 9px; background: #0008; color: #fff; display: grid; place-items: center; font-size: 15px; cursor: pointer; border: 1px solid #fff4; }
+#rotatehint { position: fixed; inset: 0; z-index: 90; background: #000d; color: #fff; display: none; place-items: center; text-align: center; font: 700 18px system-ui; padding: 30px; }
+@media (orientation: portrait) { body.touch.playing #rotatehint.show { display: grid; } }
+body:not(.playing) #touchui .top, body:not(.playing) #touchui .tb, body:not(.playing) #touchui .hint { display: none; }
+body.touch #mmwrap { left: 12px; bottom: 12px; width: 200px; opacity: .9; } body.touch #hint, body.touch #keyhint { display: none !important; }`;
+    document.head.appendChild(st);
+    const ui = this.ui = document.createElement('div'); ui.id = 'touchui'; document.body.appendChild(ui);
+    this.stickEl = document.createElement('div'); this.stickEl.className = 'stick'; this.knob = document.createElement('div'); this.knob.className = 'knob'; this.stickEl.appendChild(this.knob); ui.appendChild(this.stickEl);
+    const hint = document.createElement('div'); hint.className = 'hint'; hint.textContent = 'move here · look by dragging on the right'; ui.appendChild(hint); this.hint = hint;
+    this.btns = TOUCH_BTNS.map(([id, label, sub, key, pos, r, ctx, hold]) => { const e = document.createElement('div'); e.className = 'tb'; e.style.width = e.style.height = r * 2 + 'px'; e.style.right = (-pos[0] - r) + 'px'; e.style.bottom = (-pos[1] - r) + 'px';
+      const bl = document.createElement('b'); bl.textContent = label; const sm = document.createElement('i'); sm.textContent = sub; e.appendChild(bl); e.appendChild(sm); ui.appendChild(e); const B = { id, key, ctx, hold, el: e }; e.dataset.tb = id; return B; });
+    const top = document.createElement('div'); top.className = 'top'; for (const [id, label, key] of TOUCH_TOP) { const e = document.createElement('span'); e.textContent = label; e.dataset.top = key; e.title = id; top.appendChild(e); } ui.appendChild(top);
+    top.addEventListener('pointerdown', e => { const k = e.target.closest('[data-top]'); if (!k) return; e.preventDefault(); e.stopPropagation(); this.tap(k.dataset.top); });
+    const tg = document.createElement('div'); tg.id = 'touchtoggle'; tg.textContent = '👆'; tg.title = 'Touch controls on/off'; tg.addEventListener('click', () => this.set(!this.on, true)); document.body.appendChild(tg);
+    const rh = document.createElement('div'); rh.id = 'rotatehint'; rh.className = 'show'; rh.textContent = '🔄 Turn your phone sideways to play'; rh.addEventListener('click', () => rh.classList.remove('show')); document.body.appendChild(rh);
+    // all pointers: buttons, the stick (left 45% of the screen) and look (the rest)
+    addEventListener('pointerdown', e => this.down(e), { passive: false }); addEventListener('pointermove', e => this.move(e), { passive: false });
+    addEventListener('pointerup', e => this.up(e)); addEventListener('pointercancel', e => this.up(e));
+    addEventListener('touchmove', e => { if (this.on && this.game && this.game.mode !== 'title' && !e.target.closest('.ui, .scroll, #phonehs, input, textarea')) e.preventDefault(); }, { passive: false }); }
+  get game() { return window.game; }
+  set(on, saved) { this.on = on; document.body.classList.toggle('touch', on); if (saved) try { localStorage.setItem('ps-touch', on ? '1' : '0'); } catch (e) { } if (!on) this.releaseAll(); }
+  inp() { return this.game && this.game.input; }
+  key(code, down) { const I = this.inp(); if (!I) return; if (code.startsWith('mouse:')) { const b = code.slice(6); if (b === 'l') { if (down) { I.mouse.l = true; I.mouse.lp = true; } else { I.mouse.l = false; I.mouse.lr = true; } } else { if (down) { I.mouse.r = true; I.mouse.rp = true; } else I.mouse.r = false; } return; }
+    if (down) { I.keys[code] = true; I.pressed[code] = true; } else { I.keys[code] = false; I.released[code] = true; } }
+  tap(code) { this.key(code, true); setTimeout(() => this.key(code, false), 60); if (navigator.vibrate) try { navigator.vibrate(8); } catch (e) { } }
+  ctx() { const g = this.game; if (!g || !g.started) return 'none'; if (g.mode === 'photo') return 'photo'; if (g.mode !== 'play') return 'menu'; return g.player.vehicle ? 'veh' : 'foot'; }
+  down(e) { if (!this.on || e.pointerType === 'mouse') return; const g = this.game; if (!g) return; const tb = e.target.closest && e.target.closest('[data-tb]');
+    if (tb) { const B = this.btns.find(b => b.id === tb.dataset.tb); if (!B) return; e.preventDefault(); if (B.hold === 'toggle') { this.aimOn = !this.aimOn; this.key(B.key, this.aimOn); B.el.classList.toggle('lit', this.aimOn); return; }
+      this.ids.set(e.pointerId, { kind: 'btn', B }); B.el.classList.add('down'); this.key(B.key, true); if (navigator.vibrate) try { navigator.vibrate(6); } catch (er) { } return; }
+    const c = this.ctx(); if (c !== 'foot' && c !== 'veh' && c !== 'photo') return; if (e.target.closest && e.target.closest('.ui, #phonehs, #touchtoggle, button, input, a')) return;
+    if (e.target !== g.canvas && e.target !== this.ui && e.target.id !== 'touchui') { /* HUD bits with pointer-events: let it through to the game */ }
+    e.preventDefault(); if (e.clientX < innerWidth * 0.45 && !this.stick) { this.stick = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0 }; this.ids.set(e.pointerId, { kind: 'stick' }); this.stickEl.style.display = 'block'; this.stickEl.style.left = e.clientX + 'px'; this.stickEl.style.top = e.clientY + 'px'; this.knob.style.transform = ''; this.hint.style.display = 'none'; }
+    else this.ids.set(e.pointerId, { kind: 'look', x: e.clientX, y: e.clientY }); }
+  move(e) { const t = this.ids.get(e.pointerId); if (!t) return; e.preventDefault();
+    if (t.kind === 'stick') { const S = this.stick, R = 60; let dx = e.clientX - S.x, dy = e.clientY - S.y; const L = Math.hypot(dx, dy); if (L > R) { dx *= R / L; dy *= R / L; } S.dx = dx / R; S.dy = dy / R; this.knob.style.transform = `translate(${dx}px, ${dy}px)`; }
+    else if (t.kind === 'look') { const k = 2.2; this.look[0] += (e.clientX - t.x) * k; this.look[1] += (e.clientY - t.y) * k; t.x = e.clientX; t.y = e.clientY; } }
+  up(e) { const t = this.ids.get(e.pointerId); if (!t) return; this.ids.delete(e.pointerId);
+    if (t.kind === 'btn') { t.B.el.classList.remove('down'); this.key(t.B.key, false); } else if (t.kind === 'stick') { this.stick = null; this.stickEl.style.display = 'none'; } }
+  releaseAll() { for (const [, t] of this.ids) if (t.kind === 'btn') { t.B.el.classList.remove('down'); this.key(t.B.key, false); } this.ids.clear(); this.stick = null; if (this.stickEl) this.stickEl.style.display = 'none'; if (this.aimOn) { this.aimOn = false; this.key('mouse:r', false); } }
+  // merged into the frame's input: analog stick, look deltas, sprint at the rim; buttons shown for the context
+  apply(s) { if (!this.on) return; const c = this.ctx(); if (c !== this.lastCtx) { this.lastCtx = c; for (const B of this.btns) B.el.style.display = B.ctx === c ? '' : 'none'; if (c !== 'foot' && this.aimOn) { this.aimOn = false; this.key('mouse:r', false); this.btns.forEach(B => B.el.classList.remove('lit')); } }
+    const g = this.game; document.body.classList.toggle('playing', !!(g && g.started));
+    if (this.stick) { const S = this.stick, m = Math.hypot(S.dx, S.dy); if (m > 0.12) { const k = Math.min(1, (m - 0.12) / 0.8) / m; s.x = S.dx * k; s.z = -S.dy * k; if (m > 0.93) s.sprint = true; } }
+    s.mdx += this.look[0]; s.mdy += this.look[1]; this.look[0] = this.look[1] = 0; }
+}
+// install: wrap the game's input once it exists
+(() => { let pad = null; const hook = () => { if (typeof Input === 'undefined') return setTimeout(hook, 200); if (Input.prototype._touch) return; Input.prototype._touch = true; const fr = Input.prototype.frame;
+    Input.prototype.frame = function () { const s = fr.call(this); if (pad) try { pad.apply(s); } catch (e) { } return s; }; };
+  const start = () => { pad = window.touchPad = new TouchPad(); hook(); };
+  if (document.readyState === 'loading') addEventListener('DOMContentLoaded', start); else start(); })();
 
 </script>
 </body>

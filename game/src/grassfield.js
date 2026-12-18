@@ -34,7 +34,7 @@ class GrassField {
       if (at(gw, u, v) < 0.55) continue; const h = terrainH(x, z); if (h < W.waterLevelAt(x, z) + 0.3) continue;
       const i = Math.min(n - 2, Math.floor(u)), j = Math.min(n - 2, Math.floor(v)), sx = (gh[j * n + i + 1] - gh[j * n + i]) / cs, sz = (gh[(j + 1) * n + i] - gh[j * n + i]) / cs; if (sx * sx + sz * sz > 0.8) continue;
       if (typeof roadAt === 'function' && roadAt(x, z)[0] < 4.2) continue;
-      if (W.groundAt(x, z, h + 2.2, 0, this.tmp).y > h + 0.25) continue;
+      if (W.groundAt(x, z, h + 2.2, 0, this.tmp).y > h + 0.08) continue;          /* anything on top, even a 15 cm sidewalk */
       const k = _hh(iz * 3 + 1, ix * 5 + 2); list.push(M4.trs([x, h - 0.03, z], k * TAU * 9, 0.8 + k * 0.5)); ys += h; }
     for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(_hh(tx * 131 + i, tz * 71 - i) * (i + 1)); const t = list[i]; list[i] = list[j]; list[j] = t; }   // shuffled: drawing the first n thins it evenly
     return { list, cx: x0 + TS / 2, cz: z0 + TS / 2, cy: list.length ? ys / list.length : terrainH(x0 + TS / 2, z0 + TS / 2) }; }

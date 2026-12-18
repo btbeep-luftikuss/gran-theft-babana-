@@ -238,7 +238,8 @@ class NPCs {
   // procedural human animation. Rig conventions: -x swings an arm or thigh forward, +x on a shin bends the knee,
   // -x on a forearm bends the elbow, +x on the torso / head leans forward
   animHuman(n, dt, speed) { const r = n.rig; r.resetTargets(); const t = n.t; const stride = n.stride || 0.6;
-    n.phase += dt * Math.PI * 2 * Math.max(0.5, speed) / (speed > 2.5 ? 2.2 : 1.35) * 0.5;      // cadence follows pace (about 1.7 steps a second walking)
+    const G = this.gaitStyle(n), L = (speed > 2.6 ? 2.35 : 1.32 + Math.max(0, speed - 1.3) * 0.35) * G.len * (n.scale || 1);
+    n._pdt = dt; n.phase += dt * Math.PI * 2 * Math.max(0.45, speed) / L;      // one stride (two steps) per L metres: about 1.8 steps a second at a walk, 3 at a run
     const ph = n.phase; let tilt = 0, roll = 0, pelv = 0; const P = r.bone('pelvis') * 3 + 1, look = n.look || [0, 0];
     const head = (x, y) => r.set('head', x + look[1], y + look[0] * 0.8, 0), arms = (l, rr, fl, fr) => { r.set('uarm_l', l, 0, 0.14); r.set('uarm_r', rr, 0, -0.14); r.set('farm_l', fl, 0, 0); r.set('farm_r', fr, 0, 0); };
     const st = n.state;
@@ -261,17 +262,59 @@ class NPCs {
       else { arms(0.05, -0.55, -0.2, -1.6); if (Math.sin(t * 0.5) > 0.6) r.set('head', 0.5, 0, 0); }                         // checks a watch now and then
       head(Math.sin(t * 0.7) * 0.05, Math.sin(t * 0.33) * 0.6); r.set('torso', Math.sin(t * 1.5) * 0.015, 0, 0); r.set('thigh_r', -0.05, 0, -0.12); pelv = -0.01; }
     else if (st === 'dodge') { tilt = -0.25; arms(-1.6, -1.6, -0.6, -0.6); r.set('uarm_l', -1.6, 0, 0.6); r.set('uarm_r', -1.6, 0, -0.6); r.set('thigh_l', -0.7, 0, 0.2); r.set('shin_l', 0.9, 0, 0); r.set('head', -0.3, 0, 0); }
-    else if (speed > 0.3) { const run = speed > 2.5, amp = (run ? 1.05 : stride) * Math.min(1, 0.6 + speed * 0.25), f = Math.sin(ph), gph = Math.cos(ph), sw = (n.swing || 0.7) * (run ? 1.2 : 1);
-      r.set('thigh_l', -f * amp, 0, 0.04); r.set('thigh_r', f * amp, 0, -0.04); r.set('shin_l', Math.max(0, -gph) * amp * 1.3 + 0.08, 0, 0); r.set('shin_r', Math.max(0, gph) * amp * 1.3 + 0.08, 0, 0);
-      r.set('foot_l', Math.max(0, -gph) * 0.3, 0, 0); r.set('foot_r', Math.max(0, gph) * 0.3, 0, 0);
-      r.set('uarm_l', f * amp * sw, 0, 0.12); r.set('uarm_r', -f * amp * sw, 0, -0.12); r.set('farm_l', -0.35 - Math.max(0, -f) * 0.5 * sw - (run ? 0.9 : 0), 0, 0); r.set('farm_r', -0.35 - Math.max(0, f) * 0.5 * sw - (run ? 0.9 : 0), 0, 0);
-      tilt = (run ? 0.18 : 0.03) + (n.slouch || 0) * 0.5; r.set('torso', n.slouch || 0, -f * 0.1, f * 0.03); head(-tilt * 0.6 + (st === 'phone' ? 0.45 : 0), st === 'phone' ? 0 : Math.sin(t * 0.37) * 0.15);
-      pelv = Math.abs(gph) * (run ? 0.06 : 0.025) - 0.01; roll = f * 0.03;
-      if (st === 'phone') { r.set('uarm_r', -0.9, 0, -0.25); r.set('farm_r', -1.6, 0, 0); r.set('uarm_l', f * amp * 0.3, 0, 0.12); }
-      if (n.tool === 'pole' && n.kind !== 'ped') { r.set('uarm_r', -0.9, 0, -0.2); r.set('farm_r', -0.8, 0, 0); } if (n.tool === 'net') { r.set('uarm_r', -1.2, 0, -0.2); r.set('farm_r', -1.0, 0, 0); r.set('uarm_l', -1.0, 0, 0.5); r.set('farm_l', -1.4, 0, 0); } }
-    else { const b = Math.sin(t * 1.5) * 0.02; r.set('torso', b, 0, 0); head(Math.sin(t * 0.7) * 0.05, Math.sin(t * 0.4) * 0.3); arms(0.05, 0.05, -0.2, -0.2);
-      if (n.tool === 'pole') { r.set('uarm_r', -0.6, 0, -0.2); r.set('farm_r', -0.9, 0, 0); } }
+    else if (speed > 0.3) { this.gaitHuman(n, r, ph, speed, st, t, head); tilt = n._g.tilt; roll = n._g.roll; pelv = n._g.pelv; }
+    else { this.standHuman(n, r, t, head); pelv = n._g.pelv; roll = n._g.roll; }
     r.trans[P] = pelv; r.pos = [...n.pos]; r.yaw = n.yaw; r.tilt = smooth(r.tilt, tilt, dt, n.flying ? 30 : 8); r.roll = smooth(r.roll || 0, roll, dt, n.flying ? 30 : 8); r.update(dt); }
+  // ---------------------------------------------------------------- how a person walks
+  // Everyone gets a style: stride, arm swing, bounce, hip sway, posture, how far the feet turn out.
+  gaitStyle(n) { if (n._gs) return n._gs; const R = Math.random; n._g = { tilt: 0, roll: 0, pelv: 0 };
+    return (n._gs = { len: 0.92 + R() * 0.16, arm: (n.swing || 0.7) * (0.8 + R() * 0.5), bounce: 0.7 + R() * 0.6, hip: 0.4 + R() * 1.2, out: 0.04 + R() * 0.1, elbow: 0.15 + R() * 0.25, lean: R() * 0.05, shift: R() * 6.28, rest: R() < 0.5 ? 'l' : 'r', fidget: 4 + R() * 6 }); }
+  // A real walk cycle (left leg at phase ph, right at ph + pi): the hip swings further forward than back; the knee stays
+  // nearly straight through stance (a little give at heel strike) and folds about 60 degrees just after toe-off; the foot
+  // lands toes-up, rolls flat, then pushes off toes-down. The pelvis rises over the standing leg, turns with the swinging
+  // leg and drops on the swing side; the shoulders turn the other way and the head steadies itself against all of it.
+  // Running: longer reach, the heel kicks up high, arms pump bent at 90 degrees, a lean into the pace and into turns.
+  gaitHuman(n, r, ph, speed, st, t, head) { const G = this.gaitStyle(n), O = n._g, run = clamp((speed - 2.2) / 1.2, 0, 1), walk = 1 - run, sc = clamp(speed / 1.4, 0.55, 1.15);
+    const hipA = (0.34 * sc) * walk + 0.68 * run, hipB = 0.06 * walk + 0.12 * run;
+    const leg = (sd, p) => { const sn = Math.sin(p), cs = Math.cos(p);
+      const hip = hipA * sn + hipB;                                                                                // + = thigh forward
+      const swingK = Math.pow(Math.max(0, Math.cos(p + 0.55)), 1.4) * (0.95 * walk + 1.85 * run);                     // knee fold just after toe-off
+      const loadK = Math.pow(Math.max(0, Math.cos(p - 2.0)), 2) * (0.16 * walk + 0.4 * run);                         // give at heel strike / mid-stance
+      const knee = 0.06 + swingK + loadK;
+      const push = Math.pow(Math.max(0, Math.cos(p + 1.25)), 3) * (0.5 * walk + 0.7 * run), heel = Math.pow(Math.max(0, Math.cos(p - 1.45)), 4) * 0.22 * walk;
+      const k = sd === 'l' ? 1 : -1;
+      r.set('thigh_' + sd, -hip, k * G.out * 0.5, 0.04 * k); r.set('shin_' + sd, knee, 0, 0);
+      r.set('foot_' + sd, (hip - knee) * 0.92 + push - heel, 0, 0); return hip; };          /* sole kept level against hip + knee, then heel strike and push-off */
+    const hl = leg('l', ph), hr = leg('r', ph + Math.PI);
+    // pelvis: up over the standing leg (twice a stride), turning with the legs, dropping toward the swing side
+    const s1 = Math.sin(ph), c2 = Math.cos(ph * 2);
+    O.pelv = (walk * (0.022 * G.bounce * c2 - 0.012) + run * (-0.035 * c2 * G.bounce - 0.03)) * sc;
+    const pYaw = s1 * (0.09 * walk + 0.12 * run) * G.hip, pRoll = Math.cos(ph) * 0.045 * G.hip * walk;
+    r.set('pelvis', 0, pYaw, pRoll);
+    const lean = (0.035 + G.lean) * walk + 0.2 * run + (n.slouch || 0) * 0.5;
+    r.set('torso', (n.slouch || 0) + 0.02 * run * c2, -pYaw * 2.1, -pRoll * 0.8);
+    // arms: opposite to the legs, a beat behind them; the elbow bends more as the arm comes forward
+    const aA = (0.3 * walk * sc + 0.62 * run) * G.arm, el = G.elbow * walk + 1.45 * run;
+    for (const [sd, hip, k] of [['l', hl, 1], ['r', hr, -1]]) { const lag = Math.sin((sd === 'l' ? ph : ph + Math.PI) - 0.25);
+      const sw = -lag * aA; r.set('uarm_' + sd, sw, 0, (0.1 + 0.05 * run) * k); r.set('farm_' + sd, -el - Math.max(0, -sw) * (0.55 * walk + 0.35 * run), 0, 0); r.set('hand_' + sd, -0.1 - 0.15 * run, 0, 0); }
+    // lean into turns at a run; the head stays level and looks where it's going (or at the phone)
+    const turn = clamp(wrapAngle(n.yaw - (n._py ?? n.yaw)) / Math.max(1e-3, n._pdt || 0.016), -3, 3); n._py = n.yaw;
+    O.tilt = lean; O.roll = -turn * 0.05 * run;
+    head(-lean * 0.75 + (st === 'phone' ? 0.45 : 0) + c2 * 0.015 * walk, (st === 'phone' ? 0 : Math.sin(t * 0.37) * 0.12) + pYaw * 1.2);
+    if (st === 'phone') { r.set('uarm_r', -0.9, 0, -0.25); r.set('farm_r', -1.6, 0, 0); r.set('hand_r', -0.3, 0, 0); r.set('uarm_l', -Math.sin(ph) * aA * 0.5, 0, 0.12); }
+    if (n.tool === 'pole' && n.kind !== 'ped') { r.set('uarm_r', -0.9, 0, -0.2); r.set('farm_r', -0.8, 0, 0); }
+    if (n.tool === 'net') { r.set('uarm_r', -1.2, 0, -0.2); r.set('farm_r', -1.0, 0, 0); r.set('uarm_l', -1.0, 0, 0.5); r.set('farm_l', -1.4, 0, 0); } }
+  // Standing: nobody stands still. Weight sits on one leg with the other knee relaxed and swaps every few seconds,
+  // the hips sway a little, they breathe, and look about.
+  standHuman(n, r, t, head) { const G = this.gaitStyle(n), O = n._g; const per = G.fidget, w = Math.sin(t * Math.PI * 2 / (per * 2) + G.shift), side = w > 0 ? 1 : -1, k = Math.min(1, Math.abs(w) * 3);
+    const breath = Math.sin(t * 1.6 + G.shift) * 0.018;
+    r.set('pelvis', 0, side * 0.05 * k, side * 0.06 * k); O.roll = 0; O.pelv = -0.012 * k;
+    const relaxed = side > 0 ? 'r' : 'l', loaded = side > 0 ? 'l' : 'r';
+    r.set('thigh_' + relaxed, -0.12 * k, 0, 0); r.set('shin_' + relaxed, 0.28 * k, 0, 0); r.set('foot_' + relaxed, -0.12 * k, 0, 0); r.set('thigh_' + loaded, 0.02, 0, 0); r.set('shin_' + loaded, 0.03, 0, 0);
+    r.set('torso', breath - 0.01, -side * 0.04 * k, -side * 0.05 * k);
+    head(Math.sin(t * 0.7) * 0.04 + breath, Math.sin(t * 0.4 + G.shift) * 0.3);
+    r.set('uarm_l', 0.04 + breath * 0.5, 0, 0.1 + breath); r.set('uarm_r', 0.04 + breath * 0.5, 0, -0.1 - breath); r.set('farm_l', -0.22, 0, 0); r.set('farm_r', -0.22, 0, 0);
+    if (n.tool === 'pole') { r.set('uarm_r', -0.6, 0, -0.2); r.set('farm_r', -0.9, 0, 0); } }
   // ---------------------------------------------------------------- draw
   draw(R) { const W = this.g.W; const pp = this.g.player.pos; const P = this.g.player;
     if (P.netT > 0) { const M = M4.trs([pp[0], pp[1] + 0.9, pp[2]], P.anim.t * 2, 0.7); const Rm = M4.rotXYZ(Math.sin(P.anim.t * 20) * 0.1, 0, Math.cos(P.anim.t * 17) * 0.1); M4.mul(M, Rm, M); R.push(W.meshes.net, M, [1, 0.9, 0.3, 0.3]); }

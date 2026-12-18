@@ -20,7 +20,8 @@ function cityH(x, z) {
   if (x > 300) { const t = Math.min(1, (x - 300) / 105); h -= 1.8 * t * t * bz; }
   if (x > 405) h -= (x - 405) * 0.08 * bz;
   if (x > 60) { if (z > 482) h -= Math.min(6, (z - 482) * 3); if (x > 482 && z > 230) h -= Math.min(6, (x - 482) * 3) * (1 - bz); }
-  if (z > 250 && x < -100) { const t = Math.min(1, (z - 250) / 40) * Math.min(1, (-100 - x) / 25) * clamp((530 - z) / 25, 0, 1) * clamp((x + 530) / 25, 0, 1);
+  if (z > 230 && x < -80) { const wz = 9 * Math.sin(x * 0.043 + 1.7) + 5 * Math.sin(x * 0.11 + 0.4) + 3 * Math.sin(x * 0.31), wx = 8 * Math.sin(z * 0.05 + 0.6) + 4 * Math.sin(z * 0.13 + 2);          /* a ragged shore, not a rectangle */
+    const t = clamp((z - 250 + wz) / 40, 0, 1) * clamp((-100 - x + wx) / 25, 0, 1) * clamp((530 - z) / 25, 0, 1) * clamp((x + 530) / 25, 0, 1);
     h -= 1.2 * t; h += 0.5 * Math.sin(x * 0.05) * Math.cos(z * 0.07) * t; }
   const e = Math.max(Math.abs(x) - 540, -z - 540, z - 540); if (e > 0) h = cityEdgeH(x, z, h, e);          // the natural coast (bay.js)
   return h;
@@ -86,7 +87,9 @@ class World {
     this.waterTris = []; this.waterZones = [];
     if (typeof genOutdoors === 'function') genOutdoors(this);          // the wilds and the islands add their own assets and placements (outdoors.js)
     if (typeof buildRamps === 'function') buildRamps(this);          // roads up onto the highway bridges (ramps.js)
-    this.buildRoads(); this.buildGround(); this.buildStreetscape(); this.place(); this.buildWater(); if (this.afterPlace) this.afterPlace();
+    if (typeof shapeCity === 'function') shapeCity(this);            // fewer squares: a real park, promenades, looser street trees (cityshape.js)
+    if (typeof Reef === 'function') Reef.build(this);                // coral round Ruins Isle and Coconut Cay (reef.js)
+    this.buildRoads(); this.buildGround(); this.buildStreetscape(); this.place(); if (typeof openCabins === 'function') openCabins(this); this.buildWater(); if (this.afterPlace) this.afterPlace();
     if (typeof openRampJoins === 'function') openRampJoins(this);
   }
   // ---------------------------------------------------------------- ground: one splat-textured terrain mesh

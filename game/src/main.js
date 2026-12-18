@@ -140,6 +140,7 @@ class Game {
     this.safe('grass', () => { if (this.grass) this.grass.update(dt); }); this.safe('unstuck', () => { if (this.unstuck) this.unstuck.update(dt, input); });
     this.guardPlayer();
     this.safe('cam', () => this.cam.update(dt, this.player, input, this.W, this.player.vehicle ? 'vehicle' : 'play'));
+    if (window.__camOv) { const o = window.__camOv(this); if (o) { this.cam.eye = o.eye; this.cam.target = o.target; } }          /* test harness: a fixed camera for close-ups */
     this.safe('ui', () => this.ui.update(dt, input));
     this.safeRender(dt);
   }

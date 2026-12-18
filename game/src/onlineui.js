@@ -46,7 +46,7 @@ const CONTROLS = [
   ['Helicopters · hoverbike · blimp', [['Climb / descend', 'Space / C'], ['Fly forward / back', 'W / S · ↑ / ↓'], ['Turn', 'A / D · ← / →'], ['Boost', 'Shift'], ['Bail out (parachute up high)', 'V']]],
   ['Planes · jet · gyrocopter', [['Throttle up / down', 'W / S · ↑ / ↓'], ['Bank and turn', 'A / D · ← / →'], ['Pull up / dive', 'Space / C'], ['Afterburner (jet)', 'Shift'], ['Bail out', 'V']]],
   ['Balloon · submarines', [['Balloon burner / vent', 'Space / C'], ['Balloon drift and turn', 'W A S D · arrows'], ['Sub thrust / turn', 'W S / A D · arrows'], ['Sub rise / dive', 'Space / C']]],
-  ['Menus', [['Phone (arrows + Enter, Backspace = back)', 'Tab'], ['Cheats: dial a number', 'Tab → Dialer'], ['Map (click: waypoint)', 'M'], ['Photo mode', 'P'], ['Pause · settings · save', 'Esc'], ['Get unstuck', 'U'], ['Hide the HUD', 'H (on foot)']]],
+  ['Menus', [['Phone (arrows + Enter, Backspace = back)', 'Tab'], ['Cheats: dial a number', 'Tab → Dialer'], ['Touch screen: joystick left, drag right to look, buttons right', '👆 toggle'], ['Map (click: waypoint)', 'M'], ['Photo mode', 'P'], ['Pause · settings · save', 'Esc'], ['Get unstuck', 'U'], ['Hide the HUD', 'H (on foot)']]],
   ['Online', [['Online menu', 'O'], ['Chat (/me /roll /coin /c)', 'T'], ['Wave', 'Y'], ['Emotes and actions', 'X'], ['Ping a spot', 'Z'], ['Scoreboard', 'hold L'], ['Accept / decline an invite', 'J / K'], ['Ride in a friend\'s car', 'V next to it'], ['Free a captured friend', 'E next to them'], ['Stop watching a player', 'K']]],
 ];
 function showControls(open) { let el = document.getElementById('controls'); if (!open) { if (el) el.style.display = 'none'; return; }

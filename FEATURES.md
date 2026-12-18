@@ -112,3 +112,11 @@ the map and minimap, the phone (Journal tab), and the save file.
 - Animal Control teamwork: roles, interception, last-known-position search, radio calls, tackles, sidesteps, blocks.
 - Arrow keys, a controls menu, reworked rain, the highway junction joined up, sturdier walls for cars.
 
+## Animation, city, reef, drivers, touch (added later)
+
+- Realistic walk/run/idle cycles for people with per-person styles; the monkey looks at things, follows slopes, leans, lands with a spring, has a lagging tail and pants.
+- Banyan Park as one park with paths, a pond, hills and tree clumps; three pedestrian promenades; looser street trees; ragged mangrove shore; no grass through sidewalks.
+- Rainbow Reef and Coconut Cay Reef: procedural corals, fish schools, turtles, discovery reward.
+- Drivers in traffic cars with open cabins; carjacked drivers flee and remember you; road rage after crashes.
+- Touch controls with a floating joystick, drag-to-look and context buttons.
+

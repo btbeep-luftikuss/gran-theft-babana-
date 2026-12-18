@@ -289,7 +289,8 @@ class Player {
     // breathing + blink + look
     a.blink -= dt; if (a.blink < -0.15) a.blink = 2 + Math.random() * 3;
     const blink = a.blink < 0 ? 0.1 : 1; r.bscale[r.bone('eye_l') * 3 + 1] = blink; r.bscale[r.bone('eye_r') * 3 + 1] = blink;
-    a.lookT -= dt; if (a.lookT < 0) { a.lookT = 1 + Math.random() * 2.5; a.look = [(Math.random() - 0.5) * 0.6, (Math.random() - 0.5) * 0.3]; }
+    a.lookT -= dt; if (a.lookT < 0) { a.lookT = 1 + Math.random() * 2.5; a.rlook = [(Math.random() - 0.5) * 0.6, (Math.random() - 0.5) * 0.3]; }
+    const gz = this.gazeTarget(dt), want = gz ? gz : (a.rlook || [0, 0]); a.look = a.look || [0, 0]; a.look[0] = smooth(a.look[0], want[0], dt, gz ? 7 : 4); a.look[1] = smooth(a.look[1], want[1], dt, gz ? 7 : 4);
     const breath = Math.sin(t * 2.2) * 0.02;
     // expression: brows
     let browY = 0, browL = 0, browR = 0, jaw = 0;
@@ -298,8 +299,8 @@ class Player {
     else { browY = -0.12; browL = 0.12; browR = -0.05; }                                          // cocky
     if (a.talkT > 0) { a.talkT -= dt; jaw = 0.25 + Math.abs(Math.sin(t * 18)) * 0.35; }
     r.set('brow_l', browY, 0, browL); r.set('brow_r', browY, 0, browR); r.set('jaw', jaw, 0, 0);
-    r.set('eye_l', a.look[1], a.look[0], 0); r.set('eye_r', a.look[1], a.look[0], 0);
-    let tiltX = 0, roll = 0, pelvY = 0, pelvZ = 0, headX = a.look[1] * 0.5, headY = a.look[0] * 0.5;
+    const ex = clamp(a.look[1] * 0.45, -0.3, 0.3), ey = clamp(a.look[0] * 0.4, -0.42, 0.42); r.set('eye_l', ex, ey, 0); r.set('eye_r', ex, ey, 0);
+    let tiltX = 0, roll = 0, pelvY = 0, pelvZ = 0, headX = a.look[1] * 0.6, headY = clamp(a.look[0] * 0.75, -0.95, 0.95);
     const tailWag = (amp, f) => { for (let i = 1; i <= 4; i++) r.set('tail' + i, Math.sin(t * f + i * 0.9) * amp * 0.3 + (i === 1 ? -0.3 : 0.2), 0, Math.sin(t * f * 0.7 + i * 0.6) * amp); };
     const legs = (amp, k) => { const f = Math.sin(ph), g = Math.cos(ph);
       r.set('thigh_l', -f * amp, 0, 0.05); r.set('thigh_r', f * amp, 0, -0.05);
@@ -378,6 +379,22 @@ class Player {
     // vault: hands planted on the obstacle, legs tucked through
     if (this.vaultT > 0 && !this.vehicle) { const k = 1 - this.vaultT / 0.42; tiltX = 0.9 - k * 0.8; r.set('uarm_l', -1.2 - k, 0, 0.25); r.set('uarm_r', -1.2 - k, 0, -0.25); r.set('farm_l', -0.2, 0, 0); r.set('farm_r', -0.2, 0, 0);
       r.set('thigh_l', -1.6, 0, 0.2); r.set('thigh_r', -1.5, 0, -0.2); r.set('shin_l', 1.9, 0, 0); r.set('shin_r', 1.9, 0, 0); r.set('head', -0.8, 0, 0); }
+    // body dynamics on foot: follow the slope, lean with acceleration, dip and bounce back on landing, pant when tired
+    if (!this.vehicle) { const ground = s === 'ground' && this.onGround && !this.mantle;
+      a.acc = smooth(a.acc || 0, (sp - (a.psp ?? sp)) / Math.max(dt, 1e-3), dt, 6); a.psp = sp;
+      if (ground && sp > 0.3 && this.pos[1] - terrainH(this.pos[0], this.pos[2]) < 0.3) { const fx = Math.sin(this.yaw), fz = Math.cos(this.yaw);
+        const hF = terrainH(this.pos[0] + fx * 0.4, this.pos[2] + fz * 0.4), hB = terrainH(this.pos[0] - fx * 0.4, this.pos[2] - fz * 0.4); a.slope = smooth(a.slope || 0, clamp(Math.atan2(hF - hB, 0.8), -0.6, 0.6), dt, 8); }
+      else a.slope = smooth(a.slope || 0, 0, dt, 6);
+      if (ground) { tiltX += -a.slope * 0.8 + clamp(a.acc * 0.03, -0.2, 0.2); headX += a.slope * 0.5; }
+      if (this.onGround && !a.wasGround && (a.pvy || 0) < -4.5) { a.lv = (a.lv || 0) + clamp(a.pvy * 0.045, -1.2, 0); this.game.cam.shake = Math.max(this.game.cam.shake, clamp(-a.pvy * 0.012, 0, 0.25)); }
+      a.wasGround = this.onGround; a.pvy = this.vel[1];
+      a.lx = (a.lx || 0) + (a.lv || 0) * dt; a.lv = (a.lv || 0) + (-140 * a.lx - 13 * (a.lv || 0)) * dt; if (Math.abs(a.lx) < 1e-4 && Math.abs(a.lv) < 1e-3) { a.lx = 0; a.lv = 0; }
+      pelvY += a.lx; tiltX += -a.lx * 1.8; headX += a.lx * 1.2;
+      if (this.stamina < 45 && !this.melee) { const k = (45 - this.stamina) / 45, pf = t * (7 + k * 4); r.set('jaw', Math.max(jaw, 0.15 + k * 0.25 + Math.sin(pf) * 0.1), 0, 0); r.add('torso', Math.sin(pf) * 0.03 * k, 0, 0); } }
+    // the tail lags behind: it swings out of turns and lifts when falling (a damped spring per axis)
+    { const tt = [clamp(-(this.turnRate || 0) * Math.min(sp, 10) * 0.045, -0.75, 0.75), clamp((this.onGround ? -a.acc * 0.02 : -this.vel[1] * 0.06), -0.6, 0.6)];
+      a.ts = a.ts || [0, 0, 0, 0]; for (let k = 0; k < 2; k++) { a.ts[k] += a.ts[k + 2] * dt; a.ts[k + 2] += ((tt[k] - a.ts[k]) * 45 - a.ts[k + 2] * 7) * dt; }
+      if (!this.vehicle) for (let i = 1; i <= 4; i++) r.add('tail' + i, a.ts[1] * (0.12 + i * 0.06), 0, a.ts[0] * (0.1 + i * 0.07)); }
     // lean into turns when running
     if (s === 'ground' && this.onGround && sp > 3 && !this.vehicle) roll += clamp(-(this.turnRate || 0) * sp * 0.012, -0.32, 0.32);
     // apply root (a landing roll spins the whole body once, unsmoothed)
@@ -391,6 +408,18 @@ class Player {
     this.posture = smooth(this.posture || 0, (s === 'ground' || s === 'slide') && this.onGround && !this.held && !this.aiming && !this.melee && !this.vehicle ? 1 : 0, dt, 4);
     if (r.furInfo) { r.furInfo.vel[0] = this.vel[0]; r.furInfo.vel[1] = this.vel[1]; r.furInfo.vel[2] = this.vel[2]; }
   }
+  // what the monkey looks at: Animal Control first, then a car coming at it, another player, a person close in front.
+  // Returns [yaw, pitch] relative to the body, or null to let the eyes wander.
+  gazeTarget(dt) { const a = this.anim, g = this.game; a.gzT = (a.gzT || 0) - dt;
+    if (a.gzT <= 0) { a.gzT = 0.35; a.gz = null; if (!this.vehicle && !(this.melee) && !this.aiming) { const P = this.pos; let best = null, bs = 0;
+      const cand = (pos, h, score) => { const dx = pos[0] - P[0], dz = pos[2] - P[2], d = Math.hypot(dx, dz); if (d < 0.6) return; const rel = wrapAngle(Math.atan2(dx, dz) - this.yaw); if (Math.abs(rel) > 2.0) return; const sc = score / (1 + d * 0.15) * (Math.abs(rel) < 1.2 ? 1 : 0.6); if (sc > bs) { bs = sc; best = [pos[0], pos[1] + h, pos[2]]; } };
+      const N = g.npcs; for (const o of N.ac) if (o.alive && o.dist(P) < 20) cand(o.pos, 1.6, 5);
+      for (const v of N.cars || []) { const sp = Math.hypot(v.vel[0], v.vel[1] || 0); if (sp > 5 && Math.hypot(v.pos[0] - P[0], v.pos[2] - P[2]) < 14) cand(v.pos, 0.8, 3.2); }
+      if (g.online) for (const r of g.online.remotes.values()) if (r.p && r.p.pos && Math.hypot(r.p.pos[0] - P[0], r.p.pos[2] - P[2]) < 10) cand(r.p.pos, 0.5, 2.5);
+      for (const n of N.peds) if (n.alive && n.dist(P) < 6.5) cand(n.pos, n.state === 'knocked' ? 0.2 : 1.55, n.state === 'flee' || n.state === 'chase' ? 2.4 : 1.2);
+      a.gz = best; } }
+    if (!a.gz) return null; const P = this.pos, dx = a.gz[0] - P[0], dz = a.gz[2] - P[2], d = Math.hypot(dx, dz);
+    return [clamp(wrapAngle(Math.atan2(dx, dz) - this.yaw), -1.3, 1.3), clamp(-Math.atan2(a.gz[1] - (P[1] + 0.55), d), -0.6, 0.5)]; }
   stepSound(a, vol) { const n = Math.floor(a.phase / Math.PI); if (n !== a.lastStep) { a.lastStep = n; this.game.audio.play('step', vol); if (this.speed > 9) this.fx.push({ kind: 'step', t: 0 }); } }
   // on all fours. Primates walk with a diagonal sequence (hind left, fore right, hind right, fore left) and break into a
   // bound at speed (hinds together, fores together, the back flexing and extending, a moment in the air every stride).

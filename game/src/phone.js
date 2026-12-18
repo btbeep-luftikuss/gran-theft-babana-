@@ -30,6 +30,7 @@ const PHONE_TIPS = [
   ['Banana Cabs', 'Set a waypoint (M, click), then call us: we drop you right there. Not if you\'re wanted though.'],
   ['Gorilla Air', 'Need a chopper? We fly one to you for $600. Call 555-0133.'],
   ['Captain Coco', 'Boats and subs delivered to the nearest water. 555-0166. Arrr.'],
+  ['Captain Coco', 'Ever seen Rainbow Reef? Coral all round Ruins Isle, fish, turtles. Take a sub down. Quick GPS has it.'],
   ['Port Mango Tourism', 'Ziplines (⇘), stunt jumps (⤴) and viewpoints (◆) are all over the island. Trackify finds the closest.'],
   ['Bongo', 'Bar\'s open late. Call me after dark for a party (fireworks!).'],
   ['Unknown number', 'I know what you did. ...wait, wrong monkey. Sorry.'],
@@ -174,7 +175,7 @@ class Phone {
         const L = this.cfg.msgs.map((m, i) => [m, i]).reverse(); for (const [m, i] of L) R.push({ i: m.from === 'Mom' ? '👩' : '💬', t: m.from, s: m.body.slice(0, 44) + (m.body.length > 44 ? '…' : ''), unread: !m.read, act: () => { m.read = true; this.go('messages', i); } });
         if (L.length) R.push({ i: '🧹', t: 'Mark all read', act: () => this.cfg.msgs.forEach(m => m.read = true) }); break; }
       case 'gps': { const P = p.pos, near = (pts, lab, ic) => { let b = null, bd = 1e9; for (const q of pts) { const d = Math.hypot(q.x - P[0], q.z - P[2]); if (d < bd) { bd = d; b = q; } } if (b) R.push({ i: ic, t: lab, s: (b.title || b.name || '') + '', r: this.dist(bd), act: () => this.setWp(b.x, b.z, lab) }); };
-        const pts = k => g.W.points.filter(q => q.type === k); near(pts('bank'), 'Nearest bank', '🏦'); near(pts('shop'), 'Nearest shop', '🏪'); near(pts('market'), 'Nearest fence', '🦝'); near(pts('laundromat'), 'Laundromat', '🧺');
+        const pts = k => g.W.points.filter(q => q.type === k); near(pts('bank'), 'Nearest bank', '🏦'); near(pts('shop'), 'Nearest shop', '🏪'); near(pts('market'), 'Nearest fence', '🦝'); near(pts('laundromat'), 'Laundromat', '🧺'); near(pts('reef'), 'Coral reef', '🐠'); near(pts('park'), 'Park or promenade', '🌳');
         near(S.bases.filter(b => b.owned).length ? S.bases.filter(b => b.owned) : S.bases, 'Nearest hideout', '⌂'); near([this.garage()].filter(Boolean), 'Gus\'s Garage', '🔧');
         if (typeof AIRFIELD !== 'undefined') near([{ x: AIRFIELD.x, z: AIRFIELD.z, name: 'Port Mango Airfield' }], 'Airfield', '✈'); if (F && F.groomer) near([F.groomer], 'Groomer', '✂');
         const m = g.missions.active; if (m && m.marker) R.push({ i: '★', t: 'Current job', s: m.title, act: () => this.setWp(m.marker[0], m.marker[1], m.title) });

@@ -55,6 +55,27 @@ type the same code. Friends need the game shared with them first (Share button o
 - Online play only works in the claude.ai version. Here on GitHub Pages, or opened as a plain file, the game plays
   solo and the online menu says so.
 
+## Animation, a less square city, a coral reef, drivers and touch controls
+
+**Animation.**
+- *People:* they walk with a proper gait cycle: about 1.8 steps a second instead of a slow lunge, the hip swinging further forward than back, the knee folding after toe-off, the foot landing heel first and pushing off, the pelvis rising and turning, the shoulders counter-rotating, and the arms swinging a beat behind. Runners lean in and pump their arms at 90 degrees. Everyone walks a bit differently (stride, bounce, hip sway, arm swing, posture). Standing people shift their weight from leg to leg and breathe.
+- *The monkey:* it looks at things: Animal Control first, then cars coming at it, other players and people nearby (eyes lead, the head follows). It tilts with hills, leans when it speeds up or brakes, dips and springs back on landing, swings its tail out of turns and lifts it when falling, and pants when it's out of stamina.
+
+**A city that isn't one big square.**
+- Banyan Park lost the four streets that cut it into nine blocks. It's now one park with winding gravel paths, a pond with an uneven shore, reeds and lily pads, low hills and trees in clumps.
+- Three streets became pedestrian promenades: Neon Walk, the Midtown Greenway and Palm Walk.
+- Street trees no longer stand in perfect rows, the mangrove shore is ragged, and grass no longer grows through sidewalks.
+
+**Coral reef.** Rainbow Reef rings Ruins Isle, and a smaller reef sits off Coconut Cay. They have brain coral, staghorn, table coral, lacy sea fans, tube sponges, swaying anemones and sea grass, starfish, schools of fish that scatter when you swim or drive a sub through them, and sea turtles. Discovering a reef pays $150. Quick GPS on the phone finds it, and Captain Coco brings a sub.
+
+**People driving the traffic.** Cars now have their windows down, and someone is at the wheel, steering, looking around, and waving a fist when stuck. Carjack a car and the driver is dragged out, runs off, and remembers you. Hit a car hard and the driver may get out to have words, leaving the car where it stopped.
+
+**Touch controls.** These turn on by themselves on phones and tablets (👆 bottom-right toggles them).
+- Left thumb: a floating joystick (push to the rim to gallop or floor it).
+- Right thumb: drag to look.
+- Buttons change with what you're doing: on foot (jump, hit, dash, swing, slide, use, aim, throw, car), driving or flying (brake/up, down, boost, horn, exit), and photo mode (snap).
+- A top row has pause, phone, map, online, chat, emotes, photo and unstuck.
+
 ## The phone, Online+, smarter people, rain and the highway junction
 
 **Phone (Tab).** A handset slides up in the corner and the game keeps running: WASD still moves you, the arrow keys,
