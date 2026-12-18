@@ -120,3 +120,20 @@ the map and minimap, the phone (Journal tab), and the save file.
 - Drivers in traffic cars with open cabins; carjacked drivers flee and remember you; road rage after crashes.
 - Touch controls with a floating joystick, drag-to-look and context buttons.
 
+## Update: the outer islands, cabs, Bananagram, jail and court
+- Nine new islands (the map is about three times bigger), including two neighborhoods. Coconut Grove and Palm
+  Heights have streets, about 200 enterable houses and mansions, pools, parked cars, harbors with boat rentals, a
+  plaza and a lookout. The others are a jungle island with an explorer's camp, a volcano with a lava crater, a
+  resort, Turtle Island, an atoll and a lighthouse point.
+- An endless ocean with zones of rocks, seaweed, kelp and coral, and with fish, jellyfish, turtles, rays, sharks,
+  dolphins and whales.
+- Banana Cabs: pick a destination, the cab drives you there, with a Skip button.
+- Bananagram: a selfie camera, posting, likes, comments, followers, sponsors, strangers posting about your crimes,
+  and online posts.
+- Jail with bail, serving time or a dig-out, and an optional court with hireable lawyers and multiple-choice
+  questions.
+- Calmer Animal Control: slower wanted-level ramp, no drone darts, and no capture underwater.
+- About twice the traffic and more buses, controllable drifts, and riding on bus and car roofs.
+- Easier phone access (N, backquote, an on-screen button, the pause menu).
+- Online play on GitHub Pages through PeerJS.
+- No more vape store; the building-exit bug is fixed; vehicles collide properly.

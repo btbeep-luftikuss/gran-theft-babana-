@@ -17,6 +17,14 @@
   body.title #hud, body.title #toasts, body.title #center, body.title #sub, body.title #mmwrap, body.title #prompt, body.title #style, body.title #area, body.title #netchat, body.title #nethud, body.title #netlabels { display: none !important; }
   :root { --disp: 'Bebas Neue', Impact, 'Arial Narrow', 'Helvetica Neue', sans-serif; --txt: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif; }
   html, body { font-family: var(--txt); }
+  #phonebtn { position: absolute; left: 308px; bottom: 30px; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 7px 9px 6px; border-radius: 12px; background: rgba(10,14,22,.72); border: 1px solid rgba(255,255,255,.16); color: #fff; font: 600 13px/1 system-ui, sans-serif; cursor: pointer; z-index: 6; user-select: none; }
+  #phonebtn span { font-size: 20px; } #phonebtn i { font-style: normal; opacity: .55; font-size: 11px; } #phonebtn:hover { background: rgba(40,60,90,.85); }
+  body.invehicle #phonebtn { bottom: 100px; }
+  body.title #phonebtn, body.photo #phonebtn, body.touch #phonebtn, body.paused #phonebtn { display: none; }
+  #cabbar { position: absolute; left: 50%; bottom: 96px; transform: translateX(-50%); display: none; min-width: 360px; max-width: 90vw; padding: 10px 14px; border-radius: 14px; background: rgba(12,14,20,.84); border: 2px solid #f4b400; color: #fff; font: 13px/1.35 system-ui, sans-serif; text-align: center; z-index: 7; }
+  #cabbar.on { display: block; } #cabbar .cb-t { font-weight: 800; letter-spacing: .04em; color: #ffd447; } #cabbar .cb-s { opacity: .85; margin: 3px 0 8px; }
+  #cabbar .cb-b { display: flex; gap: 8px; justify-content: center; } #cabbar .btn { cursor: pointer; padding: 6px 14px; border-radius: 9px; background: #f4b400; color: #1a1300; font-weight: 800; } #cabbar .cb-x { background: #39404d; color: #fff; } #cabbar small { opacity: .6; font-weight: 600; }
+  body.title #cabbar, body.photo #cabbar { display: none !important; }
   #hud { right: 30px; top: 22px; text-align: right; text-shadow: 0 0 3px #000, 0 2px 3px #000; }
   #hud .cash { font: 400 46px/1 var(--disp); color: #8ef0a2; letter-spacing: .03em; -webkit-text-stroke: 1px #0a2a12; }
   #hud .paws { font-size: 22px; margin: 4px 0 2px; letter-spacing: 2px; } #hud .paws .dim { opacity: .22; filter: grayscale(1); }
@@ -145,7 +153,7 @@
 <div id="mmwrap"><canvas id="minimap" width="540" height="330"></canvas><div id="bars"></div></div><div id="compass" class="ui"></div><div id="area"></div>
 <div id="phone" class="ui" style="display:none"></div>
 <div id="map" class="ui" style="display:none"><canvas></canvas><div class="maplegend"></div><div class="mapkey"></div><div class="mapbtns"><button data-z="in" title="Zoom in">+</button><button data-z="out" title="Zoom out">−</button><button data-z="me">◎ Me</button><button data-z="wp">⚑ Waypoint</button></div></div>
-<div id="photo" class="ui" style="display:none"><b>PHOTO MODE</b> · WASD/Shift fly · Space/C up/down · mouse look · <b>Enter</b> saves a PNG · 1-5 filters · P closes</div>
+<div id="photo" class="ui" style="display:none"><b>PHOTO MODE</b> · WASD/Shift fly · Space/C up/down · mouse look · <b>Enter</b> saves a PNG · <b>F</b> selfie · <b>B</b> post to Bananagram · E pose · 1-5 filters · P closes</div>
 <div id="pause" class="ui" style="display:none"></div>
 <div id="online" class="ui" style="display:none"><div class="nethead"><b>ONLINE PLAY</b><span class="netshare"><claude-people></claude-people><claude-share></claude-share></span></div><div class="netbody"></div></div>
 <div id="photobox" class="ui" style="display:none"></div>
@@ -1529,7 +1537,7 @@ class World {
     if (typeof buildRamps === 'function') buildRamps(this);          // roads up onto the highway bridges (ramps.js)
     if (typeof shapeCity === 'function') shapeCity(this);            // fewer squares: a real park, promenades, looser street trees (cityshape.js)
     if (typeof Reef === 'function') Reef.build(this);                // coral round Ruins Isle and Coconut Cay (reef.js)
-    this.buildRoads(); this.buildGround(); this.buildStreetscape(); this.place(); if (typeof openCabins === 'function') openCabins(this); this.buildWater(); if (this.afterPlace) this.afterPlace();
+    this.buildRoads(); this.buildGround(); this.buildStreetscape(); this.place(); if (typeof openCabins === 'function') openCabins(this); if (typeof oceanWorld === 'function') { oceanWorld(this); oceanHooks(); } this.buildWater(); if (this.afterPlace) this.afterPlace();
     if (typeof openRampJoins === 'function') openRampJoins(this);
   }
   // ---------------------------------------------------------------- ground: one splat-textured terrain mesh
@@ -1545,15 +1553,15 @@ class World {
     // islands get their whole shelf (out to 1.9 radii) so there's no square of shallow water round them; nothing overlaps the city's square
     const clipSq = (r) => { const [x0, x1, z0, z1] = r; if (x1 <= -E || x0 >= E || z1 <= -E || z0 >= E) return r; const o = [[E - x0, 0], [x1 + E, 1], [E - z0, 2], [z1 + E, 3]].sort((a, b) => a[0] - b[0])[0];
       const q = [...r]; if (o[1] === 0) q[0] = E; else if (o[1] === 1) q[1] = -E; else if (o[1] === 2) q[2] = E; else q[3] = -E; return q[1] - q[0] > 8 && q[3] - q[2] > 8 ? q : null; };
-    const outer = [[-1780, -E, -720, 720, 5, 6], [-820, 260, E, 1390, 6, 4], ...ISLANDS.map(I => clipSq([I.x - I.rx * 1.9, I.x + I.rx * 1.9, I.z - I.rz * 1.9, I.z + I.rz * 1.9, 1, 1]))].filter(Boolean);
-    let n = 0; for (const [x0, x1, z0, z1, nx, nz] of outer) { const sx = (x1 - x0) / nx, sz = (z1 - z0) / nz;
+    const outer = [[-1780, -E, -720, 720, 5, 6], [-820, 260, E, 1390, 6, 4], ...ISLANDS.map(I => { const R = I.rx > 150 ? 1.4 : 1.9; return clipSq([I.x - I.rx * R, I.x + I.rx * R, I.z - I.rz * R, I.z + I.rz * R, Math.max(1, Math.ceil(I.rx * R / 150)), Math.max(1, Math.ceil(I.rz * R / 150)), I.cell || 6]); })].filter(Boolean);
+    let n = 0; for (const [x0, x1, z0, z1, nx, nz, cs0] of outer) { const cs = cs0 || 6; const sx = (x1 - x0) / nx, sz = (z1 - z0) / nz;
       for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const a = x0 + i * sx, c = z0 + j * sz; let hmin = 1e9, hmax = -1e9;
         for (let q = 0; q <= 10; q++) for (let r = 0; r <= 10; r++) { const h = terrainH(a + sx * q / 10, c + sz * r / 10); hmin = Math.min(hmin, h); hmax = Math.max(hmax, h); }
         if (hmax < this.seaY - 1.5) continue;                                                     // all under water
-        const cx = Math.max(8, Math.round(sx / 6)), cz = Math.max(8, Math.round(sz / 6));
+        const cx = Math.max(8, Math.round(sx / cs)), cz = Math.max(8, Math.round(sz / cs));
         const b = new MeshBuilder(); b.group('terrain', { flags: 4, rough: 0.92 }); b.gridSplat(a, c, a + sx, c + sz, cx, cz, terrainH, splatAt);
         const m = b.build(this.R, '_groundO' + (n++), { icap: 1 }); m.noShadow = true;
-        this.groundChunks.push({ mesh: m, x: a + sx / 2, y: (hmin + hmax) / 2, z: c + sz / 2, r: Math.hypot(sx / 2, sz / 2, (hmax - hmin) / 2) }); } }
+        this.groundChunks.push({ mesh: m, x: a + sx / 2, y: (hmin + hmax) / 2, z: c + sz / 2, r: Math.hypot(sx / 2, sz / 2, (hmax - hmin) / 2) }); (this.groundRects || (this.groundRects = [])).push([a, a + sx, c, c + sz]); } }
     this.groundMesh = this.groundChunks[0].mesh;
   }
   // ---------------------------------------------------------------- roads: asphalt segments between junctions + junction squares
@@ -1835,7 +1843,7 @@ class Player {
     // dash (overrides velocity)
     if (this.dashT > 0) { this.dashT -= dt; const s = 24 * (this.dashT > 0.08 ? 1 : this.dashT / 0.08 + 0.4); this.vel[0] = this.dashDir[0] * s; this.vel[2] = this.dashDir[2] * s; if (!this.onGround) this.vel[1] = Math.max(this.vel[1], -1); }
     // world bounds
-    this.pos[0] = clamp(this.pos[0], -1790, 1530); this.pos[2] = clamp(this.pos[2], -1540, 1330);
+    this.pos[0] = clamp(this.pos[0], -OCEAN_LIM, OCEAN_LIM); this.pos[2] = clamp(this.pos[2], -OCEAN_LIM, OCEAN_LIM);          /* the sea goes on (ocean.js) */
     if (this.pos[1] < -8) { this.pos[1] = terrainH(this.pos[0], this.pos[2]) + 1; this.vel = [0, 0, 0]; }
     this.animate(dt, input);
     this.prevState = this.state;
@@ -2402,6 +2410,7 @@ class UI {
       case 'resume': this.closeAll(); break;
       case 'unstuck': this.closeAll(); if (g.unstuck) g.unstuck.go(); break;
       case 'online_open': this.open('online'); break;
+      case 'phone_open': this.closeAll(); if (g.phone) g.phone.show(); break;
       case 'controls': if (typeof showControls === 'function') showControls(true); break;
       case 'save': S.save(); this.toast('Game saved.'); break;
       case 'newgame': this.confirmNew = true; this.renderPause(); break;
@@ -2560,8 +2569,8 @@ class UI {
     c.addEventListener('mouseleave', () => { this.mapMouse = null; });
     const key = this.el.map.querySelector('.mapkey'); if (key) key.addEventListener('click', e => { if (e.target.closest('.mkhead')) { this.mapKeyMin = !this.mapKeyMin; this.renderMap(); return; } const t = e.target.closest('.mk'); if (!t) return; const ic = t.dataset.ic; this.mapHide[ic] = !this.mapHide[ic]; this.renderMap(); });
     const btns = this.el.map.querySelector('.mapbtns'); if (btns) btns.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const v = this.mv, p = this.g.player;
-      if (b.dataset.z === 'in') v.z = clamp(v.z * 1.4, 0.18, 3.2); else if (b.dataset.z === 'out') v.z = clamp(v.z / 1.4, 0.18, 3.2); else if (b.dataset.z === 'me') { v.cx = p.pos[0]; v.cz = p.pos[2]; } else if (b.dataset.z === 'wp' && this.g.waypoint) { v.cx = this.g.waypoint[0]; v.cz = this.g.waypoint[1]; } this.renderMap(); });
-    c.addEventListener('wheel', e => { const before = toWorld(e); this.mv.z = clamp(this.mv.z * (e.deltaY > 0 ? 0.8 : 1.25), 0.18, 3.2); const after = toWorld(e); this.mv.cx += before[0] - after[0]; this.mv.cz += before[1] - after[1]; this.renderMap(); e.preventDefault(); }, { passive: false }); }
+      if (b.dataset.z === 'in') v.z = clamp(v.z * 1.4, 0.07, 3.2); else if (b.dataset.z === 'out') v.z = clamp(v.z / 1.4, 0.07, 3.2); else if (b.dataset.z === 'me') { v.cx = p.pos[0]; v.cz = p.pos[2]; } else if (b.dataset.z === 'wp' && this.g.waypoint) { v.cx = this.g.waypoint[0]; v.cz = this.g.waypoint[1]; } this.renderMap(); });
+    c.addEventListener('wheel', e => { const before = toWorld(e); this.mv.z = clamp(this.mv.z * (e.deltaY > 0 ? 0.8 : 1.25), 0.07, 3.2); const after = toWorld(e); this.mv.cx += before[0] - after[0]; this.mv.cz += before[1] - after[1]; this.renderMap(); e.preventDefault(); }, { passive: false }); }
   renderMap() { const g = this.g, p = g.player, x = this.mapCtx, c = this.el.map.querySelector('canvas'); this.mapInit();
     const cw = Math.round(c.clientWidth * Math.min(2, devicePixelRatio || 1)) || 1400, ch = Math.round(c.clientHeight * Math.min(2, devicePixelRatio || 1)) || 900; if (c.width !== cw || c.height !== ch) { c.width = cw; c.height = ch; }
     if (!this.mv) this.mv = { cx: p.pos[0], cz: p.pos[2], z: 0.55 * cw / 1400 }; const v = this.mv, k = this.mapK, B = this.mapB, S = (wx, wz) => [(wx - v.cx) * v.z + cw / 2, (wz - v.cz) * v.z + ch / 2];
@@ -2645,7 +2654,7 @@ class UI {
     this.el.phone.innerHTML = `<div class="phonetop">📱 <b>POCKETS' PHONE</b> <span class="dim">[Tab] close · [A/D] tabs · [W/S] rows · [E] select</span></div><div class="tabs">${tabs}</div><div class="body">${body}</div>`;
     const selRow = this.el.phone.querySelector('.row.sel'); if (selRow) selRow.scrollIntoView({ block: 'nearest' }); }
   renderPause() { const g = this.g; this.el.pause.innerHTML = `<div class="panel"><h1 style="font-size:27px">GRAN THEFT BANANA</h1><div class="dim">Paused · Port Mango</div>
-    <div class="btn big" data-act="resume">RESUME</div><div class="btn big" data-act="save">SAVE GAME</div><div class="btn big" data-act="online_open">ONLINE</div><div class="btn big" data-act="controls">CONTROLS</div><div class="btn big" data-act="unstuck">GET UNSTUCK</div><div class="btn big" data-act="settings">SETTINGS · ${(g.settings ? g.settings.preset : 'high').toUpperCase()}</div><div class="btn big" data-act="volume">SOUND: ${g.audio.vol > 0.1 ? 'ON' : 'OFF'}</div>${this.confirmNew ? '<div class="row warn" style="margin:10px 0 4px">Start over? Your cash, hideouts and progress will be wiped.</div><div class="btn big warn" data-act="newgame_yes">YES, START OVER</div><div class="btn big" data-act="newgame_no">NO, KEEP PLAYING</div>' : '<div class="btn big warn" data-act="newgame">NEW GAME</div>'}
+    <div class="btn big" data-act="resume">RESUME</div><div class="btn big" data-act="save">SAVE GAME</div><div class="btn big" data-act="phone_open">📱 PHONE</div><div class="btn big" data-act="online_open">ONLINE</div><div class="btn big" data-act="controls">CONTROLS</div><div class="btn big" data-act="unstuck">GET UNSTUCK</div><div class="btn big" data-act="settings">SETTINGS · ${(g.settings ? g.settings.preset : 'high').toUpperCase()}</div><div class="btn big" data-act="volume">SOUND: ${g.audio.vol > 0.1 ? 'ON' : 'OFF'}</div>${this.confirmNew ? '<div class="row warn" style="margin:10px 0 4px">Start over? Your cash, hideouts and progress will be wiped.</div><div class="btn big warn" data-act="newgame_yes">YES, START OVER</div><div class="btn big" data-act="newgame_no">NO, KEEP PLAYING</div>' : '<div class="btn big warn" data-act="newgame">NEW GAME</div>'}
     <div class="small dim">Made with AssetForge · no guns were modelled in the making of this game</div></div>`; }
   static FILTERS = ['none', 'sepia(0.6) contrast(1.1)', 'saturate(1.8) contrast(1.15)', 'grayscale(1) contrast(1.3)', 'hue-rotate(300deg) saturate(1.4) contrast(1.1)'];
   applyFilter() { this.g.canvas.style.filter = this.g.mode === 'photo' ? UI.FILTERS[this.photoFilter] || 'none' : 'none'; const names = ['Natural', 'Vice Sepia', 'Neon Pop', 'Noir', 'Mango Dream']; if (this.g.mode === 'photo') this.toast('Filter: ' + names[this.photoFilter], 1.2); }
@@ -2681,7 +2690,7 @@ class Skills {
 const SHIRTS = ['#3a7fc8', '#e8505a', '#f0b030', '#58c050', '#f05aa0', '#f8f4ec', '#2a2a30', '#8a5ad0', '#20b0a0', '#ff7a2a'];
 const PANTS = ['#2c3440', '#8a7a60', '#f0ece0', '#3a4a8a', '#1a1a1e', '#c8c4bc'];
 const SKINS = ['#f1c9a5', '#d9a98a', '#c68863', '#8d5524', '#5c3a1e', '#e8b8a0', '#ffdbac', '#a0673c'];
-const NAMES = ['Chadwick Flamingo III', 'Tiffani Yachtbro', 'Dolores Fetch', 'Brayden Vape', 'Grandma Sunscreen', 'DJ Mangrove', 'Officer Pamela', 'Kyle from Crypto', 'Bianca Bottomless', 'Reverend Jetski', 'Trent Lifeguard', 'Coach Pickleball'];
+const NAMES = ['Chadwick Flamingo III', 'Tiffani Yachtbro', 'Dolores Fetch', 'Brayden Vale', 'Grandma Sunscreen', 'DJ Mangrove', 'Officer Pamela', 'Kyle from Crypto', 'Bianca Bottomless', 'Reverend Jetski', 'Trent Lifeguard', 'Coach Pickleball'];
 const PED_LOOT = { neon: ['phone', 'watch', 'laptop', 'cash', 'cash', 'phone'], midtown: ['phone', 'cash', 'cash', 'watch', 'donut'], beach: ['phone', 'cash', 'handbag', 'watch', 'cash'], estates: ['watch', 'cash', 'handbag', 'jewelbox', 'phone'], docks: ['cash', 'phone', 'frying_pan', 'cash'], mangroves: ['cash', 'phone'], outskirts: ['cash'] };
 
 class NPC {
@@ -2894,7 +2903,7 @@ class NPCs {
   updateDrone(d, dt) { const g = this.g, p = g.player; d.t += dt; d.rot += dt * 40; d.ang += dt * 0.6; const R = 7, ty = p.pos[1] + 6.5 + Math.sin(d.t) * 0.5;
     const tx = p.pos[0] + Math.cos(d.ang) * R, tz = p.pos[2] + Math.sin(d.ang) * R; d.pos[0] = smooth(d.pos[0], tx, dt, 2); d.pos[2] = smooth(d.pos[2], tz, dt, 2); d.pos[1] = smooth(d.pos[1], ty, dt, 2);
     d.yaw = Math.atan2(p.pos[0] - d.pos[0], p.pos[2] - d.pos[2]); d.cd -= dt; const dist = V3.dist(d.pos, p.pos);
-    if (d.cd <= 0 && dist < 18 && !p.vehicle && !p.blend) { d.cd = 3.2; g.combat.fireDart(d, p); }
+    if (d.cd <= 0 && dist < 18 && !p.vehicle && !p.blend) { d.cd = 3.2; /* drones spot you, they don't shoot (justice.js) */ }
     if (d.hp <= 0) { d.alive = false; g.combat.boom(d.pos, 1.0); g.ui.toast('Drone down!'); g.player.addFlow(10, 'DRONE KILL'); g.systems.stats['drones downed']++; }
     if (g.systems.captureLevel < 3) d.alive = false; }
   updateAnimal(a, dt) { const g = this.g, p = g.player, r = a.rig; a.t += dt; const d = a.dist(p.pos); r.resetTargets();
@@ -3201,13 +3210,16 @@ class Vehicle {
     const wt = clamp(-this.ax * P.hcg / (P.L * 9.81), -0.3, 0.3);
     const Nf = P.mass * 9.81 * (P.b / P.L + wt), Nr = P.mass * 9.81 * (P.a / P.L - wt);
     const mu = P.grip * (this.surfaceGrip || 1) * (this.air ? 0 : 1) * (this.g.features && !s.boat ? this.g.features.rainGrip || 1 : 1);          // wet roads in the rain
+    if (hb && Math.abs(vf) > 7) this.driftT = 1.2; else if (this.driftT > 0) this.driftT -= h;
     let muR = mu * (hb ? 0.3 : 1);
+    if (!hb && this.driftT > 0 && thr > 0.3 && Math.abs(vf) > 6) { muR = mu * 0.55; this.driftT = Math.max(this.driftT, 0.3); }          /* hold the slide on the throttle: a drift */
     if (!P.fwd && thr > 0.6 && vf > 1.5 && vf < maxS * 0.55) muR *= 1 - 0.3 * P.power * thr;          // power oversteer
     if (thr < -0.5 && vf > 6) muR *= 0.9;                                                               // braking into a corner lightens the rear
     // tyre slip angles -> lateral forces (linear, then capped by grip: that cap is what lets the car slide)
     const vlf = vl + P.a * this.w, vlong = vf * cd + vlf * sd, vlat = vlf * cd - vf * sd;
     const af = Math.atan2(vlat, Math.max(Math.abs(vlong), 0.8)), ar = Math.atan2(vl - P.b * this.w, Math.max(sp, 0.8));
-    const Ff = clamp(-mu * Nf / 0.1 * af, -mu * Nf, mu * Nf), Fr = clamp(-mu * Nr / 0.1 * ar, -muR * Nr, muR * Nr);
+    if (this.driftT > 0 && Math.abs(ar) > 0.95) muR = Math.max(muR, mu * 0.95);          /* past ~55 degrees the rear grips again: a drift, not a spin */
+    const Ff = clamp(-mu * Nf / 0.1 * af * (this.driftT > 0 ? 1.15 : 1), -mu * Nf, mu * Nf), Fr = clamp(-mu * Nr / 0.1 * ar, -muR * Nr, muR * Nr);
     const along = ax - Ff * sd / P.mass, alat = (Ff * cd + Fr) / P.mass;
     this.w += (P.a * Ff * cd - P.b * Fr) / P.I * h; this.w *= 1 - 0.6 * h;
     // integrate in the world frame: the velocity only turns when the tyres push it round (that's what makes it slide)
@@ -3284,7 +3296,7 @@ class Vehicle {
 class Vehicles {
   constructor(game) { this.g = game; this.list = []; const W = game.W;
     for (const v of W.vehicles) { const kind = W.assets[v.aid].veh; const veh = new Vehicle(game, v.aid, kind, [v.x, v.y, v.z], v.yaw, v.tint); if (v.meta && v.meta.van) { veh.ac = true; veh.parkedAC = true; } if (v.meta && v.meta.hwy) { veh.highway = true; veh.parked = false; veh.locked = false; veh.traffic = true; veh.hwyDir = v.yaw; veh.fixedY = true; } this.list.push(veh); }
-    this.trafficT = 0; this.maxTraffic = 18; this.buildGraph(); this.buildSignals(); this.skids = []; this.skidHead = 0; this.makeMeshes(); }
+    this.trafficT = 0; this.maxTraffic = 34; this.buildGraph(); this.buildSignals(); this.skids = []; this.skidHead = 0; this.makeMeshes(); }
   // ---------------------------------------------------------------- traffic signals: every junction of the core grid cycles N-S / E-W
   buildSignals() { const W = this.g.W; this.lights = W.statics.filter(s => s.asset === 'traffic_light'); this.sigJ = new Set();
     for (const L of this.lights) { const j = this.nearestJunction(L.x, L.z); if (j >= 0 && Math.hypot(this.J[j][0] - L.x, this.J[j][1] - L.z) < 14) { this.sigJ.add(j); L.j = j; } } }
@@ -3314,7 +3326,7 @@ class Vehicles {
   path(from, to) { if (from === to) return [to]; const prev = new Map([[from, -1]]); const q = [from]; while (q.length) { const c = q.shift(); if (c === to) break; for (const n of this.adj[c]) if (!prev.has(n)) { prev.set(n, c); q.push(n); } }
     if (!prev.has(to)) return null; const out = []; let c = to; while (c !== -1) { out.push(c); c = prev.get(c); } return out.reverse(); }
   spawnTraffic(near) { const W = this.g.W; if (!this.J.length) return; const j = this.J[Math.floor(Math.random() * this.J.length)]; const d = Math.hypot(j[0] - near[0], j[1] - near[2]); if (d < 60 || d > 160) return;
-    const kinds = ['sedan', 'sedan', 'taxi', 'suv', 'hatch', 'hatch', 'pickup', 'sedan', 'suv', 'taxi', 'sports', 'muscle', 'limo', 'bus', 'icecream', 'motorbike', 'tuktuk']; const kind = kinds[Math.floor(Math.random() * kinds.length)]; const sp = VEH[kind];
+    const kinds = ['sedan', 'sedan', 'taxi', 'suv', 'hatch', 'hatch', 'pickup', 'sedan', 'suv', 'taxi', 'sports', 'muscle', 'limo', 'bus', 'bus', 'bus', 'icecream', 'motorbike', 'tuktuk', 'sedan', 'hatch']; const kind = kinds[Math.floor(Math.random() * kinds.length)]; const sp = VEH[kind];
     if (sp.paint && !['hatch', 'pickup', 'sports', 'muscle'].includes(kind)) { const v = new Vehicle(this.g, sp.aid, kind, [j[0], terrainH(j[0], j[1]), j[1]], 0, null); return this.joinTraffic(v, j); }
     const v = new Vehicle(this.g, sp.aid || 'car_' + kind, kind, [j[0], terrainH(j[0], j[1]), j[1]], 0, kind === 'taxi' ? null : [...hexrgb(['#c8302a', '#2a5ac8', '#e8e8e4', '#1e2024', '#f0c020', '#3a7a4a', '#b05ad0'][Math.floor(Math.random() * 7)]), 0]);
     this.joinTraffic(v, j); }
@@ -3328,7 +3340,7 @@ class Vehicles {
     g.ui.toast('Animal Control dispatched a van!', 2); g.audio.play('alert'); return v; }
   update(dt, input) {
     const g = this.g, p = g.player, S = g.systems, pp = p.pos;
-    this.trafficT -= dt; if (this.trafficT <= 0) { this.trafficT = 1.5; const n = this.list.filter(v => v.traffic && !v.highway).length; if (n < this.maxTraffic) this.spawnTraffic(pp); }
+    this.trafficT -= dt; if (this.trafficT <= 0) { this.trafficT = 0.6; const n = this.list.filter(v => v.traffic && !v.highway).length; if (n < this.maxTraffic) this.spawnTraffic(pp); }
     for (const v of this.list) {
       if (!v.alive) continue; const d = Math.hypot(v.pos[0] - pp[0], v.pos[2] - pp[2]);
       if (v.player) this.drive(v, dt, input);
@@ -4256,7 +4268,7 @@ class Systems {
   }
   // ---------------------------------------------------------------- capture
   raiseCapture(n, why) { const g = this.g, p = g.player; if (p.blend && why !== 'assault') n *= 0.5; const before = this.captureLevel; this.heat = Math.min(5.99, this.heat + n); const lvl = Math.max(this.captureLevel, Math.min(5, Math.ceil(this.heat - 0.001)));
-    if (lvl > before) { this.captureLevel = lvl; this.lostT = 0; g.ui.toast(`CAPTURE LEVEL ${lvl} — ${['', 'a wrangler van is coming', 'two vans, catch poles out', 'dart drones + net launchers', 'the CONTAINMENT UNIT', 'citywide lockdown. Good luck, monkey.'][lvl]}`, 3.5); g.audio.play('alert'); g.audio.setMusic(Math.min(3, lvl), true); } }
+    if (lvl > before) { this.captureLevel = lvl; this.lostT = 0; g.ui.toast(`CAPTURE LEVEL ${lvl} — ${['', 'a wrangler van is coming', 'two vans, catch poles out', 'spotter drones + net launchers', 'the CONTAINMENT UNIT', 'citywide lockdown. Good luck, monkey.'][lvl]}`, 3.5); g.audio.play('alert'); g.audio.setMusic(Math.min(3, lvl), true); } }
   getCaptured() { const g = this.g, p = g.player; p.captured = 4; p.lassoed = null; p.netT = 0; p.swing = null; p.vel = [0, 0, 0]; g.ui.say('Animal Control', 'Gotcha! Off to the pound, buddy.', 4); g.audio.play('fail'); this.stats['times captured']++; g.cam.shake = 0.5;
     const lost = this.inventory.length; const fine = Math.min(this.cash, Math.round(this.cash * 0.15) + 50); this.cash -= fine; this.lostLoot = lost; this.lostFine = fine; g.missions.event('captured'); }
   releaseFromPound() { const g = this.g, p = g.player; const hq = g.W.points.find(q => q.type === 'achq'); p.pos = [hq.x - 30, terrainH(hq.x - 30, hq.z - 25), hq.z - 25]; p.vel = [0, 0, 0]; p.capture = 0; this.heat = 0; this.captureLevel = 0; p.state = 'ground'; p.tranq = 0; p.stunT = 0;
@@ -4265,7 +4277,7 @@ class Systems {
   nearestPed(p) { let best = null, bd = 1.9; for (const n of this.g.npcs.peds) { if (n.state === 'knocked') continue; const d = n.dist(p.pos); if (d > bd || Math.abs(n.pos[1] - p.pos[1]) > 1.5) continue;
       // must be behind them (their facing vs direction to the monkey)
       const toP = V3.norm([p.pos[0] - n.pos[0], 0, p.pos[2] - n.pos[2]]); const f = [Math.sin(n.yaw), 0, Math.cos(n.yaw)]; if (toP[0] * f[0] + toP[2] * f[2] > 0.45 && !p.blend) continue; bd = d; best = n; } return best; }
-  nearestPoint(p, types, r) { let best = null, bd = r; for (const q of this.g.W.points) { if (!types.includes(q.type)) continue; const d = Math.hypot(q.x - p.pos[0], q.z - p.pos[2]); const dy = Math.abs((q.y != null ? q.y : terrainH(q.x, q.z)) - p.pos[1]); if (d < bd && dy < 4) { bd = d; best = q; } } return best; }
+  nearestPoint(p, types, r) { let best = null, bd = r; for (const q of this.g.W.points) { if (!types.includes(q.type)) continue; const d = Math.hypot(q.x - p.pos[0], q.z - p.pos[2]); if (d >= bd) continue; if (q.y == null) q.y = terrainH(q.x, q.z); const dy = Math.abs(q.y - p.pos[1]); if (dy < 4) { bd = d; best = q; } } return best; }
   nearestPickup(p, r) { let best = null, bd = r; const W = this.g.W; for (const it of W.pickups) { if (it.taken) continue; const d = Math.hypot(it.x - p.pos[0], it.z - p.pos[2]); if (d < bd && Math.abs(it.y - p.pos[1]) < 2.5) { bd = d; best = it; } }
     for (const it of this.drops) { if (it.taken) continue; const d = Math.hypot(it.x - p.pos[0], it.z - p.pos[2]); if (d < bd && Math.abs(it.y - p.pos[1]) < 2.5) { bd = d; best = it; } } return best; }
   updatePrompt(input) {
@@ -4618,7 +4630,7 @@ const IMATS = {
   neon: { rough: 0.3, em: [1, 0.35, 0.85, 2.6] }, neon2: { rough: 0.3, em: [0.3, 1, 0.9, 2.6] }, gold: { rough: 0.25, metal: 1 }, red: { rough: 0.3, em: [1, 0.12, 0.06, 3] }, green: { rough: 0.3, em: [0.2, 1, 0.45, 2.4] },
 };
 const SHOP_KIND = { PAWN: 'pawn', JEWELS: 'pawn', PIZZA: 'food', TACOS: 'food', NOODLES: 'food', DONUTS: 'food', CAFE: 'food', 'BANANA BAR': 'bar', 'CLUB PRIMAL': 'club', ARCADE: 'arcade', GYM: 'gym', BOOKS: 'books',
-  DRIP: 'clothes', 'SURF SHACK': 'clothes', SUNSCREEN: 'clothes', VAPE: 'tech', 'TECH HUT': 'tech', LAUNDRY: 'laundry', 'BAIL BONDS': 'office', 'GATOR TOURS': 'office', 'ANIMAL CONTROL': 'office' };
+  DRIP: 'clothes', 'SURF SHACK': 'clothes', SUNSCREEN: 'clothes', 'TECH HUT': 'tech', LAUNDRY: 'laundry', 'BAIL BONDS': 'office', 'GATOR TOURS': 'office', 'ANIMAL CONTROL': 'office' };
 const LOOT_POOL = { pawn: ['watch', 'jewelbox', 'trophy', 'phone', 'handbag'], food: ['donut', 'pizza_slice', 'burger', 'cash'], bar: ['cash', 'banana', 'phone'], club: ['cash', 'phone', 'watch', 'handbag'], arcade: ['cash', 'cash', 'phone'],
   gym: ['phone', 'watch', 'cash'], books: ['briefcase', 'cash'], clothes: ['handbag', 'watch', 'cash'], tech: ['laptop', 'phone', 'laptop'], laundry: ['cash', 'phone'], office: ['laptop', 'briefcase', 'cash'], shop: ['cash', 'phone', 'donut', 'watch'],
   apartment: ['laptop', 'jewelbox', 'watch', 'cash', 'phone', 'handbag'], house: ['laptop', 'jewelbox', 'watch', 'handbag', 'cash'], mansion: ['trophy', 'jewelbox', 'handbag', 'watch', 'briefcase'], warehouse: ['cash', 'laptop'], lobby: ['phone'], officefloor: ['laptop', 'briefcase', 'phone', 'laptop'] };
@@ -4744,6 +4756,10 @@ class Interiors {
     if (c.bank && g.heists.heist) g.heists.trip('The alarm! Grab what you can and GO.'); for (const q of c.guards) if (q.alive !== false) this.alertGuard(q, why); }
   // ---------------------------------------------------------------- every frame inside
   update(dt, input) { const g = this.g, c = this.cur, p = g.player; if (!c) return; const S = g.systems;
+    // you're not in the room any more (fell out of it, got captured and released, unstuck, a taxi, an online game putting you
+    // somewhere): leave properly, or the street stays hidden and you're walking about an invisible city
+    const away = Math.abs(p.pos[1] - c.base[1]) > 30 || Math.hypot(p.pos[0] - c.base[0], p.pos[2] - c.base[2]) > 80 || p.vehicle;
+    if (away) { if (p.pos[1] > c.base[1] - 300 && !p.vehicle) this.exit(); else this.teardown(); return; }
     // patrolling guards: walk their beat, look around; seeing the monkey somewhere it shouldn't be (or not in monkey mode) = alert
     for (const n of c.guards) { if (n.alive === false || n.guard.alert || n.knock > 0 || n.flying) continue; const G = n.guard;
       if (G.wait > 0) { G.wait -= dt; n.yaw += Math.sin(g.time * 0.8 + n.phase) * dt * 0.8; n.act = 'idle'; } else { const q = G.pts[G.i], tp = [c.base[0] + q[0], 0, c.base[2] + q[1]]; const L = n.steer(dt, tp, 1.3); n.state = 'walk'; this.g.npcs.animHuman(n, dt, 1.3); if (L < 0.5) { G.i = (G.i + 1) % G.pts.length; G.wait = 2 + Math.random() * 2; } }
@@ -5733,6 +5749,9 @@ const inParkBox = (x, z) => x > PARK.x0 - 3 && x < PARK.x1 + 3 && z > PARK.z0 - 
 
 function shapeCity(W) {
   const Wd = W.world, P = Wd.places, R = Wd.road || 10, SW = Wd.sw || 2;
+  // no more vape shops: each becomes another kind of shop (its sign, its name, and the interior that goes with the name)
+  { const SWAP = ['TECH HUT', 'CAFE', 'BOOKS', 'ARCADE', 'TACOS', 'PIZZA', 'NOODLES', 'DONUTS'], V = (Wd.points || []).filter(q => q.name === 'VAPE'); V.forEach((q, i) => { q.name = SWAP[i % SWAP.length]; q.wasVape = true; });
+    for (const p of P) if (p[0] === 'sign_vape') { let best = null, bd = 1e9; for (const q of V) { const d = Math.hypot(q.x - p[1], q.z - p[3]); if (d < bd) { bd = d; best = q; } } const nm = best ? best.name : 'TECH HUT', id = 'sign_' + nm.toLowerCase().replace(/ /g, '_'); if (W.assets[id] || (W._models && W._models[id])) p[0] = id; } }
   // 1. cut the streets
   for (const [dir, c, a, b] of CITY_CUTS) { const out = [];
     for (const rd of Wd.roads) { if (rd[0] !== dir || Math.abs(rd[1] - c) > 0.1 || rd[3] <= a || rd[2] >= b) { out.push(rd); continue; }
@@ -5897,6 +5916,313 @@ class Reef {
 function reefHooks() { if (reefHooks.done || typeof Features === 'undefined') return; reefHooks.done = true;
   const fu = Features.prototype.update; Features.prototype.update = function (dt, ...a) { const r = fu.call(this, dt, ...a); try { (this.g.reef || (this.g.reef = new Reef(this.g))).update(dt); } catch (e) { const k = 'reef: ' + e.message; if (this.g.errs && !this.g.errs.has(k)) { this.g.errs.set(k, 1); console.warn(k, e.stack); } } return r; };
   const fd = Features.prototype.draw; Features.prototype.draw = function (R, ...a) { const r = fd.call(this, R, ...a); if (this.g.reef) try { this.g.reef.draw(R); } catch (e) { } return r; }; }
+
+</script>
+<script>
+// ============================================================================ ocean.js - a lot more ocean, and life in it
+// The sea now runs about 14 km out in every direction (you can sail or swim ~9.5 km before turning back). Past the
+// modelled coast the seabed has a shape of its own: long ridges, sandbars and shallow seamounts rising to a few metres
+// below the waves. Ground is built around you as you go wherever none existed, and the seabed comes in patches:
+// kelp forests (tall swaying strands), rocky reefs (boulders, urchins), seagrass meadows, coral gardens in the
+// shallows and sandy flats with shells and starfish. Fish schools, jellyfish, sea turtles, manta rays, sharks,
+// dolphins (that jump and ride a boat's bow wave) and, far out, whales that spout and breach. First sightings pay.
+'use strict';
+const OCEAN_SEA = 14000, OCEAN_LIM = 9500;
+const OCEAN_MOUNTS = [[1900, -900, 200, -6], [-2300, 1400, 260, -9], [2600, 1900, 180, -5], [-900, -2600, 220, -8], [3400, -2800, 240, -12], [-3600, -1800, 200, -7], [600, 3300, 260, -10], [-2900, 3600, 180, -6], [4600, 600, 230, -9], [-4800, 200, 250, -11]];
+function ocN(x, z, s, o) { o = o || 0; return Math.sin(x * s + 1.3 + o) * Math.cos(z * s * 1.13 - 0.7 + o * 0.5) * 0.6 + Math.sin((x + z) * s * 1.71 + 2.1 + o) * 0.4; }
+function oceanFloor(x, z) { const d = Math.hypot(x, z); if (d < 850) return -99;
+  let h = -(34 + 12 * ocN(x, z, 0.0012) + 7 * ocN(x, z, 0.0041, 3) + 3 * ocN(x, z, 0.013, 7));
+  const ridge = 1 - Math.abs(Math.sin(x * 0.0019 + z * 0.0011 + 0.4)); h += Math.pow(ridge, 6) * 16;                                 // long ridges and sandbars
+  for (const [mx, mz, r, top] of OCEAN_MOUNTS) { const q = Math.hypot(x - mx, z - mz) / r; if (q < 2.4) h = Math.max(h, top - 8 * q * q + 2 * ocN(x, z, 0.03, mx)); }
+  const k = clamp((d - 850) / 700, 0, 1); return -60 + (Math.min(h, -4) + 60) * k; }
+function oceanBiome(x, z, d) { if (d < 1.5) return 'none'; if (d > 42) return 'deep';
+  if (d < 14 && ocN(x + 500, z - 300, 0.0035, 1) > 0.32) return 'coral';
+  if (d > 7 && d < 38 && ocN(x, z, 0.004, 2) > 0.28) return 'kelp';
+  if (ocN(x - 900, z + 200, 0.006, 4) > 0.36) return 'rock';
+  if (d < 20 && ocN(x + 200, z + 800, 0.005, 5) > 0.12) return 'grass';
+  return 'sand'; }
+function oceanSplat(x, z, y) { const d = -1.9 - y, b = oceanBiome(x, z, d);
+  return b === 'grass' ? [0.65, 0.35, 0, 0] : b === 'rock' ? [0, 0.25, 0.65, 0.1] : b === 'kelp' ? [0.15, 0.3, 0.35, 0.2] : b === 'deep' ? [0, 0.55, 0.1, 0.35] : [0, 1, 0, 0]; }
+// terrain: the modelled world wins where it exists; elsewhere the open-ocean seabed
+(() => { if (typeof outerH !== 'function') return; const base = outerH; outerH = function (x, z) { const h = base(x, z); if (h > -40) return h; const o = oceanFloor(x, z); return o > h ? o : h; }; })();
+
+// ---------------------------------------------------------------- meshes
+function ocBlob(b, c, r, col, belly, rows) { rows = rows || 8; const cols = rows + 4, V = [];
+  for (let j = 0; j <= rows; j++) { const ph = j / rows * Math.PI, row = []; for (let i = 0; i <= cols; i++) { const th = i / cols * TAU, n = [Math.sin(ph) * Math.cos(th), Math.cos(ph), Math.sin(ph) * Math.sin(th)];
+      const nn = V3.norm([n[0] / r[0], n[1] / r[1], n[2] / r[2]]); row.push(b.vert([c[0] + n[0] * r[0], c[1] + n[1] * r[1], c[2] + n[2] * r[2]], nn, belly && n[1] < -0.15 ? belly : col, [0, 0])); } V.push(row); }
+  for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) b.quad(V[j][i], V[j][i + 1], V[j + 1][i + 1], V[j + 1][i]); }
+function ocFin(b, pts, col) { const n = V3.norm(V3.cross([pts[1][0] - pts[0][0], pts[1][1] - pts[0][1], pts[1][2] - pts[0][2]], [pts[2][0] - pts[0][0], pts[2][1] - pts[0][1], pts[2][2] - pts[0][2]]));
+  const a = pts.map(p => b.vert(p, n, col, [0, 0])), c = pts.map(p => b.vert(p, [-n[0], -n[1], -n[2]], col, [0, 0])); b.tri(a[0], a[1], a[2]); b.tri(c[0], c[2], c[1]); }
+function oceanMeshes(W) { const R = W.R, M = {}, mk = (id, fn, opts) => { const b = new MeshBuilder(); b.group(id + '_m', Object.assign({ rough: 0.55 }, opts || {})); fn(b); const m = b.build(R, id, { icap: 512, wind: (opts && opts.wind) || 0 }); m.noShadow = true; W.meshes[id] = m; M[id] = m; return m; };
+  // seabed
+  mk('sea_kelp', b => { const g = [0.42, 0.36, 0.12]; reefTube(b, [0, 0, 0], [0, 1, 0], 0.012, 0.008, g, 4); for (let i = 1; i < 14; i++) { const y = i / 14, s = i % 2 ? 1 : -1, w = 0.035 + 0.03 * Math.sin(i); ocFin(b, [[0, y, 0], [s * 0.09, y + 0.05, w * s], [s * 0.02, y + 0.09, 0]], [0.5, 0.42, 0.14]); } }, { wind: 70 });
+  mk('sea_weed', b => { for (let i = 0; i < 9; i++) { const a = i / 9 * TAU, h = 0.4 + 0.5 * _hh(i, 3), x = Math.cos(a) * 0.15, z = Math.sin(a) * 0.15; reefTube(b, [x, 0, z], [x * 2.2, h, z * 2.2], 0.02, 0.006, [0.28 + 0.1 * _hh(i, 5), 0.42, 0.12], 3); reefBlob(b, [x * 2.2, h, z * 2.2], 0.05, [0.55, 0.45, 0.15], 0.1, 3, false); } }, { wind: 45 });
+  for (let k = 0; k < 3; k++) mk('sea_boulder' + k, b => { reefBlob(b, [0, 0.1, 0], 1, [[0.42, 0.4, 0.37], [0.36, 0.33, 0.3], [0.48, 0.45, 0.4]][k], 0.22 + k * 0.05, 7); if (k !== 1) for (let i = 0; i < 4; i++) { const a = _hh(i, k + 9) * TAU; reefBlob(b, [Math.cos(a) * 0.6, 0.55, Math.sin(a) * 0.6], 0.16, [0.3, 0.45, 0.2], 0.2, 3, true); } });
+  mk('sea_urchin', b => { reefBlob(b, [0, 0.08, 0], 0.09, [0.15, 0.08, 0.2], 0, 4); for (let i = 0; i < 22; i++) { const a = _hh(i, 1) * TAU, e = _hh(i, 2) * 1.4; reefTube(b, [0, 0.08, 0], [Math.cos(a) * Math.sin(e) * 0.22, 0.08 + Math.cos(e) * 0.22, Math.sin(a) * Math.sin(e) * 0.22], 0.008, 0.002, [0.12, 0.05, 0.16], 3); } });
+  mk('sea_shell', b => { reefBlob(b, [0, 0, 0], 0.09, [0.95, 0.82, 0.7], 0.25, 4, true); });
+  // sea life
+  mk('oc_tuna', b => { ocBlob(b, [0, 0, 0], [0.12, 0.16, 0.5], [0.25, 0.32, 0.45], [0.85, 0.88, 0.9]); ocFin(b, [[0, 0, -0.45], [0, 0.22, -0.72], [0, -0.22, -0.72]], [0.3, 0.35, 0.45]); ocFin(b, [[0, 0.14, 0.05], [0, 0.32, -0.12], [0, 0.14, -0.2]], [0.85, 0.75, 0.2]); });
+  mk('oc_jelly', b => { ocBlob(b, [0, 0, 0], [0.3, 0.22, 0.3], [0.95, 0.6, 0.85], [0.95, 0.75, 0.9], 6); for (let i = 0; i < 10; i++) { const a = i / 10 * TAU; reefTube(b, [Math.cos(a) * 0.2, -0.02, Math.sin(a) * 0.2], [Math.cos(a) * 0.24, -0.75 - 0.3 * _hh(i, 4), Math.sin(a) * 0.24], 0.012, 0.004, [1, 0.75, 0.9], 3); } }, { em: [1, 0.55, 0.85, 0.35] });
+  mk('oc_dolphin', b => { const g = [0.42, 0.48, 0.56], w = [0.85, 0.87, 0.9]; ocBlob(b, [0, 0, 0], [0.32, 0.35, 1.15], g, w); ocBlob(b, [0, -0.05, 1.2], [0.08, 0.08, 0.25], g, w, 5);
+    ocFin(b, [[0, 0.3, 0.1], [0, 0.65, -0.3], [0, 0.3, -0.35]], g); ocFin(b, [[0, 0, -1.05], [0.5, 0.02, -1.45], [0, 0, -1.3]], g); ocFin(b, [[0, 0, -1.05], [-0.5, 0.02, -1.45], [0, 0, -1.3]], g); ocFin(b, [[0.25, -0.15, 0.4], [0.6, -0.3, 0.1], [0.25, -0.15, 0.15]], g); ocFin(b, [[-0.25, -0.15, 0.4], [-0.6, -0.3, 0.1], [-0.25, -0.15, 0.15]], g); });
+  mk('oc_shark', b => { const g = [0.38, 0.42, 0.47], w = [0.88, 0.88, 0.86]; ocBlob(b, [0, 0, 0], [0.42, 0.45, 1.7], g, w); ocFin(b, [[0, 0.4, 0.2], [0, 1.05, -0.35], [0, 0.4, -0.45]], g); ocFin(b, [[0, 0, -1.6], [0, 0.85, -2.3], [0, 0, -1.9]], g); ocFin(b, [[0, 0, -1.6], [0, -0.45, -2.1], [0, 0, -1.85]], g);
+    ocFin(b, [[0.35, -0.2, 0.5], [1.0, -0.5, -0.1], [0.35, -0.2, 0.05]], g); ocFin(b, [[-0.35, -0.2, 0.5], [-1.0, -0.5, -0.1], [-0.35, -0.2, 0.05]], g); OB.box(b, -0.36, 0.08, 1.2, -0.3, 0.14, 1.26, [0.05, 0.05, 0.05]); OB.box(b, 0.3, 0.08, 1.2, 0.36, 0.14, 1.26, [0.05, 0.05, 0.05]); });
+  mk('oc_ray', b => { const t = [0.18, 0.2, 0.25]; ocBlob(b, [0, 0, 0], [0.55, 0.15, 0.7], t, [0.92, 0.92, 0.9], 6); reefTube(b, [0, 0, -0.6], [0, 0, -2.0], 0.04, 0.01, t, 4); ocFin(b, [[0.2, 0, 0.75], [0.3, 0, 1.0], [0.35, 0, 0.7]], t); ocFin(b, [[-0.2, 0, 0.75], [-0.3, 0, 1.0], [-0.35, 0, 0.7]], t); });
+  mk('oc_raywing', b => ocFin(b, [[0, 0, 0.6], [1.9, 0, -0.1], [0, 0, -0.55]], [0.18, 0.2, 0.25]));
+  mk('oc_whale', b => { const g = [0.2, 0.24, 0.3], w = [0.75, 0.76, 0.78]; ocBlob(b, [0, 0, 0], [1.9, 1.8, 7.0], g, w, 10); ocBlob(b, [0, -0.3, 5.6], [1.5, 1.2, 2.2], g, w, 7); ocFin(b, [[0, 1.6, -2.6], [0, 2.3, -3.6], [0, 1.4, -4.0]], g);
+    ocFin(b, [[0, 0, -6.6], [3.2, 0.1, -8.6], [0, 0, -7.8]], g); ocFin(b, [[0, 0, -6.6], [-3.2, 0.1, -8.6], [0, 0, -7.8]], g); ocFin(b, [[1.6, -0.8, 3.2], [5.2, -1.6, 0.6], [1.5, -0.8, 1.5]], w); ocFin(b, [[-1.6, -0.8, 3.2], [-5.2, -1.6, 0.6], [-1.5, -0.8, 1.5]], w); });
+  mk('oc_turtle', b => { reefBlob(b, [0, 0, 0], 0.55, [0.42, 0.36, 0.2], 0.05, 6, true); reefBlob(b, [0, -0.04, 0], 0.5, [0.75, 0.7, 0.5], 0.0, 5, true); reefBlob(b, [0, 0.05, 0.62], 0.14, [0.5, 0.55, 0.35], 0, 4); });
+  mk('oc_tfin', b => OB.box(b, 0, -0.03, -0.12, 0.55, 0.03, 0.12, [0.5, 0.55, 0.35]));
+  mk('oc_spray', b => OB.box(b, -0.15, -0.15, -0.15, 0.15, 0.15, 0.15, [0.95, 0.97, 1]), { em: [1, 1, 1, 0.2] });
+  return M; }
+
+// ---------------------------------------------------------------- world build: a much bigger sea and a record of where ground exists
+function oceanWorld(W) { for (const w of W.world.water) if (w[0] === 'sea') { w[1] = -OCEAN_SEA; w[2] = -OCEAN_SEA; w[3] = OCEAN_SEA; w[4] = OCEAN_SEA; }
+  W.oceanMeshes = oceanMeshes(W); }
+
+class Ocean {
+  constructor(g) { this.g = g; this.W = g.W; this.chunks = new Map(); this.cells = new Map(); this.life = null; this.seen = new Set(); try { for (const s of JSON.parse(localStorage.getItem('ps-sealife') || '[]')) this.seen.add(s); } catch (e) { } this.t = 0; }
+  covered(x, z, rects) { if (Math.abs(x) < 720 && Math.abs(z) < 720) return true; for (const r of rects || this.W.groundRects || []) if (x > r[0] && x < r[1] && z > r[2] && z < r[3]) return true; return false; }
+  // seabed ground, 128 m chunks, built around you where the world had none
+  chunk(ix, iz) { const key = ix + ',' + iz; if (this.chunks.has(key)) return this.chunks.get(key); const S = 128, N = 32, x0 = ix * S, z0 = iz * S, dx = S / N;
+    // which quads need seabed at all (land and the city have their own ground); none: nothing to build
+    const RR = (this.W.groundRects || []).filter(r => r[1] > x0 && r[0] < x0 + S && r[3] > z0 && r[2] < z0 + S), need = new Uint8Array(N * N); let quads = 0;
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) if (!this.covered(x0 + (i + 0.5) * dx, z0 + (j + 0.5) * dx, RR)) { need[j * N + i] = 1; quads++; }
+    if (!quads) { this.chunks.set(key, false); return null; }
+    // heights once per grid point (with a one-cell border), normals from the grid: a fifth of the terrain lookups
+    const M = N + 3, Hs = new Float32Array(M * M); for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) Hs[j * M + i] = terrainH(x0 + (i - 1) * dx, z0 + (j - 1) * dx);
+    const b = new MeshBuilder(); b.group('terrain', { flags: 4, rough: 0.92 }); const base = b.nv; let hmin = 1e9, hmax = -1e9;
+    for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) { const x = x0 + i * dx, z = z0 + j * dx, q = (j + 1) * M + (i + 1), y = Hs[q]; hmin = Math.min(hmin, y); hmax = Math.max(hmax, y);
+      const n = V3.norm([Hs[q - 1] - Hs[q + 1], 2 * dx, Hs[q - M] - Hs[q + M]]); b.vert([x, y, z], n, oceanSplat(x, z, y), [x, z]); }
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { if (!need[j * N + i]) continue; const a = base + j * (N + 1) + i, c = a + N + 1; b.tri(a, c, a + 1); b.tri(a + 1, c, c + 1); }
+    const id = '_seabed' + key; const m = b.build(this.W.R, id, { icap: 1 }); m.noShadow = true; const C = { mesh: m, id, x: x0 + S / 2, y: (hmin + hmax) / 2, z: z0 + S / 2, r: Math.hypot(S / 2, S / 2, (hmax - hmin) / 2), seabed: true }; this.W.groundChunks.push(C);
+    this.chunks.set(key, C); return C; }
+  streamGround(eye) { const S = 128, cx = Math.floor(eye[0] / S), cz = Math.floor(eye[2] / S); let built = 0;
+    for (let r = 0; r <= 3 && built < 1; r++) for (let j = -r; j <= r && built < 1; j++) for (let i = -r; i <= r && built < 1; i++) { if (Math.max(Math.abs(i), Math.abs(j)) !== r) continue; const k = (cx + i) + ',' + (cz + j); if (this.chunks.has(k)) continue; this.chunk(cx + i, cz + j); built++; }
+    if (this.chunks.size > 90) for (const [k, C] of this.chunks) { const [ix, iz] = k.split(',').map(Number); if (Math.max(Math.abs(ix - cx), Math.abs(iz - cz)) > 5) { if (C) { const L = this.W.groundChunks, q = L.indexOf(C); if (q >= 0) L.splice(q, 1); try { this.W.R.deleteMesh(C.id); } catch (e) { } } this.chunks.delete(k); } } }
+  // seabed things: 20 m cells around the camera, decided by depth and patchy noise
+  cell(ix, iz) { const key = ix + ',' + iz; let L = this.cells.get(key); if (L) return L; L = []; const S = 20, W = this.W, sea = W.seaY, rm = n => W.meshes[n];
+    const cx = ix * S + S / 2, cz = iz * S + S / 2, d0 = sea - terrainH(cx, cz), bio = oceanBiome(cx, cz, d0); let seed = Math.abs((ix * 73856093) ^ (iz * 19349663)) % 2147483646 + 1; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const inReef = (W.reefSites || []).some(R2 => Math.hypot(cx - R2.x, cz - R2.z) < R2.r * 0.8);
+    const counts = { coral: 16, kelp: 13, rock: 9, grass: 12, sand: 3, deep: 2, none: 0 }, n = inReef ? 2 : counts[bio] || 0;
+    for (let k = 0; k < n; k++) { const x = ix * S + rnd() * S, z = iz * S + rnd() * S, y = terrainH(x, z), d = sea - y; if (d < 1.5) continue; const r = rnd(); let id, sc = 0.7 + rnd() * 0.7, sy = null;
+      if (bio === 'kelp') { if (r < 0.72) { id = 'sea_kelp'; const h = Math.min(d * (0.55 + rnd() * 0.35), 22); sc = 1 + rnd() * 0.5; sy = h; } else if (r < 0.9) id = 'sea_boulder' + Math.floor(rnd() * 3), sc = 0.8 + rnd() * 1.8; else id = 'sea_urchin'; }
+      else if (bio === 'rock') { id = r < 0.6 ? 'sea_boulder' + Math.floor(rnd() * 3) : r < 0.8 ? 'sea_urchin' : r < 0.9 ? 'sea_weed' : 'reef_anem' + Math.floor(rnd() * 3); if (id.startsWith('sea_boulder')) sc = 0.6 + rnd() * 2.6; }
+      else if (bio === 'grass') { id = r < 0.7 ? 'reef_grass0' : r < 0.85 ? 'sea_weed' : r < 0.93 ? 'reef_star' + Math.floor(rnd() * 3) : 'sea_shell'; sc = 0.8 + rnd() * 0.8; }
+      else if (bio === 'coral') { const T = ['reef_brain', 'reef_stag', 'reef_table', 'reef_tube', 'reef_anem', 'reef_fan', 'reef_grass', 'sea_boulder'], t = T[Math.floor(r * T.length)]; id = t === 'reef_grass' ? 'reef_grass0' : t === 'sea_boulder' ? 'sea_boulder0' : t + Math.floor(rnd() * (t === 'reef_brain' || t === 'reef_stag' ? 4 : 3)); if (t === 'reef_fan') sc = 0.5 + rnd() * 0.5; }
+      else if (bio === 'deep') id = r < 0.5 ? 'sea_boulder' + Math.floor(rnd() * 3) : 'reef_tube' + Math.floor(rnd() * 3), sc = 0.8 + rnd() * 1.5;
+      else id = r < 0.5 ? 'sea_shell' : r < 0.8 ? 'reef_star' + Math.floor(rnd() * 3) : 'sea_weed';
+      const m = rm(id); if (!m) continue; L.push([m, M4.trs([x, y - 0.05, z], rnd() * TAU, sy ? [sc, sy, sc] : sc)]); }
+    this.cells.set(key, L); if (this.cells.size > 1600) { const it = this.cells.keys(); for (let i = 0; i < 400; i++) this.cells.delete(it.next().value); } return L; }
+  update(dt) { const g = this.g, W = this.W, eye = g.cam.eye, sea = W.seaY; this.t += dt;
+    const p = g.player, P = p.vehicle ? p.vehicle.pos : p.pos; this.wet = eye[1] < sea + 45 && terrainH(eye[0], eye[2]) < sea - 1; this.under = eye[1] < sea - 0.2;
+    if (Math.hypot(eye[0], eye[2]) > 600 || this.wet) this.streamGround(eye);
+    if (!this.life) this.life = new OceanLife(g, this); if (this.wet || this.under) this.life.update(dt, eye, P); else this.life.idle = true; }
+  draw(R) { const g = this.g, eye = g.cam.eye; if (!this.wet && !this.under) return; const S = 20, rad = this.under ? 95 : 70, cx = Math.floor(eye[0] / S), cz = Math.floor(eye[2] / S), n = Math.ceil(rad / S);
+    for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) { const L = this.cell(cx + i, cz + j); for (const it of L) R.push(it[0], it[1], null, null, 1); }
+    if (this.life) this.life.draw(R); }
+}
+
+// ---------------------------------------------------------------- sea life that lives around you while you're at sea
+class OceanLife {
+  constructor(g, O) { this.g = g; this.O = O; this.M = g.W.meshes; this.a = []; this.spray = []; this.idle = true; }
+  depth(x, z) { return this.g.W.seaY - terrainH(x, z); }
+  spawn(kind, eye, ahead) { const g = this.g, sea = g.W.seaY, fw = g.cam.forward ? g.cam.forward() : [0, 0, 1], R = { fish: [20, 70], jelly: [10, 55], turtle: [15, 60], ray: [15, 60], shark: [25, 80], dolphin: [50, 130], whale: [140, 320] }[kind];
+    for (let tries = 0; tries < 12; tries++) { const a = Math.atan2(fw[0], fw[2]) + (ahead ? (Math.random() - 0.5) * 2.2 : Math.random() * TAU), r = R[0] + Math.random() * (R[1] - R[0]), x = eye[0] + Math.sin(a) * r, z = eye[2] + Math.cos(a) * r, d = this.depth(x, z);
+      const need = { fish: 3, jelly: 4, turtle: 3, ray: 5, shark: 9, dolphin: 4, whale: 14 }[kind]; if (d < need) continue; if (kind === 'whale' && Math.hypot(x, z) < 950) continue;
+      const y = kind === 'dolphin' || kind === 'whale' ? sea - 1.2 : kind === 'jelly' ? sea - 1 - Math.random() * Math.min(8, d - 2) : kind === 'ray' ? sea - d + 1.5 + Math.random() * 3 : sea - 1.5 - Math.random() * Math.max(0.5, Math.min(d - 3, 22));
+      const o = { kind, pos: [x, y, z], yaw: Math.random() * TAU, sp: { fish: 1.4, jelly: 0.15, turtle: 0.9, ray: 1.3, shark: 2.2, dolphin: 6, whale: 2.4 }[kind] * (0.8 + Math.random() * 0.4), t: Math.random() * 20, turn: 0, pitch: 0 };
+      if (kind === 'fish') { o.mesh = Math.random() < 0.25 ? this.M.oc_tuna : this.M['reef_fish' + Math.floor(Math.random() * 6)]; o.big = o.mesh === this.M.oc_tuna; o.fish = []; const n = o.big ? 8 + Math.floor(Math.random() * 8) : 14 + Math.floor(Math.random() * 20); for (let k = 0; k < n; k++) o.fish.push({ o: [(Math.random() - 0.5) * 4, (Math.random() - 0.5) * 1.8, (Math.random() - 0.5) * 4], ph: Math.random() * 9, pos: null, yaw: o.yaw }); }
+      if (kind === 'dolphin') { o.pod = []; const n = 3 + Math.floor(Math.random() * 3); for (let k = 0; k < n; k++) o.pod.push({ off: [(Math.random() - 0.5) * 6, 0, (Math.random() - 0.5) * 8], ph: Math.random() * TAU, jump: 0 }); }
+      return o; } return null; }
+  update(dt, eye, P) { const g = this.g, sea = g.W.seaY; this.idle = false; const want = { fish: this.O.under ? 9 : 4, jelly: this.O.under ? 12 : 4, turtle: 2, ray: 2, shark: 2, dolphin: 1, whale: Math.hypot(eye[0], eye[2]) > 900 ? 1 : 0 };
+    const have = {}; for (const o of this.a) have[o.kind] = (have[o.kind] || 0) + 1;
+    for (const k in want) if ((have[k] || 0) < want[k] && Math.random() < dt * 3) { const o = this.spawn(k, eye, true); if (o) this.a.push(o); }
+    const keep = []; for (const o of this.a) { const dx = o.pos[0] - eye[0], dz = o.pos[2] - eye[2], far = { fish: 95, jelly: 80, turtle: 90, ray: 90, shark: 110, dolphin: 220, whale: 450 }[o.kind]; if (dx * dx + dz * dz > far * far) continue; this.move(o, dt, P, sea); keep.push(o); this.sighted(o, eye); } this.a = keep;
+    for (const s of this.spray) { s.t += dt; s.p[0] += s.v[0] * dt; s.p[1] += s.v[1] * dt; s.p[2] += s.v[2] * dt; s.v[1] -= 9 * dt; } this.spray = this.spray.filter(s => s.t < 1.6); }
+  move(o, dt, P, sea) { const g = this.g; o.t += dt; const fx = Math.sin(o.yaw), fz = Math.cos(o.yaw), ahead = [o.pos[0] + fx * 6, o.pos[2] + fz * 6];
+    const dShallow = this.depth(ahead[0], ahead[1]); o.turn = smooth(o.turn, dShallow < (o.kind === 'whale' ? 12 : o.kind === 'shark' ? 7 : 2.5) ? 1.2 : Math.sin(o.t * 0.23 + o.sp) * 0.25, dt, 2); o.yaw += o.turn * dt * (o.kind === 'whale' ? 0.15 : 0.6);
+    const toP = [P[0] - o.pos[0], P[1] - o.pos[1], P[2] - o.pos[2]], dP = Math.hypot(toP[0], toP[2]);
+    if ((o.kind === 'fish' || o.kind === 'turtle' || o.kind === 'ray') && dP < 6 && Math.abs(toP[1]) < 5) { o.yaw = angleLerp(o.yaw, Math.atan2(-toP[0], -toP[2]), 1 - Math.exp(-4 * dt)); o.boost = 2.5; }
+    if (o.kind === 'shark' && dP < 30 && this.O.under) { const a = Math.atan2(toP[0], toP[2]) + 1.3; o.yaw = angleLerp(o.yaw, a, 1 - Math.exp(-0.6 * dt)); }                                  // circles a swimmer, curious
+    const pv = g.player.vehicle; if (o.kind === 'dolphin' && pv && pv.spec.boat && dP < 60 && Math.abs(pv.speed || 0) > 5) { const tgt = [pv.pos[0] + Math.sin(pv.yaw) * 8, pv.pos[2] + Math.cos(pv.yaw) * 8]; o.yaw = angleLerp(o.yaw, Math.atan2(tgt[0] - o.pos[0], tgt[1] - o.pos[2]), 1 - Math.exp(-2 * dt)); o.sp = Math.max(o.sp, Math.abs(pv.speed) * 0.95); o.riding = true; } else o.riding = false;
+    o.boost = Math.max(1, (o.boost || 1) - dt * 1.2); const v = o.sp * o.boost; o.pos[0] += Math.sin(o.yaw) * v * dt; o.pos[2] += Math.cos(o.yaw) * v * dt;
+    const floor = sea - this.depth(o.pos[0], o.pos[2]); if (o.kind === 'jelly') o.pos[1] += Math.sin(o.t * 0.7) * 0.1 * dt; if (o.kind === 'whale' || o.kind === 'dolphin') o.pos[1] = sea - 1.2 + Math.sin(o.t * 0.3) * 0.4;
+    o.pos[1] = clamp(o.pos[1], floor + 0.8, sea - 0.5);
+    if (o.kind === 'fish') { const c = o.pos; for (const f of o.fish) { const w = o.t * 0.8 + f.ph, tgt = [c[0] + f.o[0] + Math.sin(w) * 0.5, c[1] + f.o[1] + Math.sin(w * 1.3) * 0.2, c[2] + f.o[2] + Math.cos(w * 0.9) * 0.5]; if (!f.pos) f.pos = tgt.slice(); const k = 1 - Math.exp(-3 * dt), mx = tgt[0] - f.pos[0], mz = tgt[2] - f.pos[2]; f.pos[0] += mx * k; f.pos[1] += (tgt[1] - f.pos[1]) * k; f.pos[2] += mz * k; f.yaw = angleLerp(f.yaw, Math.hypot(mx, mz) > 0.05 ? Math.atan2(mx, mz) : o.yaw, 1 - Math.exp(-5 * dt)); f.pos[1] = Math.min(f.pos[1], sea - 0.3); } }
+    if (o.kind === 'dolphin') for (const d of o.pod) { d.jump -= dt; if (d.jump < -3 - Math.random() * 6 * (o.riding ? 0.3 : 1)) { d.jump = 1.1; this.splash([o.pos[0] + d.off[0], sea, o.pos[2] + d.off[2]], 6); g.audio.play('splash', 0.25); } }
+    if (o.kind === 'whale') { o.spT = (o.spT || 6) - dt; if (o.spT <= 0) { o.spT = 7 + Math.random() * 8; const h = [o.pos[0] + Math.sin(o.yaw) * 4, sea + 0.5, o.pos[2] + Math.cos(o.yaw) * 4]; for (let i = 0; i < 18; i++) this.spray.push({ p: h.slice(), v: [(Math.random() - 0.5) * 1.6, 7 + Math.random() * 3, (Math.random() - 0.5) * 1.6], t: 0 }); }
+      o.brT = (o.brT || 25 + Math.random() * 30) - dt; if (o.brT <= 0) { o.brT = 40 + Math.random() * 40; o.breach = 3.2; } if (o.breach > 0) { o.breach -= dt; const q = 1 - o.breach / 3.2; o.pos[1] = sea - 1.2 + Math.sin(q * Math.PI) * 8; o.bp = -0.9 + q * 1.8; if (o.breach <= 0) { this.splash([o.pos[0], sea, o.pos[2]], 40); g.audio.play('boom', 0.3); g.cam.shake = Math.max(g.cam.shake, 0.15); } } else o.bp = 0; } }
+  splash(p, n) { for (let i = 0; i < n; i++) this.spray.push({ p: [p[0] + (Math.random() - 0.5) * 2, p[1], p[2] + (Math.random() - 0.5) * 2], v: [(Math.random() - 0.5) * 3, 2 + Math.random() * 4, (Math.random() - 0.5) * 3], t: 0.6 }); }
+  sighted(o, eye) { const O = this.O, g = this.g, d = Math.hypot(o.pos[0] - eye[0], o.pos[2] - eye[2]); if (O.seen.has(o.kind) || d > (o.kind === 'whale' ? 160 : o.kind === 'dolphin' ? 60 : 22)) return; if (!O.under && !(o.kind === 'whale' || o.kind === 'dolphin')) return;
+    O.seen.add(o.kind); try { localStorage.setItem('ps-sealife', JSON.stringify([...O.seen])); } catch (e) { } const nm = { fish: '🐟 a school of fish', jelly: '🪼 jellyfish', turtle: '🐢 a sea turtle', ray: 'a manta ray', shark: '🦈 a shark', dolphin: '🐬 dolphins', whale: '🐋 a whale' }[o.kind];
+    g.ui.toast(`Spotted ${nm}! (${O.seen.size}/7 sea life)`, 3); if (g.systems) g.systems.earn(o.kind === 'whale' ? 200 : 50, 'spotted ' + o.kind); }
+  draw(R) { if (this.idle) return; const M = this.M, t = this.g.time, sea = this.g.W.seaY, Q = (p, yaw, s, pitch, roll) => { const m = M4.trs(p, yaw, s); if (pitch || roll) M4.mul(m, M4.rotXYZ(pitch || 0, 0, roll || 0), m); return m; };
+    for (const o of this.a) { const w = Math.sin(o.t * 6) * 0.12;
+      if (o.kind === 'fish') { for (const f of o.fish) if (f.pos) R.push(o.mesh, Q(f.pos, f.yaw + Math.sin(t * 13 + f.ph) * 0.15, o.big ? 1 : 1.7), null, null, 1); }
+      else if (o.kind === 'jelly') { const pl = 1 + Math.sin(o.t * 2.2) * 0.12; R.push(M.oc_jelly, Q(o.pos, o.yaw, [pl, 1 / pl, pl]), null, null, 1); }
+      else if (o.kind === 'shark') R.push(M.oc_shark, Q(o.pos, o.yaw + w * 0.6, 1.2), null, null, 1);
+      else if (o.kind === 'ray') { const B = Q(o.pos, o.yaw, 1.3, Math.sin(o.t * 0.5) * 0.1); R.push(M.oc_ray, B, null, null, 1); const fl = Math.sin(o.t * 1.4) * 0.45; for (const s of [1, -1]) { const m = M4.mul(B, M4.trs([s * 0.45, 0, 0], s > 0 ? 0 : Math.PI, 1)); M4.mul(m, M4.rotXYZ(0, 0, fl), m); R.push(M.oc_raywing, m, null, null, 1); } }
+      else if (o.kind === 'turtle') { const B = Q(o.pos, o.yaw, 1.1); R.push(M.oc_turtle, B, null, null, 1); for (const [sx, sz, ph] of [[0.35, 0.3, 0], [-0.35, 0.3, Math.PI], [0.3, -0.35, 0.5], [-0.3, -0.35, Math.PI + 0.5]]) { const m = M4.mul(B, M4.trs([sx, 0, sz], sx > 0 ? -0.4 : Math.PI + 0.4, sz > 0 ? 1 : 0.6)); M4.mul(m, M4.rotXYZ(0, 0, (sx > 0 ? 1 : -1) * Math.sin(o.t * 1.6 + ph) * 0.55), m); R.push(M.oc_tfin, m, null, null, 1); } }
+      else if (o.kind === 'dolphin') for (const d of o.pod) { const ph = d.jump > 0 ? 1 - d.jump / 1.1 : 0, y = d.jump > 0 ? sea + Math.sin(ph * Math.PI) * 2.6 - 0.4 : o.pos[1] + Math.sin(o.t * 2 + d.ph) * 0.35, c = Math.cos(o.yaw), s = Math.sin(o.yaw);
+        const p = [o.pos[0] + d.off[0] * c + d.off[2] * s + (d.jump > 0 ? s * ph * 4 : 0), y, o.pos[2] - d.off[0] * s + d.off[2] * c + (d.jump > 0 ? c * ph * 4 : 0)]; R.push(M.oc_dolphin, Q(p, o.yaw, 1, d.jump > 0 ? -0.9 + ph * 1.8 : Math.sin(o.t * 2 + d.ph) * 0.15), null, null, 1); }
+      else if (o.kind === 'whale') R.push(M.oc_whale, Q(o.pos, o.yaw + w * 0.2, 1, o.bp || Math.sin(o.t * 0.4) * 0.05), null, null, 1); }
+    for (const s of this.spray) R.push(M.oc_spray, M4.trs(s.p, 0, 0.6 + s.t * 0.8), null, null, 1); }
+}
+// hooks (features.js loads later, so install when the world is built)
+function oceanHooks() { if (oceanHooks.done || typeof Features === 'undefined') return; oceanHooks.done = true;
+  const fu = Features.prototype.update; Features.prototype.update = function (dt, ...a) { const r = fu.call(this, dt, ...a); try { (this.g.ocean || (this.g.ocean = new Ocean(this.g))).update(dt); } catch (e) { const k = 'ocean: ' + e.message; if (this.g.errs && !this.g.errs.has(k)) { this.g.errs.set(k, 1); console.warn(k, e.stack); } } return r; };
+  const fd = Features.prototype.draw; Features.prototype.draw = function (R, ...a) { const r = fd.call(this, R, ...a); if (this.g.ocean) try { this.g.ocean.draw(R); } catch (e) { } return r; }; }
+
+</script>
+<script>
+// ============================================================================ islands2.js - the outer islands: the map, three times over
+// Nine more islands out in the open sea, two of them whole neighborhoods:
+//   Coconut Grove  - a flat island suburb: curving streets, houses with yards, pools, palms, parked cars, a harbor
+//   Palm Heights   - a hill suburb: streets winding up the slopes, mansions round the top, a lookout
+//   Big Banana Jungle (the biggest island), Mount Mango (a volcano with a lava crater), Pearl Resort, Turtle Island,
+//   Sandbar Atoll and Far Point lighthouse.
+// Every house is a real house: it has a front door and an inside (interior.js), and you can burgle it. Boats at each
+// neighborhood's harbor; Banana Cabs (cab.js) goes there too. The map (M) now shows the whole archipelago.
+'use strict';
+const HOODS = {};          // id -> { streets: [[name, pts]], houses: [{x, z, yaw, kind, street, n}], docks: [] }
+(() => {
+  const isle = (o) => ({ pads: [], roads: [], ...o });
+  const NEW = [
+    isle({ id: 'grove', name: 'Coconut Grove', x: 2350, z: -650, rx: 380, rz: 300, h: 7, seed: 21, hood: 1 }),
+    isle({ id: 'heights', name: 'Palm Heights', x: 600, z: 2450, rx: 420, rz: 340, h: 36, seed: 25, hood: 1 }),
+    isle({ id: 'jungle', name: 'Big Banana Jungle', x: -3150, z: 1100, rx: 700, rz: 560, h: 64, seed: 31, cell: 8 }),
+    isle({ id: 'volcano', name: 'Mount Mango', x: -2600, z: -2500, rx: 520, rz: 480, h: 150, seed: 37, rocky: 1, volcano: 1, cell: 8 }),
+    isle({ id: 'resort', name: 'Pearl Resort Isle', x: 3100, z: -2900, rx: 260, rz: 200, h: 6, seed: 41 }),
+    isle({ id: 'turtle', name: 'Turtle Island', x: -900, z: 3100, rx: 240, rz: 200, h: 14, seed: 59 }),
+    isle({ id: 'atoll', name: 'Sandbar Atoll', x: 3300, z: 1600, rx: 120, rz: 70, h: 2.5, seed: 43 }),
+    isle({ id: 'atoll2', name: 'Sandbar Atoll', x: 3480, z: 1790, rx: 90, rz: 60, h: 2.2, seed: 47 }),
+    isle({ id: 'farpoint', name: 'Far Point', x: 300, z: -3300, rx: 110, rz: 90, h: 34, seed: 53, rocky: 1 }),
+  ];
+  // Mount Mango: a crater at the top
+  const IN = islandNatural; islandNatural = function (I, x, z) { let h = IN(I, x, z); if (I.volcano && h > -90) { const d = Math.hypot((x - I.x) / I.rx, (z - I.z) / I.rz); if (d < 0.2) h -= (1 - d / 0.2) ** 1.6 * I.h * 0.42; } return h; };
+  // ---------------------------------------------------------------- neighborhood street plans
+  const TAU2 = Math.PI * 2, ellipse = (I, R, n, wob) => { const out = []; for (let a = 0; a <= n; a++) { const t = a / n * TAU2; out.push([I.x + Math.cos(t) * I.rx * R * (1 + wob * Math.sin(3 * t + I.seed)), I.z + Math.sin(t) * I.rz * R * (1 + wob * Math.cos(2 * t + I.seed))]); } return out; };
+  const line = (a, b, n, bend) => { const out = []; for (let i = 0; i <= n; i++) { const t = i / n, s = Math.sin(t * Math.PI) * bend, dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz) || 1; out.push([a[0] + dx * t - dz / L * s, a[1] + dz * t + dx / L * s]); } return out; };
+  const G = NEW[0], H = NEW[1];
+  HOODS.grove = { I: G, streets: [['Coconut Loop', ellipse(G, 0.52, 28, 0.07)], ['Mango Avenue', line([G.x - G.rx * 0.82, G.z + 6], [G.x + G.rx * 0.8, G.z - 4], 10, 18)], ['Lime Street', line([G.x + 8, G.z - G.rz * 0.8], [G.x - 6, G.z + G.rz * 0.8], 8, -14)],
+      ['Harbor Road', line([G.x - G.rx * 0.82, G.z + 6], [G.x - G.rx * 1.02, G.z + 30], 3, 0)], ['Papaya Court', line([G.x + G.rx * 0.3, G.z + G.rz * 0.25], [G.x + G.rx * 0.62, G.z + G.rz * 0.5], 4, 10)]], houses: [], dock: [G.x - G.rx * 1.02, G.z + 30] };
+  HOODS.heights = { I: H, streets: [['Palm Heights Drive', ellipse(H, 0.62, 30, 0.06)], ['Crest Circle', ellipse(H, 0.28, 18, 0.08)], ['Summit Road', line([H.x + H.rx * 0.62, H.z + 8], [H.x + H.rx * 0.28, H.z - 4], 6, 26)],
+      ['Switchback Lane', line([H.x - H.rx * 0.55, H.z - H.rz * 0.3], [H.x - H.rx * 0.22, H.z - H.rz * 0.16], 6, -22)], ['Bayview Road', line([H.x - 10, H.z - H.rz * 0.62], [H.x - 20, H.z - H.rz * 1.03], 4, 8)]], houses: [], dock: [H.x - 20, H.z - H.rz * 1.03] };
+  // houses: both sides of every street, facing it, on a flattened pad; mansions round the top of Palm Heights
+  for (const [id, Hd] of Object.entries(HOODS)) { const I = Hd.I, all = Hd.streets.map(s => s[1]); let num = 10;
+    for (const [sname, pts] of Hd.streets) { if (/Harbor|Bayview/.test(sname)) continue; let acc = 0;
+      for (let i = 0; i < pts.length - 1; i++) { const a = pts[i], b = pts[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]); for (let s = (acc > 0 ? 28 - acc : 0); s < L; s += 28) { const t = s / L, px = a[0] + (b[0] - a[0]) * t, pz = a[1] + (b[1] - a[1]) * t, nx = (b[1] - a[1]) / L, nz = -(b[0] - a[0]) / L;
+          for (const sd of [-1, 1]) { const top = id === 'heights' && sname === 'Crest Circle', off = top ? 24 : 18, x = px + nx * sd * off, z = pz + nz * sd * off;
+            if (IN(I, x, z) < 1.6 || IN(I, x + nx * sd * 10, z + nz * sd * 10) < 1.0) continue; if (all.some(q => polyDist(q, x, z) < (top ? 20 : 14))) continue; if (Hd.houses.some(h => Math.hypot(h.x - x, h.z - z) < (top ? 34 : 23))) continue;
+            Hd.houses.push({ x, z, yaw: Math.atan2(px - x, pz - z), kind: top ? 'mansion' : 'house', street: sname, n: num, nx: nx * sd, nz: nz * sd }); num += 2; I.pads.push([x, z, top ? 16 : 11]); } }
+        acc = (acc + L) % 28; } }
+    for (const [, pts] of Hd.streets) I.roads.push(pts); }
+  // a little shopping strip on Mango Avenue and a lookout on top of Palm Heights
+  HOODS.grove.plaza = [G.x + 60, G.z - 34]; G.pads.push([G.x + 60, G.z - 34, 22]); HOODS.heights.lookout = [H.x + 4, H.z + 2]; H.pads.push([H.x + 4, H.z + 2, 14]);
+  // the resort: one big flat lot; Far Point: a pad for the lighthouse
+  NEW[4].pads.push([NEW[4].x, NEW[4].z, 40]); NEW[8].pads.push([NEW[8].x + 30, NEW[8].z - 20, 10]);
+  for (const I of NEW) { ISLANDS.push(I); REGION_NAMES[I.id] = I.name; if (typeof DISTRICT_NAMES !== 'undefined') DISTRICT_NAMES[I.id] = I.name; for (const p of I.pads) p[3] = Math.max(0.9, IN(I, p[0], p[1])); if (I.roads.length) buildRoadNet(I.roads, (x, z) => islandBase(I, x, z), () => null); }
+})();
+
+// ---------------------------------------------------------------- placing everything (after the wilds and islands are generated)
+(() => { const GO = genOutdoors; genOutdoors = function (W) { GO(W); try { genIslands2(W); } catch (e) { console.warn('islands2', e); } }; })();
+function genIslands2(W) {
+  const P = W.world.places, put = (aid, x, z, yaw, sc, meta, y) => { if (!W.assets[aid]) return; P.push([aid, x, y != null ? y : terrainH(x, z), z, (yaw || 0) * 180 / Math.PI, sc || 1, null, null, meta || null]); };
+  const poi = (id, name, x, z, icon, region, extra) => W.wildPOI.push({ id, name, x, z, icon, region, ...(extra || {}) });
+  const R = (a, b) => { let s = (Math.abs(a * 73856093 ^ b * 19349663) % 100003) / 100003; return s; };
+  const veg = /^(od_pine|od_oak|od_dead|tree_banyan|palm$|bush$|od_flowers|grass_clump|od_boulder|od_fern|od_reeds|od_banana|od_pine_snow)/;
+  // 1. clear the generated forest off house lots, the plaza, the resort and the crater
+  const clear = []; for (const Hd of Object.values(HOODS)) { for (const h of Hd.houses) clear.push([h.x, h.z, h.kind === 'mansion' ? 20 : 15]); }
+  clear.push([...HOODS.grove.plaza, 34], [...HOODS.heights.lookout, 20]); const RS = ISLANDS.find(i => i.id === 'resort'), VO = ISLANDS.find(i => i.id === 'volcano'), FP = ISLANDS.find(i => i.id === 'farpoint');
+  clear.push([RS.x, RS.z, 70], [VO.x, VO.z, VO.rx * 0.24], [FP.x + 30, FP.z - 20, 14]);
+  const thin = { jungle: 0.72, volcano: 0.5, grove: 0.4, heights: 0.55 }; const inIsle = (id, x, z) => { const I = ISLANDS.find(i => i.id === id); return I && Math.abs(x - I.x) < I.rx * 1.4 && Math.abs(z - I.z) < I.rz * 1.4; };
+  for (let i = P.length - 1; i >= 0; i--) { const r = P[i]; if (!veg.test(r[0])) continue; const x = r[1], z = r[3];
+    if (clear.some(c => Math.hypot(x - c[0], z - c[1]) < c[2])) { P.splice(i, 1); continue; }
+    for (const id in thin) if (inIsle(id, x, z) && R(Math.round(x), Math.round(z)) > thin[id]) { P.splice(i, 1); break; } }
+  // 2. the neighborhoods
+  const asphalt = (pts, id) => { const b = new MeshBuilder(); b.group(id + '_m', { rough: 0.9 }); let minx = 1e9, maxx = -1e9, minz = 1e9, maxz = -1e9; const L = typeof crSample === 'function' ? crSample(pts, 3) : pts; const cx = L.reduce((s, p) => s + p[0], 0) / L.length, cz = L.reduce((s, p) => s + p[1], 0) / L.length; let prev = null, prevC = null;
+    for (let i = 0; i < L.length; i++) { const p = L[i], q = L[Math.min(L.length - 1, i + 1)], o = L[Math.max(0, i - 1)], dx = q[0] - o[0], dz = q[1] - o[1], l = Math.hypot(dx, dz) || 1, nx = dz / l, nz = -dx / l;
+      const A = [p[0] + nx * 3.6, p[1] + nz * 3.6], B = [p[0] - nx * 3.6, p[1] - nz * 3.6], ya = terrainH(A[0], A[1]) + 0.12, yb = terrainH(B[0], B[1]) + 0.12, col = [0.25, 0.26, 0.28].map(v => v * (0.95 + 0.08 * _hh(i, 5)));
+      const ia = b.vert([A[0] - cx, ya, A[1] - cz], [0, 1, 0], col, [A[0] / 4, A[1] / 4]), ib = b.vert([B[0] - cx, yb, B[1] - cz], [0, 1, 0], col, [B[0] / 4, B[1] / 4]); if (prev) b.quad(prev[1], ib, ia, prev[0]); prev = [ia, ib];
+      const cA = [p[0] + nx * 0.12, p[1] + nz * 0.12], cB = [p[0] - nx * 0.12, p[1] - nz * 0.12], yc = (ya + yb) / 2 + 0.02, dash = (i % 4) < 2 ? [0.95, 0.8, 0.2] : col;          // a dashed yellow centre line
+      const ja = b.vert([cA[0] - cx, yc, cA[1] - cz], [0, 1, 0], dash, [0, 0]), jb = b.vert([cB[0] - cx, yc, cB[1] - cz], [0, 1, 0], dash, [0, 0]); if (prevC) b.quad(prevC[1], jb, ja, prevC[0]); prevC = [ja, jb];
+      for (const v of [A, B]) { minx = Math.min(minx, v[0]); maxx = Math.max(maxx, v[0]); minz = Math.min(minz, v[1]); maxz = Math.max(maxz, v[1]); } }
+    W.meshes[id] = b.build(W.R, id, { icap: 2 }); W.meshes[id].noShadow = true; W.assets[id] = { cols: [], bb: [[minx - cx, -2, minz - cz], [maxx - cx, 30, maxz - cz]], far: 1 }; P.push([id, cx, 0, cz, 0, 1, null, null, { far: 1 }]); };
+  const shore = (x, z, tx, tz) => { const L = Math.hypot(tx - x, tz - z), n = Math.ceil(L / 2); for (let i = 0; i <= n; i++) { const qx = x + (tx - x) * i / n, qz = z + (tz - z) * i / n; if (terrainH(qx, qz) < W.seaY + 0.2) return [qx, qz]; } return [tx, tz]; };
+  const shirts = ['#e05a4a', '#3a7ad8', '#f2c23c', '#2a9a6a', '#b05ad0', '#f08a2a', '#eeeeee'], who = ['Resident', 'Neighbor', 'Dog walker', 'Jogger', 'Gardener', 'Retiree', 'Teen'];
+  let si = 0; for (const [id, Hd] of Object.entries(HOODS)) { const I = Hd.I;
+    Hd.streets.forEach(([nm, pts], k) => asphalt(pts, `hood_${id}_${k}`));
+    // street lamps along every street
+    for (const [, pts] of Hd.streets) { let acc = 0, side = 1; for (let i = 0; i < pts.length - 1; i++) { const a = pts[i], b = pts[i + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]); for (let s = 46 - acc; s < L; s += 46) { const t = s / L, x = a[0] + (b[0] - a[0]) * t, z = a[1] + (b[1] - a[1]) * t, nx = (b[1] - a[1]) / L * side, nz = -(b[0] - a[0]) / L * side; side = -side;
+          const lx = x + nx * 5.2, lz = z + nz * 5.2; if (terrainH(lx, lz) < 0.8) continue; put('street_lamp', lx, lz, Math.atan2(-nx, -nz), 1); if ((si++) % 2 === 0) W.wildLights.push([lx, terrainH(lx, lz) + 4.4, lz, 11, [1, 0.82, 0.55]]); } acc = (acc + L) % 46; } }
+    // the houses and their yards
+    for (const h of Hd.houses) { const y = terrainH(h.x, h.z), fx = Math.sin(h.yaw), fz = Math.cos(h.yaw), rx = fz, rz = -fx, r1 = R(Math.round(h.x), Math.round(h.z)), r2 = R(Math.round(h.z) + 7, Math.round(h.x) - 3);
+      put(h.kind, h.x, h.z, h.yaw, h.kind === 'mansion' ? 1 : 0.95 + r1 * 0.12, null, y);
+      const name = `${h.n} ${h.street}`; W.points.push({ type: h.kind, x: h.x + fx * 7, z: h.z + fz * 7, y, name, yaw: h.yaw * 180 / Math.PI, hood: id });
+      put('mailbox', h.x + fx * 12.5 + rx * 3, h.z + fz * 12.5 + rz * 3, h.yaw, 1); put(r2 < 0.5 ? 'palm' : 'street_palm', h.x + fx * 9 - rx * 6, h.z + fz * 9 - rz * 6, r1 * 6, 0.8 + r2 * 0.3, { wt: 'palm' });
+      if (r1 < 0.55) put('palm', h.x - fx * 8 + rx * 7, h.z - fz * 8 + rz * 7, r2 * 6, 0.9 + r1 * 0.3, { wt: 'palm' }); if (r2 > 0.35) put('bush', h.x + fx * 6 + rx * 5, h.z + fz * 6 + rz * 5, r1 * 6, 0.9);
+      put('od_flowers' + Math.floor(r2 * 4), h.x + fx * 7 - rx * 2, h.z + fz * 7 - rz * 2, r1 * 6, 1);
+      if (r1 > 0.6 || h.kind === 'mansion') put('pool', h.x - fx * (h.kind === 'mansion' ? 14 : 10), h.z - fz * (h.kind === 'mansion' ? 14 : 10), h.yaw, 1, null, y);
+      if (r2 < 0.24) put(r1 < 0.5 ? 'car_sedan' : 'car_suv', h.x + fx * 6 + rx * 8.5, h.z + fz * 6 + rz * 8.5, h.yaw + Math.PI / 2 * (r1 < 0.25 ? 1 : -1), 1, { car: 1 });
+      for (const sd of [-1, 1]) put('fence', h.x + rx * sd * 9 - fx * 2, h.z + rz * sd * 9 - fz * 2, h.yaw + Math.PI / 2, 1);
+      if (r2 > 0.8) W.wildPeds.push({ at: [h.x, h.z], peds: [{ x: h.x + fx * 8.5, z: h.z + fz * 8.5, yaw: h.yaw, act: r1 < 0.5 ? 'idle' : 'phone', name: who[Math.floor(r1 * who.length)], shirt: shirts[Math.floor(r2 * shirts.length) % shirts.length] }] }); }
+    // a harbor: pier + boat rental, facing the city
+    const [dx, dz] = Hd.dock, [sx, sz] = shore(dx, dz, dx + (dx - I.x) * 0.6, dz + (dz - I.z) * 0.6), yaw = Math.atan2(sx - dx, sz - dz);
+    put('pier', sx + Math.sin(yaw) * 10, sz + Math.cos(yaw) * 10, yaw, 1, null, 0); put('stall', dx, dz, yaw + Math.PI, 1);
+    W.rentals.push({ id: 'hood_' + id, name: `${I.name} Harbor`, x: dx, z: dz, spawn: [sx + Math.sin(yaw) * 26 + Math.cos(yaw) * 5, sz + Math.cos(yaw) * 26 - Math.sin(yaw) * 5], yaw });
+    poi(id, I.name, I.x, I.z, '🏡', id, { known: 1 }); poi(id + '_harbor', `${I.name} Harbor`, dx, dz, '⛵', id, { known: 1 }); }
+  // Coconut Grove's shops; Palm Heights' lookout
+  { const [px, pz] = HOODS.grove.plaza, y = terrainH(px, pz); const shops = Object.keys(W.assets).filter(k => /^bld_shops_\d/.test(k)); for (let i = 0; i < 3 && shops.length; i++) put(shops[(i * 2) % shops.length], px - 22 + i * 22, pz - 8, 0, 0.8, null, y);
+    put('parkbench', px - 10, pz + 10, Math.PI, 1); put('parkbench', px + 10, pz + 10, Math.PI, 1); put('palm', px - 28, pz + 12, 0, 1, { wt: 'palm' }); put('palm', px + 28, pz + 12, 1, 1, { wt: 'palm' }); put('car_sedan', px + 4, pz + 14, Math.PI / 2, 1, { car: 1 });
+    W.wildPeds.push({ at: [px, pz], peds: [{ x: px - 4, z: pz + 6, yaw: Math.PI, act: 'chat', name: 'Shopper', shirt: '#f08a2a' }, { x: px - 2, z: pz + 7, yaw: 0, act: 'chat', name: 'Shopper', shirt: '#3a7ad8' }] }); poi('grove_plaza', 'Grove Plaza', px, pz, '🛍', 'grove', { known: 1 }); }
+  { const [lx, lz] = HOODS.heights.lookout, y = terrainH(lx, lz); put('od_lookout', lx, lz, 0.3, 1, null, y); put('parkbench', lx + 8, lz + 5, 2, 1); W.viewpoints.push({ id: 'heights', name: 'Palm Heights Lookout', x: lx, y: y + 14.3, z: lz, reveals: ['heights', 'grove', 'turtle', 'jungle'] }); poi('heights_lookout', 'Palm Heights Lookout', lx, lz, '▲', 'heights'); }
+  // 3. the wild islands
+  { const I = ISLANDS.find(i => i.id === 'jungle'), x = I.x + 80, z = I.z - 40, y = terrainH(x, z); put('od_cabin', x, z, 0.4, 1, null, y); W.wildDoors.push({ x: x + Math.sin(0.4) * 3.6, z: z + Math.cos(0.4) * 3.6, yaw: 0.4, kind: 'cabin', name: "EXPLORER'S CAMP" });
+    put('od_tent0', x - 10, z + 6, 0.8); put('od_campfire', x - 4, z + 10); W.campfires.push([x - 4, terrainH(x - 4, z + 10), z + 10]); W.wildLights.push([x - 4, terrainH(x - 4, z + 10) + 1.2, z + 10, 14, [1, 0.5, 0.18]]);
+    put('od_chest', x + 6, z + 8, 1.1); W.chests.push({ id: 'jungle', x: x + 6, z: z + 8, cash: 3000, items: ['jewelbox', 'watch'], name: 'the explorer\'s footlocker' }); poi('jungle', 'Big Banana Jungle', I.x, I.z, '🌴', 'jungle'); poi('jungle_camp', "Explorer's Camp", x, z, '⛺', 'jungle'); }
+  { const I = VO, y = terrainH(I.x, I.z); const b = new MeshBuilder(); b.group('lava', { rough: 0.6, em: [1, 0.35, 0.06, 6] }); const n = 24, r = I.rx * 0.12; const c = b.vert([0, 0, 0], [0, 1, 0], [1, 0.4, 0.1], [0, 0]); let first = -1, last = -1;
+    for (let k = 0; k <= n; k++) { const a = k / n * Math.PI * 2, v = b.vert([Math.cos(a) * r, 0, Math.sin(a) * r], [0, 1, 0], [1, 0.3 + 0.2 * Math.sin(a * 5), 0.05], [0, 0]); if (last >= 0) b.tri(c, v, last); else first = v; last = v; }
+    W.meshes.lava_pool = b.build(W.R, 'lava_pool', { icap: 1 }); W.meshes.lava_pool.noShadow = true; W.assets.lava_pool = { cols: [], bb: [[-r, -1, -r], [r, 1, r]], far: 1 };
+    let ly = y; for (let k = 0; k < 8; k++) ly = Math.min(ly, terrainH(I.x + Math.cos(k) * r * 0.7, I.z + Math.sin(k) * r * 0.7)); P.push(['lava_pool', I.x, ly + 0.6, I.z, 0, 1, null, null, { far: 1 }]);
+    W.wildLights.push([I.x, ly + 6, I.z, 60, [1, 0.35, 0.08]]); const rim = [I.x + I.rx * 0.21, I.z]; const ry = terrainH(rim[0], rim[1]);
+    W.viewpoints.push({ id: 'volcano', name: 'Mount Mango Crater Rim', x: rim[0], y: ry + 2, z: rim[1], reveals: ['volcano', 'jungle', 'farpoint'] }); put('od_chest', rim[0] - 3, rim[1] + 4, 0.2); W.chests.push({ id: 'volcano', x: rim[0] - 3, z: rim[1] + 4, cash: 5000, items: ['trophy'], name: 'a volcanologist\'s strongbox' });
+    poi('volcano', 'Mount Mango (volcano)', I.x, I.z, '🌋', 'volcano'); }
+  { const I = RS, y = terrainH(I.x, I.z); put('mansion', I.x, I.z, Math.PI, 1.3, null, y); W.points.push({ type: 'mansion', x: I.x, z: I.z - 12, name: 'The Pearl Resort', yaw: 180, hood: 'resort' });
+    for (let k = 0; k < 3; k++) put('pool', I.x - 22 + k * 22, I.z - 28, 0, 1, null, y); for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2; put('palm', I.x + Math.cos(a) * 48, I.z + Math.sin(a) * 40, a, 1, { wt: 'palm' }); }
+    put('stall', I.x + 30, I.z - 36, 0, 1); put('cart', I.x - 30, I.z - 40, 0.4, 1, { car: 1 }); put('hammock', I.x + 12, I.z - 52, 0.2, 1);
+    W.wildPeds.push({ at: [I.x, I.z - 30], peds: [0, 1, 2, 3, 4].map(k => ({ x: I.x - 20 + k * 9, z: I.z - 36, yaw: Math.PI, act: k % 2 ? 'phone' : 'idle', name: ['Tourist', 'Lifeguard', 'Tourist', 'Bartender', 'Tourist'][k], shirt: shirts[k] })) });
+    const [sx, sz] = shore(I.x, I.z - 30, I.x, I.z - 400); put('pier', sx, sz - 10, Math.PI, 1, null, 0); W.rentals.push({ id: 'resort', name: 'Pearl Resort Marina', x: sx, z: sz + 8, spawn: [sx + 5, sz - 26], yaw: Math.PI, free: 1 });
+    poi('resort', 'Pearl Resort', I.x, I.z, '🏨', 'resort', { known: 1 }); }
+  { const I = FP, x = I.x + 30, z = I.z - 20, y = terrainH(x, z), yaw = Math.atan2(I.x - x, I.z - z); put('od_lighthouse', x, z, yaw, 1, null, y); W.wildDoors.push({ x: x + Math.sin(yaw) * 3.3, z: z + Math.cos(yaw) * 3.3, yaw, kind: 'lighthouse', name: 'FAR POINT LIGHT' });
+    W.lighthouses.push([x, y + 25.7, z]); W.wildLights.push([x, y + 25.7, z, 26, [1, 0.9, 0.6]]); W.viewpoints.push({ id: 'farpoint', name: 'Far Point Gallery', x: x + 2.4, y: y + 24.4, z, reveals: ['farpoint', 'volcano', 'resort'] }); poi('farpoint', 'Far Point Light', x, z, '☼', 'farpoint'); }
+  { const I = ISLANDS.find(i => i.id === 'turtle'); put('hammock', I.x, I.z, 0.3); put('od_chest', I.x + 4, I.z - 3, 1.2); W.chests.push({ id: 'turtle', x: I.x + 4, z: I.z - 3, cash: 1500, items: ['handbag', 'watch'], name: 'a beachcomber\'s chest' }); poi('turtle', 'Turtle Island', I.x, I.z, '🐢', 'turtle'); }
+  for (const id of ['atoll', 'atoll2']) { const I = ISLANDS.find(i => i.id === id); for (let k = 0; k < 7; k++) { const a = k / 7 * Math.PI * 2 + I.seed; put('palm', I.x + Math.cos(a) * I.rx * 0.4, I.z + Math.sin(a) * I.rz * 0.4, a, 0.9, { wt: 'palm' }); } }
+  { const I = ISLANDS.find(i => i.id === 'atoll'); put('od_chest', I.x, I.z, 0.5); W.chests.push({ id: 'atoll', x: I.x, z: I.z, cash: 1200, items: ['watch'], name: 'a castaway\'s stash' }); poi('atoll', 'Sandbar Atoll', I.x, I.z, '🏝', 'atoll'); }
+}
+
+// ---------------------------------------------------------------- the map: a second, coarser picture of the whole archipelago under the detailed one
+(() => { const hook = () => { if (typeof UI === 'undefined') return setTimeout(hook, 100); if (UI.prototype._outer) return; UI.prototype._outer = true;
+    const BM = UI.prototype.buildMapImage; UI.prototype.buildMapImage = function (...a) { const r = BM.apply(this, a); try { buildOuterMap(this); if (Array.isArray(this.mapLabels)) for (const I of ISLANDS) if (I.seed >= 21 && I.id !== 'atoll2') this.mapLabels.push([I.name.toUpperCase(), I.x, I.z + I.rz * 1.15 + 40, 1]); } catch (e) { console.warn('outer map', e); } return r; };
+    const DI = CanvasRenderingContext2D.prototype.drawImage; CanvasRenderingContext2D.prototype.drawImage = function (img, ...rest) { const ui = window.__mapUI;
+      if (ui && img === ui.mapImg && rest.length === 2 && ui.mapOuter) { const B = ui.mapB, k = ui.mapK || 0.93, O = ui.mapOuter; DI.call(this, O.c, (O.B.x0 - B.x0) * k + rest[0], (O.B.z0 - B.z0) * k + rest[1], O.c.width * k / O.k, O.c.height * k / O.k); }
+      return DI.call(this, img, ...rest); }; }; hook(); })();
+function buildOuterMap(ui) { const B = { x0: -4100, x1: 4100, z0: -3900, z1: 3900 }, k = 0.26, sea = ui.g.W.seaY; window.__mapUI = ui;
+  const c = document.createElement('canvas'); c.width = Math.round((B.x1 - B.x0) * k); c.height = Math.round((B.z1 - B.z0) * k); const x = c.getContext('2d');
+  const st = 12, sw = Math.round((B.x1 - B.x0) / st), sh = Math.round((B.z1 - B.z0) / st), img = new ImageData(sw, sh), Hh = new Float32Array(sw * sh);
+  for (let j = 0; j < sh; j++) for (let i = 0; i < sw; i++) { const wx = B.x0 + (i + 0.5) * st, wz = B.z0 + (j + 0.5) * st; Hh[j * sw + i] = Math.max(-80, terrainH(wx, wz)); }
+  for (let j = 0; j < sh; j++) for (let i = 0; i < sw; i++) { const h = Hh[j * sw + i], o = (j * sw + i) * 4; let r, g, b;
+    const wx = B.x0 + (i + 0.5) * st, wz = B.z0 + (j + 0.5) * st; r = 0; g = 0; b = 0;
+    if (h > sea - 0.4) { const f = sstep(-0.25, 0.35, fbm(wx / 260 + 5, wz / 260 - 2, 3)); if (h < 1.6) { r = 228; g = 210; b = 158; } else if (h > 98) { r = 150; g = 146; b = 140; } else { r = lerp(104, 46, f); g = lerp(156, 104, f); b = lerp(80, 52, f); } const s2 = clamp(h / 140, 0, 1) * 30; r += s2; g += s2; b += s2;
+      const slope = ((Hh[j * sw + Math.min(sw - 1, i + 1)] - Hh[j * sw + Math.max(0, i - 1)]) + (Hh[Math.min(sh - 1, j + 1) * sw + i] - Hh[Math.max(0, j - 1) * sw + i])) / (2 * st), shade = clamp(1 + slope * 0.55, 0.62, 1.32); r *= shade; g *= shade; b *= shade; }
+    if (h < sea + 0.4) { const d = sea - h, k2 = sstep(0, 22, d), wr = lerp(118, 26, k2), wg = lerp(208, 98, k2), wb = lerp(212, 160, k2), land = clamp((h - sea) / 0.8 + 0.5, 0, 1); r = lerp(wr, r, land); g = lerp(wg, g, land); b = lerp(wb, b, land); }
+    img.data[o] = r; img.data[o + 1] = g; img.data[o + 2] = b; img.data[o + 3] = 255; }
+  const tmp = document.createElement('canvas'); tmp.width = sw; tmp.height = sh; tmp.getContext('2d').putImageData(img, 0, 0); x.imageSmoothingEnabled = true; x.drawImage(tmp, 0, 0, c.width, c.height);
+  const T = (px, pz) => [(px - B.x0) * k, (pz - B.z0) * k];
+  // the neighborhoods' streets and houses
+  x.lineCap = 'round'; x.lineJoin = 'round'; for (const Hd of Object.values(HOODS)) { x.strokeStyle = '#4a4c52'; x.lineWidth = 8 * k * 1.6; for (const [, pts] of Hd.streets) { x.beginPath(); pts.forEach((p, i) => { const q = T(p[0], p[1]); if (i) x.lineTo(q[0], q[1]); else x.moveTo(q[0], q[1]); }); x.stroke(); }
+    for (const h of Hd.houses) { const q = T(h.x, h.z); x.fillStyle = h.kind === 'mansion' ? '#f0d9b5' : '#e8c9a0'; x.fillRect(q[0] - 2.2, q[1] - 2.2, 4.4, 4.4); } }
+  ui.mapOuter = { c, B, k }; }
 
 </script>
 <script>
@@ -6644,6 +6970,417 @@ class Features {
 
 </script>
 <script>
+// ============================================================================ p2p.js - online play anywhere (GitHub Pages, any website)
+// Ported from Tiny Titans Food Fight's p2p.js: the same small "room" interface as the claude.ai room capability
+// (presence, peers, onPeers, onConnection, connected, leave, join), built on PeerJS (WebRTC data channels). PeerJS's
+// free public server only introduces players; the game's traffic then goes browser to browser. On claude.ai the game
+// still uses claude.ai's own rooms; this is used when they aren't there. PeerJS is loaded the first time it's needed.
+(() => {          // kept private: only p2pLobby is shared
+let Peer = null;
+const P2P_LIBS = ['https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js', 'https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js', 'https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js'];
+function p2pLoadLib() { if (Peer) return Promise.resolve(Peer); const found = () => window.Peer || (window.peerjs && (window.peerjs.Peer || (window.peerjs.default && window.peerjs.default.Peer)));
+  if (found()) { Peer = found(); return Promise.resolve(Peer); }
+  return P2P_LIBS.reduce((p, url) => p.catch(() => new Promise((ok, no) => { const s = document.createElement('script'); s.src = url; s.async = true; s.onload = () => { const P = found(); if (P) { Peer = P; ok(P); } else no(new Error('no Peer')); }; s.onerror = () => no(new Error('load ' + url)); document.head.appendChild(s); })), Promise.reject(new Error('start')))
+    .catch(e => { throw Object.assign(new Error('could not load the online library'), { code: 'p2p_server' }); }); }
+// Peer-to-peer rooms (0.29): online play for anyone with the game's link, signed in or not, on
+// claude.ai or on any website. It speaks the same small "room" interface as the claude.ai room
+// capability (presence, peers, onPeers, onConnection, connected, leave), so net.js doesn't care
+// which one it got.
+//
+// How: PeerJS (WebRTC data channels; its free public server only introduces players to each other,
+// the game's traffic then goes directly between browsers, through its relay only when a network
+// won't allow a direct line). In each room one player's browser is the hub: it claims the room's
+// well-known id ("tinytitans-v1-<room code>"), everyone else connects to it, and it passes every
+// player's presence on to everyone. If the hub leaves, the others race to claim the id; the winner
+// becomes the new hub and the rest reconnect. A player keeps their own id through all of that.
+//
+// Slow lines (0.45): an update never waits behind older ones. A line still busy sending (more than
+// BACKLOG bytes waiting) skips the update (the next one carries everything: presence is the whole
+// state), and the hub keeps only the latest update of each player for that line, sent when it's free.
+// A player on Low internet says so in its keep-alive; the hub passes the others' updates to it 10
+// times a second (only the latest of each), and a hub on Low does that for everyone.
+// congested(): how many updates were held back in the last 5 s (Auto low internet goes by it).
+//
+// Lean updates (0.53): a line carries only what changed. The first update of a player down a line is the
+// whole presence ('p', numbered); after that each ('u') has only the parts that changed since that line
+// last had them (a part gone: null), and only the events (the presence's `e`: a list of numbered events)
+// that line hasn't had yet. Data channels here deliver everything (in any order), so nothing is lost;
+// each part carries the number of the update it came in, and an older one never overwrites a newer one.
+// A held-back update (a busy or Low line) costs nothing extra: the next one has everything that changed
+// since. The receiver puts each player's presence back together, with the events of the last 4 seconds.
+// Saying `ln: 1` (lean) in an update or keep-alive tells the other end this game can take lean updates;
+// a line to an older game gets whole presences as before (it'll be asked to reload anyway).
+// (0.54) A line still gets each player's whole presence every 3 s (a whole one that never arrived, sent
+// before the line was quite open, would otherwise leave that player missing at the other end for good).
+//
+// Everything that arrives is untrusted: the hub ties each connection to one player id, drops
+// oversized or malformed messages, and net.js checks every value it reads.
+
+const PREFIX = 'grantheftbanana-v1-';
+// PeerJS ids allow letters and digits joined by single dashes; room codes are lower case, so the
+// other characters a code may have become capitals.
+const hubIdFor = (name) => PREFIX + String(name).toLowerCase().replace(/[^a-z0-9]/g, (c) => ({ '.': 'D', '_': 'U', '-': 'H' }[c] || ''));
+const STALE_MS = 5000;     // a player not heard from in this long has gone
+const HUB_LOST_MS = 3500;  // the hub (or a player's line to it) silent this long: it's gone (a closed tab doesn't always say so)
+const MAX_BYTES = 15500;   // one message (PeerJS refuses JSON messages over about 16 KB)
+const BACKLOG = 48000;     // (0.45) bytes waiting on a line before it skips updates
+const LOW_EVERY = 100;     // (0.45) ms between the hub's batches to a Low player (or from a Low hub)
+const EV_KEEP_MS = 4000, EV_MAX = 90, KEY_MAX = 48, WHOLE_EV = 24; // (0.53) events kept per player; parts; events in a whole update
+const busy = (c) => (c?.dataChannel?.bufferedAmount || 0) > BACKLOG;
+// A connection error that isn't the connection going: a message too big, or sent a moment early.
+const harmless = (e) => e && (e.type === 'message-too-big' || e.type === 'not-open-yet');
+// Finding a way between two browsers (0.33): STUN servers tell a browser its public address (several, in
+// case one is down); TURN servers relay the game when two networks won't allow a direct line (PeerJS's own).
+// (0.82) School and work networks often block everything but web ports: the relays over TCP too, and a second
+// free public relay (the Open Relay Project) on ports 80 and 443, in case PeerJS's is busy or blocked.
+const ICE = [
+  { urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] },
+  { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478', 'turn:eu-0.turn.peerjs.com:3478?transport=tcp'], username: 'peerjs', credential: 'peerjsp' },
+  { urls: ['turn:openrelay.metered.ca:80', 'turn:openrelay.metered.ca:443', 'turn:openrelay.metered.ca:443?transport=tcp'], username: 'openrelayproject', credential: 'openrelayproject' },
+];
+const rid = () => Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 6);
+const isObj = (o) => !!o && typeof o === 'object' && !Array.isArray(o);
+const isEv = (x) => Array.isArray(x) && Number.isFinite(x[0]);
+
+// (0.53) One player's presence, put together from whole and lean updates (see above), with what a line to
+// another game needs to tell what changed (each part's JSON).
+class Held {
+  constructor() {
+    this.vals = new Map(); this.kn = new Map(); this.kj = new Map(); this.ev = new Map(); this.top = 0;
+    this.presence = Object.freeze({}); this.seen = Date.now(); this.partial = true;
+  }
+  _set(k, v, n) {
+    if (n <= (this.kn.get(k) ?? -1)) return; // (an older update than the one this part came in)
+    if (!this.vals.has(k) && this.vals.size >= KEY_MAX) return;
+    this.kn.set(k, n); this.top = Math.max(this.top, n);
+    if (v === null || v === undefined) { this.vals.delete(k); this.kj.delete(k); } else { this.vals.set(k, v); this.kj.set(k, JSON.stringify(v)); }
+  }
+  // the whole presence, in update n (an older game's carry no number: it simply replaces what we had)
+  full(p, n) {
+    if (!Number.isFinite(n)) n = this.top + 1;
+    for (const k of Object.keys(p)) if (k !== 'e') this._set(k, p[k], n);
+    for (const k of [...this.vals.keys()]) if (!Object.hasOwn(p, k) && (this.kn.get(k) ?? -1) < n) this._set(k, null, n);
+    this.events(p.e);
+    this.partial = false;
+  }
+  delta(d, n) { if (isObj(d) && Number.isFinite(n)) for (const k of Object.keys(d)) if (k !== 'e') this._set(k, d[k], n); }
+  events(list) {
+    if (!Array.isArray(list)) return;
+    const now = Date.now(), ev = this.ev;
+    for (let i = 0; i < list.length && i < 120; i++) { const x = list[i]; if (isEv(x) && !ev.has(x[0])) ev.set(x[0], { x, at: now }); }
+    for (const [q, v] of ev) if (now - v.at > EV_KEEP_MS) ev.delete(q);
+    if (ev.size > EV_MAX) { const qs = [...ev.keys()].sort((a, b) => a - b); for (let i = 0; i < qs.length - EV_MAX; i++) ev.delete(qs[i]); }
+  }
+  evList(max = EV_MAX) { const l = [...this.ev.values()].map((v) => v.x).sort((a, b) => a[0] - b[0]); return l.length > max ? l.slice(-max) : l; }
+  build() { this.presence = Object.freeze(Object.fromEntries([...this.vals, ['e', this.evList()]])); this.whole = null; }
+  // to send it whole: with its latest events only (a line taking it whole has had the others, or never
+  // will: one that just arrived doesn't go back over old events; and it has to fit in one message)
+  wholeP() { return (this.whole ||= Object.freeze(Object.fromEntries([...this.vals, ['e', this.evList(WHOLE_EV)]]))); }
+}
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+class P2PRoom {
+  constructor(name, opts) {
+    this.name = name;
+    this.hubId = hubIdFor(name);
+    this.opts = { debug: 0, config: { iceServers: ICE, sdpSemantics: 'unified-plan' }, ...opts };
+    this.me = rid();
+    this.mine = Object.freeze({}); this.self = new Held(); // (my presence, as lines get it)
+    this.others = new Map(); // player id -> Held (presence, seen)
+    this.peerHandlers = new Set(); this.connHandlers = new Set();
+    this.isHub = false; this.hub = null; this.client = null; this.conn = null; this.links = new Map(); this.heard = new Map(); // (hub) conn -> player id, conn -> last heard
+    this.hubSeen = 0;
+    this.ok = false; this.closed = false;
+    this.snap = this._snapshot();
+    this.sweep = setInterval(() => this._sweep(), 1000); // also the keep-alive both ways
+    this.low = false; this.held = []; // (0.45) Low internet; when updates were held back
+    this.pump = setInterval(() => this._flush(), LOW_EVERY / 2);
+  }
+  setLow(v) { this.low = !!v; }
+  congested() { const t = Date.now() - 5000; this.held = this.held.filter((x) => x > t); return this.held.length; }
+
+  // ------------------------------------------------------------------ the room interface
+  async presence(patch) {
+    const next = { ...this.mine };
+    for (const [k, v] of Object.entries(patch)) if (v === null) delete next[k]; else next[k] = v; // (a null field goes, as in the claude.ai room)
+    this.mine = Object.freeze(next);
+    this._mine();
+    if (this.isHub) this._relay(this.me, null);
+    else if (this.conn?.open) {
+      if (busy(this.conn)) { this.held.push(Date.now()); return; } // (the line is still sending older ones: skip this one; the next has it all)
+      this._send(this.conn, this.me, this.self);
+    }
+  }
+  // (0.53) my presence as a Held: each part's JSON (what changed?), my events
+  _mine() {
+    const s = this.self, m = this.mine;
+    for (const k of Object.keys(m)) {
+      if (k === 'e') continue;
+      const j = JSON.stringify(m[k]);
+      if (s.kj.get(k) !== j) { s.vals.set(k, m[k]); s.kj.set(k, j); }
+    }
+    for (const k of [...s.vals.keys()]) if (!Object.hasOwn(m, k)) { s.vals.delete(k); s.kj.delete(k); }
+    s.events(m.e);
+    s.presence = m; s.partial = false;
+  }
+  // (0.53) Send player `id`'s presence (Held h) down line c: the whole of it the first time (or to an older
+  // game, or when `whole`), else what that line hasn't had. False if it couldn't go (it goes whole next time).
+  _send(c, id, h, whole = false) {
+    const tx = (c.tx ||= new Map());
+    let s = tx.get(id), m;
+    const now = Date.now();
+    if (!c.open) { tx.delete(id); return false; } // (not quite open: the whole presence goes once it is)
+    if (!s || whole || !c.lean || now - s.at > 3000) {
+      s = { kj: new Map(h.kj), evs: new Set(h.ev.keys()), n: (s?.n || 0) + 1, at: now }; tx.set(id, s);
+      m = { t: 'p', id, n: s.n, ln: 1, p: h === this.self ? this.mine : h.wholeP() };
+    } else {
+      const d = [];
+      for (const [k, j] of h.kj) if (s.kj.get(k) !== j) { d.push([k, h.vals.get(k)]); s.kj.set(k, j); }
+      for (const k of [...s.kj.keys()]) if (!h.kj.has(k)) { d.push([k, null]); s.kj.delete(k); }
+      const e = [];
+      for (const [q, v] of h.ev) if (!s.evs.has(q)) { e.push(v.x); s.evs.add(q); }
+      for (const q of s.evs) if (!h.ev.has(q)) s.evs.delete(q);
+      m = { t: 'u', id, n: ++s.n };
+      if (d.length) m.p = Object.fromEntries(d);
+      if (e.length) m.e = e;
+    }
+    try {
+      if (JSON.stringify(m).length > MAX_BYTES) throw new Error('too big');
+      c.send(m); return true;
+    } catch { tx.delete(id); return false; } // (dropped: the next one goes whole)
+  }
+  peers() { return this.snap; }
+  onPeers(h) { this.peerHandlers.add(h); queueMicrotask(() => h({ peers: this.snap, joined: this.snap, left: [], updated: [] })); return () => this.peerHandlers.delete(h); }
+  onConnection(h) { this.connHandlers.add(h); queueMicrotask(() => h(this.ok)); return () => this.connHandlers.delete(h); }
+  connected() { return this.ok; }
+  emit() { return Promise.resolve(); }
+  on() { return () => {}; }
+  async leave() {
+    this.closed = true;
+    clearInterval(this.sweep); clearInterval(this.pump);
+    const bye = { t: 'bye', id: this.me };
+    try { if (this.isHub) this._broadcast(bye, null); else if (this.conn?.open) this.conn.send(bye); } catch { /* gone anyway */ }
+    await wait(60);
+    this.hub?.destroy(); this.client?.destroy();
+  }
+
+  // ------------------------------------------------------------------ connecting
+  // Resolves once this player is in the room (as the hub or connected to it); rejects if the
+  // introduction server can't be reached (code 'p2p_server'), or the room's hub can't be (code 'p2p_host').
+  // (0.82) It keeps trying for the whole time: one failed try (the free server slow to answer, a blip on the
+  // line) used to end it at once with "couldn't reach the server".
+  async start(timeoutMs = 30000) { await p2pLoadLib();
+    const until = performance.now() + timeoutMs;
+    this.tries = 0;
+    while (!this.closed) {
+      this.tries++;
+      this.onTry?.(this.tries);
+      const r = await this._attempt();
+      if (r === 'ok') return;
+      if (performance.now() > until) {
+        throw Object.assign(new Error(this.triedHub ? 'could not connect to the room\'s host' : 'the peer-to-peer service is unreachable'), { code: this.triedHub ? 'p2p_host' : 'p2p_server' });
+      }
+      await wait(r === 'fatal' ? Math.min(4000, 700 * this.tries) : 300 + Math.random() * 700); // (a failed try: a little longer before the next)
+    }
+  }
+  _setOk(ok) {
+    if (ok === this.ok) return;
+    this.ok = ok;
+    for (const h of this.connHandlers) try { h(ok); } catch { /* a handler's problem */ }
+  }
+  // One try: claim the room's id (be the hub), or connect to whoever has it.
+  async _attempt() {
+    const asHub = await new Promise((resolve) => {
+      const p = new Peer(this.hubId, this.opts);
+      const done = (v) => { clearTimeout(t); resolve(v); };
+      const t = setTimeout(() => { p.destroy(); done('fatal'); }, 6000);
+      p.on('open', () => { this.hub = p; done('ok'); });
+      p.on('error', (e) => {
+        if (this.hub === p) return; // (0.32) once we're the hub, a hiccup with the introduction server must not end the room
+        p.destroy(); done(e.type === 'unavailable-id' ? 'taken' : 'fatal');
+      });
+    });
+    if (asHub === 'ok') { this._becomeHub(); return 'ok'; }
+    if (asHub === 'fatal') return 'fatal';
+    return this._joinHub();
+  }
+  _becomeHub() {
+    this.isHub = true; this.client?.destroy(); this.client = null; this.conn = null;
+    this.hub.on('connection', (c) => this._accept(c));
+    this.hub.on('disconnected', () => this._rejoinServer()); // lost the introduction server: keep the players, take new ones again when it's back
+    this._setOk(true);
+  }
+  _rejoinServer() {
+    const h = this.hub;
+    if (this.closed || !h || h.destroyed || !h.disconnected || Date.now() < (this.rejoinAt || 0)) return;
+    this.rejoinAt = Date.now() + 4000;
+    try { h.reconnect(); } catch { /* try again on the next sweep */ }
+  }
+  async _joinHub() {
+    if (!this.client || this.client.destroyed) {
+      const ok = await new Promise((resolve) => {
+        const p = new Peer(this.opts);
+        const t = setTimeout(() => { p.destroy(); resolve(false); }, 6000);
+        p.on('open', () => { clearTimeout(t); this.client = p; resolve(true); });
+        p.on('error', (e) => { if (e.type === 'peer-unavailable') this.missing?.(); }); // nobody has the room's id (any more)
+        p.on('error', () => { if (this.client !== p) { clearTimeout(t); p.destroy(); resolve(false); } });
+        p.on('disconnected', () => { if (!this.closed && !p.destroyed) p.reconnect(); });
+      });
+      if (!ok) return 'fatal';
+    }
+    this.triedHub = true;
+    return new Promise((resolve) => {
+      const c = this.client.connect(this.hubId, { reliable: false, serialization: 'json' });
+      const t = setTimeout(() => { c.close(); resolve('retry'); }, 8000); // (a line through a relay takes a few seconds)
+      c.on('open', () => {
+        clearTimeout(t);
+        this.conn = c; this.missing = null; this.hubSeen = Date.now(); this._setOk(true);
+        for (const h of this.others.values()) h.kn.clear(); // (0.53) a new line: its updates are numbered afresh
+        this._send(c, this.me, this.self, true);
+        resolve('ok');
+      });
+      c.on('data', (m) => this._fromHub(m));
+      c.on('close', () => this._hubGone(c));
+      c.on('error', (e) => { if (!harmless(e)) this._hubGone(c); });
+      this.missing = () => { clearTimeout(t); this.missing = null; resolve('retry'); };
+    });
+  }
+  // The hub left: someone else takes over (whoever claims the id first), the rest reconnect.
+  async _hubGone(c) {
+    if (this.conn !== c || this.closed) return;
+    this.conn = null; this._setOk(false);
+    await wait(150 + Math.random() * 900);
+    while (!this.closed && !this.ok) {
+      const r = await this._attempt();
+      if (r === 'ok') break;
+      await wait(800 + Math.random() * 800);
+    }
+  }
+
+  // ------------------------------------------------------------------ messages
+  _valid(m) { return m && typeof m === 'object' && typeof m.id === 'string' && m.id.length <= 24 && (m.t === 'p' || m.t === 'u' || m.t === 'bye' || m.t === 'k'); }
+  _take(m) {
+    if (m.id === this.me || m.t === 'k') return false;
+    if (m.t === 'bye') { if (this.others.delete(m.id)) this._changed(); return false; }
+    let h = this.others.get(m.id);
+    if (m.t === 'p') { if (!isObj(m.p)) return false; h ||= new Held(); h.full(m.p, m.n); }
+    else { h ||= new Held(); h.delta(m.p, m.n); h.events(m.e); } // (a lean one before the whole one: kept, shown once that's here)
+    h.seen = Date.now(); h.build();
+    this.others.set(m.id, h);
+    if (!h.partial) this._changed();
+    return true;
+  }
+  _fromHub(m) {
+    this.hubSeen = Date.now();
+    if (m && (m.ln === 1 || m.t === 'u') && this.conn) this.conn.lean = true; // (0.53) the hub takes lean updates
+    if (m && m.t === 'k') return; // keep-alive
+    if (Array.isArray(m)) { for (const x of m.slice(0, 64)) if (this._valid(x)) this._take(x); return; } // everyone, on arrival
+    if (this._valid(m)) this._take(m);
+  }
+  // (hub) a player connects: tell them about everyone, then pass on what they send.
+  _accept(c) {
+    c.on('open', () => {
+      // everyone in the room so far, one message each (all in one could pass the size limit)
+      this._send(c, this.me, this.self, true);
+      for (const [id, h] of this.others) if (!h.partial) this._send(c, id, h, true);
+    });
+    this.heard.set(c, Date.now());
+    c.on('data', (m) => {
+      this.heard.set(c, Date.now());
+      if (!this._valid(m)) return;
+      const bound = this.links.get(c);
+      if (bound && bound !== m.id) return; // one player per connection: no speaking for others
+      if (!bound) { if (m.id === this.me) return; this.links.set(c, m.id); this.others.get(m.id)?.kn.clear(); } // (a new line: numbered afresh)
+      if (m.ln === 1 || m.t === 'u') c.lean = true; // (0.53) they take lean updates
+      if (m.t === 'k') { c.slow = m.lo === 1; return; } // keep-alive (lo: they're on Low internet)
+      try { if (JSON.stringify(m).length > MAX_BYTES) return; } catch { return; }
+      if (m.t === 'bye') { this._take(m); this._broadcast(m, c); return; }
+      if (this._take(m)) this._relay(m.id, c);
+    });
+    c.gone = () => {
+      const id = this.links.get(c);
+      this.links.delete(c); this.heard.delete(c);
+      if (id && this.others.delete(id)) { this._changed(); this._broadcast({ t: 'bye', id }, null); }
+    };
+    c.on('close', c.gone); c.on('error', (e) => { if (!harmless(e)) c.gone(); });
+  }
+  _broadcast(m, except) { // (a goodbye or a keep-alive)
+    for (const c of this.heard.keys()) {
+      if (c === except || !c.open) continue;
+      if (m.t === 'bye') { c.pend?.delete(m.id); c.tx?.delete(m.id); } // (a held-back update of theirs mustn't bring them back)
+      try { c.send(m); } catch { /* a slow line drops one */ }
+    }
+  }
+  // (hub) player `id`'s presence changed: tell every other line
+  _relay(id, except) {
+    const h = id === this.me ? this.self : this.others.get(id);
+    if (!h || h.partial) return;
+    for (const c of this.heard.keys()) {
+      if (c === except || !c.open || this.links.get(c) === id) continue;
+      // (0.45) a Low line (or a Low hub), or a line still busy: it gets it later (0.53: all that changed meanwhile, at once)
+      if (this.low || c.slow || busy(c)) {
+        if (busy(c)) this.held.push(Date.now());
+        (c.pend ||= new Set()).add(id);
+        continue;
+      }
+      this._send(c, id, h);
+    }
+  }
+  // (hub) the held-back updates go out: to a free line, at most every LOW_EVERY ms for a Low one
+  _flush() {
+    if (!this.isHub) return;
+    const now = Date.now();
+    for (const c of this.heard.keys()) {
+      if (!c.pend?.size || !c.open || busy(c)) continue;
+      if ((this.low || c.slow) && now - (c.sentAt || 0) < LOW_EVERY) continue;
+      c.sentAt = now;
+      for (const id of c.pend) { const h = id === this.me ? this.self : this.others.get(id); if (h && !h.partial) this._send(c, id, h); }
+      c.pend.clear();
+    }
+  }
+  _sweep() {
+    const now = Date.now();
+    if (this.isHub) {
+      this._rejoinServer();
+      this._broadcast({ t: 'k', ln: 1 }, null);
+      for (const [c, t] of this.heard) if (now - t > STALE_MS) { c.gone(); try { c.close(); } catch { /* already */ } }
+    } else if (this.conn) {
+      try { this.conn.send({ t: 'k', id: this.me, lo: this.low ? 1 : 0, ln: 1 }); } catch { /* the check below decides */ }
+      if (now - this.hubSeen > HUB_LOST_MS) { const c = this.conn; try { c.close(); } catch { /* already */ } this._hubGone(c); }
+    }
+    let gone = false;
+    for (const [id, v] of this.others) if (now - v.seen > STALE_MS) { this.others.delete(id); gone = true; }
+    if (gone) this._changed();
+  }
+  _snapshot() {
+    const list = [{ peer: this.me, by: null, isMe: true, sameTab: true, kind: 'viewer', guest: false, presence: this.mine, updatedAt: Date.now() }];
+    for (const [peer, v] of this.others) if (!v.partial) list.push({ peer, by: null, isMe: false, sameTab: false, kind: 'viewer', guest: false, presence: v.presence, updatedAt: v.seen });
+    return Object.freeze(list);
+  }
+  _changed() {
+    this.snap = this._snapshot();
+    for (const h of this.peerHandlers) try { h({ peers: this.snap, joined: [], left: [], updated: [] }); } catch { /* a handler's problem */ }
+  }
+}
+
+// A lobby like the claude.ai room capability's: join(name) gives that room.
+function p2pLobby(opts = {}) {
+  return {
+    kind: 'p2p',
+    async join(name, onTry = null) {
+      const room = new P2PRoom(name, opts);
+      room.onTry = onTry; // (0.82: each try, for the "still connecting" note)
+      try { await room.start(); } catch (e) { await room.leave(); throw e; }
+      return room;
+    },
+  };
+}
+
+window.p2pLobby = p2pLobby;
+})();
+
+</script>
+<script>
 // ============================================================================ online.js
 // Online play over the artifact's live room (everyone who has the game open right now). Each player shares their own
 // state as presence about ten times a second: where they are, what their monkey is doing, the car they're in, how
@@ -6706,8 +7443,10 @@ class Online {
     this.input.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') { this.sendChat(this.input.value); this.closeChat(); } else if (e.key === 'Escape') this.closeChat(); });
     this.panel = document.getElementById('online'); this.renderHud(); this.connect(); }
   // ---------------------------------------------------------------- connection
-  async connect() { const C = window.claude; if (!C || typeof C.use !== 'function') { this.status = 'offline'; this.renderHud(); return; } this.status = 'connecting'; this.renderHud();
-    let room = null, user = null; try { [room, user] = await Promise.all([C.use('room'), C.use('user')]); } catch (e) { room = null; }
+  async connect() { const C = window.claude; this.status = 'connecting'; this.renderHud(); let room = null, user = null;
+    if (C && typeof C.use === 'function') { try { [room, user] = await Promise.all([C.use('room'), C.use('user')]); } catch (e) { room = null; } }
+    // not on claude.ai (GitHub Pages, any other site): peer-to-peer rooms, as in Tiny Titans (p2p.js)
+    if (!room && typeof window.p2pLobby === 'function') { try { const L = window.p2pLobby(); room = await L.join('public'); room.join = n => L.join(n); this.via = 'p2p'; } catch (e) { room = null; this.p2pErr = (e && e.message) || 'unreachable'; } }
     if (!room) { this.status = 'offline'; this.renderHud(); return; } this.lobby = room; this.user = user;
     if (user) { try { this.myId = await user.id(); } catch (e) { this.myId = null; } }
     room.onConnection(c => { this.status = c ? 'online' : 'connecting'; this.renderHud(); }, () => { this.status = 'offline'; this.renderHud(); });
@@ -7607,7 +8346,7 @@ function netWrapCamera() { if (typeof Camera !== 'function' || Camera._netWrappe
 // with headphones, weather orders, Trackify, Quick GPS and a bank statement. The old big phone screens open from the
 // Jobs, Fences, Ransom, Hideouts, Skills, Wardrobe, Journal, Stats and Help apps.
 const PHONE_APPS = [
-  ['contacts', '📞', 'Contacts', '#21b35a'], ['messages', '💬', 'Messages', '#2f8cff'], ['jobs', '📋', 'Jobs', '#e8b40c'], ['gps', '🧭', 'Quick GPS', '#14a3a3'], ['camera', '📷', 'Camera', '#5b6670'],
+  ['contacts', '📞', 'Contacts', '#21b35a'], ['messages', '💬', 'Messages', '#2f8cff'], ['social', '🍌', 'Bananagram', '#e1306c'], ['jobs', '📋', 'Jobs', '#e8b40c'], ['gps', '🧭', 'Quick GPS', '#14a3a3'], ['camera', '📷', 'Camera', '#5b6670'],
   ['stocks', '📈', 'BANQ', '#1f9d55'], ['bank', '🏦', 'Mango Bank', '#c43b2f'], ['radio', '🎧', 'Radio', '#8e44ad'], ['settings', '⚙️', 'Settings', '#7b8794'],
   ['gallery', '🖼', 'Gallery', '#d35400'], ['weather', '⛅', 'Weather', '#3aa0e0'], ['trackify', '📡', 'Trackify', '#2ecc71'], ['exports', '🚗', 'Exports', '#b03a2e'], ['online', '🌐', 'Online', '#ff4fa0'],
   ['market', '🛒', 'Fences', '#c0392b'], ['ransom', '💰', 'Ransom', '#27ae60'], ['bases', '⌂', 'Hideouts', '#a67c00'], ['skills', '⭐', 'Skills', '#f39c12'],
@@ -7653,6 +8392,9 @@ const PHONE_CALLS = [
 
 class Phone {
   constructor(g) {
+    // an always-there phone button (bottom left, over the minimap): a click opens it, whatever keyboard the player has
+    if (!document.getElementById('phonebtn')) { const b = document.createElement('div'); b.id = 'phonebtn'; b.title = 'Phone (Tab, N or `)'; b.innerHTML = '<span>📱</span><i>Tab · N</i>';
+      b.addEventListener('mousedown', e => { e.preventDefault(); e.stopPropagation(); const ph = g.phone; if (!ph) return; if (g.mode === 'play') ph.toggle(); }); document.body.appendChild(b); }
     this.g = g; this.open = false; this.app = null; this.sel = 0; this.page = 0; this.stack = []; this.call = null; this.dial = ''; this.tipT = 70; this.callT = 400 + Math.random() * 300; this.stockT = 0; this.liveT = 0; this.cool = {};
     let c = {}; try { c = JSON.parse(localStorage.getItem('ps-phone') || '{}') || {}; } catch (e) { }
     this.cfg = Object.assign({ wall: 0, skin: 0, ring: 0, dnd: false, tips: true, big: false, headphones: false, msgs: [], snakeBest: 0, own: {}, px: {}, hist: {}, ledger: [], exp: null, expDone: 0, lastCar: 'sports', seenTips: [] }, c);
@@ -7679,6 +8421,7 @@ class Phone {
 #phonehs .app.sel { background: #ffffff38; outline: 2px solid #fff; } #phonehs .app .bd { position: absolute; top: 0; right: 10px; background: #ff3b30; border-radius: 9px; padding: 0 5px; font-size: 10px; font-weight: 800; }
 #phonehs .dots { display: flex; justify-content: center; gap: 6px; padding: 8px; } #phonehs .dots i { width: 7px; height: 7px; border-radius: 50%; background: #fff6; } #phonehs .dots i.on { background: #fff; }
 #phonehs .row { background: #000000a8; border-radius: 12px; padding: 8px 10px; margin: 0 0 5px; cursor: pointer; display: flex; align-items: center; gap: 8px; border: 2px solid transparent; }
+#phonehs .row img.th { width: 44px; height: 44px; object-fit: cover; border-radius: 8px; flex: none; } #phonehs .row.pic { padding: 3px; } #phonehs .row img.bigpic { width: 100%; border-radius: 10px; display: block; }
 #phonehs .row.sel { border-color: #ffd447; background: #1d1d1dd8; } #phonehs .row .ri { font-size: 18px; width: 22px; text-align: center; } #phonehs .row .tx { flex: 1; min-width: 0; }
 #phonehs .row .t { font-weight: 700; overflow: hidden; text-overflow: ellipsis; } #phonehs .row .s { font-size: 11px; opacity: .75; margin-top: 1px; } #phonehs .row .r { font-weight: 800; font-size: 12px; white-space: nowrap; }
 #phonehs .row.dim { opacity: .55; } #phonehs .row.unread .t::after { content: ' •'; color: #4fb3ff; } #phonehs .up { color: #5dff8f; } #phonehs .dn { color: #ff6b6b; }
@@ -7754,14 +8497,14 @@ class Phone {
     if (this.app === 'stocks' && this.sub) { const cv = this.E('canvas'); cv.width = 216; cv.height = 90; body.appendChild(cv); this.spark(cv, this.sub); }
     if (this.app === 'gallery' && this.sub != null) { const im = this.E('img'); im.src = this.photos[this.sub] || ''; im.style.cssText = 'width:100%;border-radius:10px;margin-bottom:6px'; body.appendChild(im); }
     const rows = this.rows(); if (this.sel >= rows.length) this.sel = Math.max(0, rows.length - 1);
-    rows.forEach((r, i) => { const d = this.E('div', 'row' + (i === this.sel ? ' sel' : '') + (r.dim ? ' dim' : '') + (r.unread ? ' unread' : '')); d.dataset.i = i; if (r.i) d.appendChild(this.E('span', 'ri', r.i));
+    rows.forEach((r, i) => { const d = this.E('div', 'row' + (i === this.sel ? ' sel' : '') + (r.dim ? ' dim' : '') + (r.unread ? ' unread' : '')); d.dataset.i = i; if (r.img && r.big) { d.classList.add('pic'); const im = this.E('img', 'bigpic'); im.src = r.img; d.appendChild(im); body.appendChild(d); return; } if (r.img) { const im = this.E('img', 'th'); im.src = r.img; d.appendChild(im); } else if (r.i) d.appendChild(this.E('span', 'ri', r.i));
       const tx = this.E('div', 'tx'); tx.appendChild(this.E('div', 't', r.t)); if (r.s) tx.appendChild(this.E('div', 's', r.s)); d.appendChild(tx); if (r.r != null) { const rr = this.E('span', 'r ' + (r.rc || ''), r.r); d.appendChild(rr); } body.appendChild(d); });
     if (!rows.length) body.appendChild(this.E('div', 'foot', 'Nothing here yet.'));
     const s = body.querySelector('.row.sel'); if (s) s.scrollIntoView({ block: 'nearest' });
     foot.textContent = this.footFor(); }
   clock() { const t = this.g.dayTime * 24, h = Math.floor(t), m = Math.floor((t - h) * 60); return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`; }
   greeting() { const h = this.g.dayTime * 24; return h < 5 ? 'Late night' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'; }
-  badgeFor(id) { if (id === 'messages') return this.unread(); if (id === 'exports' && this.expReady()) return '!'; return 0; }
+  badgeFor(id) { if (id === 'messages') return this.unread(); if (id === 'social' && this.g.social) return this.g.social.unseen; if (id === 'exports' && this.expReady()) return '!'; return 0; }
   unread() { return this.cfg.msgs.filter(m => !m.read).length; }
   title() { if (this.app === 'messages' && this.sub != null) { const m = this.cfg.msgs[this.sub]; return m ? m.from : ''; } if (this.app === 'stocks' && this.sub) { const s = PHONE_STOCKS.find(q => q[0] === this.sub); return s ? s[1] : ''; } return ''; }
   footFor() { return { contacts: 'Enter: call', messages: this.sub != null ? '' : 'Enter: read', stocks: this.sub ? '' : 'Prices move every few seconds', gps: 'Enter: set waypoint', trackify: 'Enter: set waypoint', radio: 'Headphones keep it playing on foot', exports: 'Deliver to Gus\'s Garage 🔧 · damage lowers the price' }[this.app] || ''; }
@@ -7977,6 +8720,249 @@ class Phone {
 
 </script>
 <script>
+// ============================================================================ social.js - Bananagram (the city's photo app) + selfie camera
+// Take photos (P, or the phone's Camera), flip to a selfie with F, and post them: B snaps and posts at once, or pick one
+// from your Gallery in the Bananagram app. Likes, comments and followers depend on what's in the picture: a selfie on top
+// of a moving bus with Animal Control after you beats a sunset in the park. Followers unlock paying sponsors. The city
+// posts too: people photograph you mid-crime, and online players' posts show up in your feed.
+'use strict';
+const BG_SPONSORS = [[50, 'Peel & Co. Sunglasses', 250], [200, 'Mango Cola', 600], [1000, 'Bananaphone', 1500], [5000, 'Gorilla Grips', 4000], [20000, 'Jungle Juice', 10000], [100000, 'Port Mango Tourism Board', 25000]];
+const BG_PEOPLE = ['coco_loco', 'brayden_vale', 'mango_mia', 'tourist_tina', 'surfer_sol', 'gran_gloria', 'deejay_dex', 'nina_nails', 'pastor_pete', 'kayla.k', 'big_tuna', 'reef_rita', 'officer_o_hara', 'banana_ben', 'lil_peel'];
+const BG_CM = {
+  any: ['😂😂😂', 'iconic', 'no way 😳', 'who let him have a phone', 'living his best life', '🔥🔥', 'this city is wild', 'lmaooo', 'certified Port Mango moment', 'ok but the lighting 😍'],
+  selfie: ['the confidence 😭', 'cute fur ngl', 'main character energy', 'smile for the cameras!'],
+  wanted: ['ANIMAL CONTROL IS RIGHT BEHIND YOU', 'bro is posting DURING the chase 💀', 'reported 🚨', 'run monkey run', 'the audacity'],
+  roof: ['GET OFF THE BUS 😭', 'my bus driver is screaming', 'roof rider supremacy 🚌', 'this is how I want to commute'],
+  water: ['the reef looks unreal 🐠', 'can monkeys even swim??', 'ocean vibes 🌊'],
+  car: ['is that... your car?', 'nice whip 👀', 'that car looks stolen tbh', 'vroom vroom'],
+  night: ['city lights 🌃', 'night shift', 'go to sleep 😭'],
+};
+const BG_CAP = {
+  selfie: ['Selfie in {area} 🍌', 'Me, myself and {area}', 'Feeling cute, might rob a bank later', 'Hi from {area} 👋'],
+  wanted: ['Animal Control can\'t catch me 😎 #wanted', 'Running from the law in {area} 🚨', 'They\'ll never take me alive 🐒'],
+  roof: ['Riding on top of a {roof} like a legend 🚌', 'Best seat on the {roof}', 'Commute: roof class'],
+  water: ['Down where the fish are 🐠', 'Ocean days 🌊', 'Swim break in {area}'],
+  car: ['New whip: {veh} 🏎️', 'Cruising {area} in the {veh}', 'Borrowed it. Will return it. Maybe.'],
+  night: ['Port Mango by night 🌙', '{area} after dark ✨'],
+  any: ['Vibes in {area} ✨', 'Just {area} things', 'Another day in Port Mango 🌴', 'Postcard from {area}'],
+};
+const bgPick = a => a[Math.floor(Math.random() * a.length)];
+const bgFmt = n => n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e4 ? Math.round(n / 1e3) + 'k' : n >= 1e3 ? (n / 1e3).toFixed(1) + 'k' : String(Math.round(n));
+
+class Social {
+  constructor(g) { this.g = g; this.unseen = 0; this.toastT = 0; this.npcT = 40 + Math.random() * 30; this.crimes = []; this.spotPending = false; this.lastPostT = 0;
+    let s = {}; try { s = JSON.parse(localStorage.getItem('ps-bgram') || '{}') || {}; } catch (e) { }
+    this.st = Object.assign({ handle: 'pockets_' + (100 + Math.floor(Math.random() * 900)), followers: 0, fol: 0, ms: 0, posts: [], feed: [], seq: 1 }, s);
+    if (!Array.isArray(this.st.posts)) this.st.posts = []; if (!Array.isArray(this.st.feed)) this.st.feed = []; this.save(); }
+  save() { try { localStorage.setItem('ps-bgram', JSON.stringify(this.st)); } catch (e) { this.st.posts = this.st.posts.slice(0, 6); try { localStorage.setItem('ps-bgram', JSON.stringify(this.st)); } catch (e2) { } } }
+  // ---------------------------------------------------------------- what's in the picture
+  context() { const g = this.g, p = g.player, S = g.systems, h = g.dayTime * 24; const c = { area: (g.ui && g.ui.areaName) || 'Port Mango', wanted: Math.round(S.captureLevel || 0), veh: p.vehicle ? p.vehicle.name : null, roof: p.ride && p.ride.alive ? p.ride.spec.name : null,
+      water: p.underwater ? 'under' : p.state === 'swim' ? 'swim' : null, night: h < 5.5 || h > 19.5, selfie: !!g.cam.selfie, filter: g.ui ? g.ui.photoFilter : 0, speed: p.vehicle ? Math.round(Math.hypot(p.vehicle.vel[0], p.vehicle.vel[1])) : 0 };
+    if (p.ride && p.ride.alive) c.speed = Math.round(Math.hypot(p.ride.vel[0], p.ride.vel[1])); return c; }
+  kinds(c) { const k = []; if (c.wanted > 0) k.push('wanted'); if (c.roof) k.push('roof'); if (c.water) k.push('water'); if (c.veh) k.push('car'); if (c.selfie) k.push('selfie'); if (c.night) k.push('night'); k.push('any'); return k; }
+  caption(c) { const k = this.kinds(c)[0]; return bgPick(BG_CAP[k]).replace('{area}', c.area).replace('{roof}', (c.roof || 'bus').replace(/^City /, '')).replace('{veh}', c.veh || 'car'); }
+  hype(c) { let m = 1; if (c.selfie) m *= 1.35; if (c.roof) m *= 1.4 + Math.min(1, c.speed / 15); if (c.wanted) m *= 1 + 0.6 * c.wanted; if (c.veh) m *= 1.2 + Math.min(0.6, c.speed / 40); if (c.water === 'under') m *= 1.7; else if (c.water) m *= 1.25; if (c.night) m *= 1.15; if (c.filter) m *= 1.1; return m; }
+  // ---------------------------------------------------------------- posting
+  post(img, c, cap) { const g = this.g, now = Date.now(); c = c || this.context(); let m = this.hype(c); if (now - this.lastPostT < 60000) m *= 0.55;          // spamming the feed wears people out
+    this.lastPostT = now; const f = this.st.followers; const target = Math.max(3, Math.round((12 + f * 0.35) * m * (0.7 + Math.random() * 0.6)));
+    const P = { id: this.st.seq++, by: 'me', img, cap: cap || this.caption(c), c, t: now, likes: 0, target, cm: [], cmT: 4 + Math.random() * 6, hot: 150 };
+    this.st.posts.unshift(P); if (this.st.posts.length > 15) this.st.posts.length = 15; this.save();
+    g.ui.toast(`🍌 Posted to Bananagram: "${P.cap}"`, 3); g.audio.play('ui');
+    const on = g.online; if (on && on.status === 'online' && on.plus) try { on.plus.send('bgpost', P.cap.slice(0, 90), c.area.slice(0, 30)); } catch (e) { }
+    return P; }
+  // a photo just taken: remember what was in it (and post it, if B was pressed)
+  onSnap(postNow) { const ph = this.g.phone; if (!ph || !ph.photos.length) return; const c = this.context(); ph.photoMeta = ph.photoMeta || []; ph.photoMeta.unshift(c); ph.photoMeta.length = Math.min(ph.photoMeta.length, ph.photos.length); try { localStorage.setItem('ps-gallery-meta', JSON.stringify(ph.photoMeta)); } catch (e) { }
+    if (postNow) this.post(ph.photos[0], c); }
+  // ---------------------------------------------------------------- the city talks
+  npcPost(text, img, by) { const P = { id: this.st.seq++, by: by || bgPick(BG_PEOPLE), img: img || null, cap: text, t: Date.now(), likes: Math.round(5 + Math.random() * 300), target: 0, cm: [] }; this.st.feed.unshift(P); if (this.st.feed.length > 25) this.st.feed.length = 25; this.unseen++; this.save(); return P; }
+  npcTick() { const g = this.g, S = g.systems, p = g.player, now = Date.now(), recent = this.crimes.filter(q => now - q.t < 120000);
+    if (recent.length && Math.random() < 0.7) { const q = bgPick(recent), near = g.npcs && g.npcs.peds ? g.npcs.peds.some(n => !(n.knock > 0) && Math.hypot(n.pos[0] - p.pos[0], n.pos[2] - p.pos[2]) < 30) : true;
+      const line = bgPick([`did anyone else just see a monkey ${q.why} in ${q.area}??`, `MONKEY ON THE LOOSE in ${q.area} 😭 (${q.why})`, `${q.area} is not safe today. a monkey. ${q.why}. i can't`, `Port Mango news: monkey suspect wanted for "${q.why}" 🚨`]);
+      if (near && (S.captureLevel || 0) >= 1) { this.spotPending = line; return; }          // they filmed it: the next frame becomes the picture
+      this.npcPost(line); this.note(`🍌 Bananagram: someone posted about you!`); return; }
+    const pool = ['Rainbow Reef is unreal today 🐠 #PortMango', 'traffic on the bridge AGAIN 🙄', 'who keeps riding on top of the buses??', 'best tacos in the city, fight me 🌮', 'the pond in Banyan Park has turtles now 🐢', 'sunset from Palm Walk 🌅', 'Animal Control vans everywhere today. what is going on', 'saw a whale off the coast!!! 🐋', 'Coconut Grove block party this weekend 🎉', 'Palm Heights view at night >>>', 'monkey sightings up 400% this month, says the news', 'my car got jacked by a MONKEY. a MONKEY.'];
+    this.npcPost(bgPick(pool)); }
+  onCrime(why) { this.crimes.push({ why: String(why || 'cause chaos').replace(/_/g, ' '), area: (this.g.ui && this.g.ui.areaName) || 'Port Mango', t: Date.now() }); if (this.crimes.length > 8) this.crimes.shift(); }
+  note(t) { if (this.toastT > 0) return; this.toastT = 6; this.g.ui.toast(t, 2.4); }
+  // ---------------------------------------------------------------- likes, comments, followers, sponsors
+  update(dt) { const g = this.g; if (!g.started) return; this.toastT -= dt; this.npcT -= dt; if (this.npcT <= 0) { this.npcT = 55 + Math.random() * 60; try { this.npcTick(); } catch (e) { } }
+    let dirty = false;
+    for (const P of this.st.posts) { if (!(P.hot > 0)) continue; P.hot -= dt; const before = P.likes; P.likes = Math.min(P.target, P.likes + Math.max(dt * 0.5, (P.target - P.likes) * dt * 0.045)); const got = Math.floor(P.likes) - Math.floor(before);
+      if (got > 0) { dirty = true; this.st.fol += got * (0.3 + 0.12 * Math.min(2, this.hype(P.c || {}))); const nf = Math.floor(this.st.fol); if (nf > 0) { this.st.followers += nf; this.st.fol -= nf; }
+        for (const m of [10, 50, 100, 500, 1000, 5000, 10000]) if (before < m && P.likes >= m) { this.note(`❤️ Your post hit ${bgFmt(m)} likes!`); this.unseen++; } }
+      P.cmT -= dt; if (P.cmT <= 0 && P.cm.length < 6 && P.target > 4) { P.cmT = 7 + Math.random() * 14; const k = this.kinds(P.c || {}); const pool = BG_CM[bgPick(k)] || BG_CM.any; const who = bgPick(BG_PEOPLE), t = bgPick(pool); P.cm.push([who, t]); dirty = true; this.unseen++; this.note(`💬 @${who}: ${t}`); } }
+    const next = BG_SPONSORS[this.st.ms]; if (next && this.st.followers >= next[0]) { this.st.ms++; dirty = true; g.systems.earn(next[2], 'sponsor'); g.ui.toast(`🤝 ${next[1]} wants to sponsor you: +$${next[2]}`, 4); if (g.phone) g.phone.text(next[1], `Love your Bananagram! ${bgFmt(next[0])} followers 🍌 Here's $${next[2]} to keep posting. Tag us!`); }
+    if (dirty) { this.saveT = (this.saveT || 0) - dt; if (this.saveT <= 0) { this.saveT = 3; this.save(); } } }
+  // ---------------------------------------------------------------- phone screens
+  rows(ph) { const g = this.g, R = [], sub = ph.sub, me = '@' + this.st.handle; this.unseen = 0;
+    if (sub === 'pick') { const M = ph.photoMeta || []; if (!ph.photos.length) R.push({ i: '📷', t: 'No photos yet', s: 'Press P (or open Camera), then Enter. F flips to a selfie.', dim: true });
+      ph.photos.forEach((u, i) => { const c = M[i] || { area: 'Port Mango' }; R.push({ img: u, t: this.caption(c), s: `${c.area}${c.selfie ? ' · selfie' : ''}${c.roof ? ' · on a ' + c.roof : ''}${c.wanted ? ' · wanted ' + '★'.repeat(c.wanted) : ''}`, act: () => { this.post(u, c); ph.back(); } }); }); return R; }
+    if (typeof sub === 'string' && sub.startsWith('p:')) { const id = +sub.slice(2), P = this.st.posts.find(q => q.id === id) || this.st.feed.find(q => q.id === id); if (!P) return R; const mine = P.by === 'me';
+      if (P.img) R.push({ img: P.img, big: true, t: '' }); R.push({ i: mine ? '🐒' : '👤', t: `${mine ? me : '@' + P.by}: ${P.cap}`, s: this.ago(P.t) });
+      R.push({ i: '❤️', t: `${bgFmt(P.likes)} likes`, s: mine && P.hot > 0 ? 'still going up…' : '' }); for (const [w, t] of P.cm || []) R.push({ i: '💬', t: '@' + w, s: t });
+      if (mine) R.push({ i: '🗑', t: 'Delete post', act: () => { this.st.posts = this.st.posts.filter(q => q !== P); this.save(); ph.back(); } }); return R; }
+    const next = BG_SPONSORS[this.st.ms]; const likes = this.st.posts.reduce((a, q) => a + Math.floor(q.likes), 0);
+    R.push({ i: '🐒', t: `${me} · ${bgFmt(this.st.followers)} followers`, s: `${this.st.posts.length} posts · ${bgFmt(likes)} likes${next ? ` · next sponsor at ${bgFmt(next[0])}` : ' · fully sponsored'}` });
+    R.push({ i: '🤳', t: 'Take a selfie', s: 'F flips the camera · Enter saves · B posts it', act: () => { ph.close(); g.ui.open('photo'); g.cam.selfie = true; g.cam.sYaw = null; g.ui.toast('🤳 Selfie: mouse to frame · W/S zoom · E pose · B post · F flip · P close', 4); } });
+    R.push({ i: '🖼', t: 'Post from your Gallery', s: `${ph.photos.length} photo${ph.photos.length === 1 ? '' : 's'}`, act: () => ph.go('social', 'pick') });
+    const all = [...this.st.posts, ...this.st.feed].sort((a, b) => b.t - a.t).slice(0, 24);
+    for (const P of all) { const mine = P.by === 'me'; R.push({ img: P.img || null, i: P.img ? null : mine ? '🐒' : P.net ? '🌐' : '👤', t: `${mine ? me : '@' + P.by}: ${P.cap}`, s: `❤️ ${bgFmt(P.likes)} · 💬 ${(P.cm || []).length} · ${this.ago(P.t)}`, act: () => ph.go('social', 'p:' + P.id) }); }
+    return R; }
+  ago(t) { const s = (Date.now() - t) / 1000; return s < 60 ? 'just now' : s < 3600 ? Math.floor(s / 60) + 'm' : s < 86400 ? Math.floor(s / 3600) + 'h' : Math.floor(s / 86400) + 'd'; }
+}
+
+// ---------------------------------------------------------------- hooks
+(() => { const hook = () => { if (typeof Phone === 'undefined' || typeof UI === 'undefined' || typeof Game === 'undefined' || typeof Camera === 'undefined') return setTimeout(hook, 100); if (Phone.prototype._bg) return; Phone.prototype._bg = true;
+    const soc = g => g.social || (g.social = new Social(g));
+    const PU = Phone.prototype.update; Phone.prototype.update = function (dt, input) { if (!this.photoMeta) { try { this.photoMeta = JSON.parse(localStorage.getItem('ps-gallery-meta') || '[]') || []; } catch (e) { this.photoMeta = []; } } const r = PU.call(this, dt, input); try { soc(this.g).update(dt); } catch (e) { console.warn('bananagram', e); } return r; };
+    const PR = Phone.prototype.rows; Phone.prototype.rows = function () { if (this.app === 'social') return soc(this.g).rows(this); return PR.call(this); };
+    const FF = Phone.prototype.footFor; Phone.prototype.footFor = function () { if (this.app === 'social') return this.sub == null ? 'Enter: open · likes and followers earn sponsors' : this.sub === 'pick' ? 'Enter: post this photo' : ''; return FF.call(this); };
+    const TT = Phone.prototype.title; Phone.prototype.title = function () { if (this.app === 'social') return this.sub === 'pick' ? 'Pick a photo' : this.sub ? 'Post' : 'Bananagram'; return TT.call(this); };
+    const SN = UI.prototype.snapshot; UI.prototype.snapshot = function (...a) { SN.apply(this, a); const g = this.g, post = this.postNext; this.postNext = false; try { soc(g).onSnap(post); } catch (e) { } if (post) { const box = document.getElementById('photobox'); if (box) box.style.display = 'none'; } };
+    // photo mode: F flips to a selfie, B snaps and posts
+    const HI = UI.prototype.handleInput; UI.prototype.handleInput = function (i) { const g = this.g; if (g.mode === 'photo' && i.pressed) { if (i.pressed.KeyF) { g.cam.selfie = !g.cam.selfie; g.cam.sYaw = null; this.toast(g.cam.selfie ? '🤳 Selfie camera' : '📷 Free camera', 1.2); if (g.cam.selfie) g.player.anim.expr = 'pose'; } if (i.pressed.KeyB) { this.snapPending = true; this.postNext = true; } } return HI.call(this, i); };
+    const CA = UI.prototype.closeAll; UI.prototype.closeAll = function (...a) { if (this.g.cam) this.g.cam.selfie = false; return CA.apply(this, a); };
+    // the selfie camera: held at arm's length in front of the monkey, looking back at it
+    const UF = Camera.prototype.updateFree; Camera.prototype.updateFree = function (dt, input, player) { if (!this.selfie) return UF.call(this, dt, input, player);
+      if (this.sYaw == null) { this.sYaw = player.yaw; this.sPitch = 0.12; this.sDist = player.vehicle ? 2.6 : 1.5; }
+      this.sYaw -= input.mdx * 0.004; this.sPitch = clamp(this.sPitch + input.mdy * 0.003, -0.45, 1.0); this.sDist = clamp(this.sDist - (input.z || 0) * dt * 1.6, 0.8, 5);
+      const hy = player.vehicle ? 1.3 : 0.95, h = [player.pos[0], player.pos[1] + hy, player.pos[2]], c = Math.cos(this.sPitch);
+      this.eye = [h[0] + Math.sin(this.sYaw) * c * this.sDist, h[1] + Math.sin(this.sPitch) * this.sDist + 0.08, h[2] + Math.cos(this.sYaw) * c * this.sDist]; this.target = h; this.freePos = null; };
+    // people film you: right after a frame is drawn, it can become a stranger's post
+    const SR = Game.prototype.safeRender; Game.prototype.safeRender = function (dt) { SR.call(this, dt); const s = this.social; if (!s || !s.spotPending || window.__noRender) return; const line = s.spotPending; s.spotPending = false;
+      try { const c = this.canvas, off = document.createElement('canvas'); off.width = 240; off.height = Math.max(1, Math.round(240 * c.height / c.width)); off.getContext('2d').drawImage(c, 0, 0, off.width, off.height); s.npcPost(line, off.toDataURL('image/jpeg', 0.7)); } catch (e) { s.npcPost(line); }
+      s.note('📸 Someone filmed you and posted it on Bananagram!'); };
+    // crimes feed the gossip
+    const RC = Systems.prototype.raiseCapture; Systems.prototype.raiseCapture = function (n, why, ...a) { const r = RC.call(this, n, why, ...a); try { if (this.g && n > 0) soc(this.g).onCrime(why); } catch (e) { } return r; };
+    // online players' posts
+    if (typeof OnlinePlus !== 'undefined') { const H = OnlinePlus.prototype.handle; OnlinePlus.prototype.handle = function (r, type, a) { if (type !== 'bgpost') return H.call(this, r, type, a);
+        const s = soc(this.g), cap = cleanText(a[0], 90), area = cleanText(a[1], 30); if (!cap) return; const P = s.npcPost(cap + (area ? ` · ${area}` : ''), null, cleanText(r.name(), 24) || 'player'); P.net = true; this.addFeed && this.addFeed(`🍌 ${cleanText(r.name(), 24)} posted on Bananagram`); }; }
+  }; hook(); })();
+
+</script>
+<script>
+// ============================================================================ cab.js - Banana Cabs: pick where you're going, ride there
+// Call Banana Cabs (phone: Contacts, or the Cabs app) and pick a destination from the list (or your map waypoint). A cab
+// drives over to you; walk up to it and you get in the back. The driver takes the streets there, stopping at red lights,
+// while you watch the city go by. Skip (button, or Enter) gets you there at once; V gets you out early.
+// Places past the city's streets (the wilds, the islands): the cab drives you to the edge of town, then the ferry and
+// the highway take you the rest of the way.
+'use strict';
+class CabRide {
+  constructor(g) { this.g = g; this.r = null;
+    const b = document.createElement('div'); b.id = 'cabbar'; b.innerHTML = '<div class="cb-t"></div><div class="cb-s"></div><div class="cb-b"><span class="btn cb-skip">⏭ SKIP <small>Enter</small></span><span class="btn cb-x">✖ CANCEL</span></div>';
+    document.body.appendChild(b); this.el = b; b.querySelector('.cb-skip').addEventListener('mousedown', e => { e.preventDefault(); e.stopPropagation(); this.skip(); });
+    b.querySelector('.cb-x').addEventListener('mousedown', e => { e.preventDefault(); e.stopPropagation(); this.cancel(); }); }
+  // ---------------------------------------------------------------- where you can go
+  dests() { const g = this.g, W = g.W, p = g.player, out = [], seen = new Set();
+    const add = (name, icon, x, z, s) => { if (!name || seen.has(name)) return; seen.add(name); out.push({ name, icon, x, z, s: s || '' }); };
+    if (g.waypoint) add('Your map waypoint', '📍', g.waypoint[0], g.waypoint[1], 'set with M');
+    const pts = W.points || [], first = (type, icon, s, n) => pts.filter(q => q.type === type).slice(0, n || 1).forEach(q => add(q.name || s, icon, q.x, q.z, s));
+    first('base', '⌂', 'your hideout', 3); first('bank', '🏦', 'bank', 3); first('park', '🌳', 'park', 3); first('mansion', '🏰', 'Mansion Row', 1); first('drop', '⛲', 'city', 2);
+    first('warehouse', '📦', 'the docks', 1); const hq = pts.find(q => q.type === 'achq'); if (hq) add('Animal Control HQ', '🚨', hq.x, hq.z, 'the pound');
+    first('laundromat', '🧺', 'laundromat'); const sh = pts.filter(q => q.type === 'shop' && q.name); for (const n of ['TACOS', 'PIZZA', 'ARCADE', 'CAFE', 'GYM', 'BOOKS', 'TECH HUT', 'DONUTS']) { const q = sh.find(s => s.name === n); if (q) add(n[0] + n.slice(1).toLowerCase(), '🛍', q.x, q.z, 'shop'); }
+    for (const r of W.rentals || []) if (r.id === 'city') add('Sunburn Beach', '🏖', r.x, r.z, 'beach + boat rental');
+    const far = []; const found = (g.wild && g.wild.state && g.wild.state.seen) || {}; for (const q of W.wildPOI || []) if (q.name && (q.known || found[q.id])) far.push({ name: q.name, icon: q.icon || '★', x: q.x, z: q.z, s: (typeof REGION_NAMES !== 'undefined' && REGION_NAMES[q.region]) || q.region || 'out of town' });
+    far.sort((a, b) => Math.hypot(a.x - p.pos[0], a.z - p.pos[2]) - Math.hypot(b.x - p.pos[0], b.z - p.pos[2])); for (const q of far) add(q.name, q.icon, q.x, q.z, q.s);
+    return out; }
+  fare(D) { const p = this.g.player; return Math.round(20 + Math.hypot(D.x - p.pos[0], D.z - p.pos[2]) * 0.04); }
+  // ---------------------------------------------------------------- road routes (Dijkstra over the street junctions)
+  route(from, to, ban) {          /* ban: a junction not to go straight back to (no U-turns) */ const V = this.g.vehicles, J = V.J, A = V.adj; if (from < 0 || to < 0) return null; if (from === to) return [];
+    const dist = new Float64Array(J.length).fill(Infinity), prev = new Int32Array(J.length).fill(-1), done = new Uint8Array(J.length); dist[from] = 0;
+    for (;;) { let u = -1, bd = Infinity; for (let i = 0; i < J.length; i++) if (!done[i] && dist[i] < bd) { bd = dist[i]; u = i; } if (u < 0 || u === to) break; done[u] = 1;
+      for (const w of A[u]) { if (u === from && w === ban) continue; const nd = bd + Math.hypot(J[w][0] - J[u][0], J[w][1] - J[u][1]); if (nd < dist[w]) { dist[w] = nd; prev[w] = u; } } }
+    if (!isFinite(dist[to])) return null; const path = []; for (let u = to; u !== from; u = prev[u]) path.unshift(u); return path; }
+  nodeNear(x, z) { const V = this.g.vehicles; let b = -1, bd = 1e9; V.J.forEach((j, i) => { if (!V.adj[i].length) return; const d = Math.hypot(j[0] - x, j[1] - z); if (d < bd) { bd = d; b = i; } }); return b; }
+  // ---------------------------------------------------------------- a ride
+  request(D) { const g = this.g, p = g.player, S = g.systems, ph = g.phone;
+    if (this.r) { g.ui.toast('You already have a cab on the way.', 2); return; }
+    if ((S.captureLevel || 0) > 0) { g.ui.toast('🚕 "Not with Animal Control on your tail, pal. Lose them first."', 3); return; }
+    if (g.interiors && g.interiors.inside) { g.ui.toast('🚕 "We pick up outside, buddy."', 2.5); return; }
+    if (p.vehicle) { g.ui.toast('🚕 Get out of your ride first (V), then call again.', 3); return; }
+    const d = Math.hypot(D.x - p.pos[0], D.z - p.pos[2]); if (d < 60) { g.ui.toast('🚕 "That\'s walking distance, pal."', 2.5); return; }
+    const fare = this.fare(D); if (!(ph ? ph.pay(fare, 'Banana Cabs fare') : (S.cash >= fare && (S.cash -= fare, true)))) { g.ui.toast(`🚕 The fare's $${fare}. You're short.`, 2.5); return; }
+    this.r = { D, fare, stage: 'coming', t: 0 }; if (!this.spawnCab()) { this.r = null; S.cash += fare; g.ui.toast('🚕 No cabs can reach you here. Try from a street.', 3); return; }
+    g.ui.toast(`🚕 Banana Cabs: a cab is on its way. Going to ${D.name} · $${fare}`, 3.5); g.audio.play('uiopen'); }
+  spawnCab() { const g = this.g, V = g.vehicles, p = g.player, J = V.J; const pick = this.nodeNear(p.pos[0], p.pos[2]); if (pick < 0 || Math.hypot(J[pick][0] - p.pos[0], J[pick][1] - p.pos[2]) > 160) return false;
+    let best = -1, bd = 1e9; J.forEach((j, i) => { if (!V.adj[i].length || i === pick) return; const d = Math.hypot(j[0] - p.pos[0], j[1] - p.pos[2]); if (d > 55 && d < 150 && Math.abs(d - 90) < bd && this.route(i, pick)) { bd = Math.abs(d - 90); best = i; } });
+    if (best < 0) best = V.adj[pick][0]; if (best == null || best < 0) return false;
+    const j = J[best], v = new Vehicle(g, VEH.taxi.aid || 'car_taxi', 'taxi', [j[0], terrainH(j[0], j[1]), j[1]], 0, null); V.joinTraffic(v, j); if (!V.list.includes(v)) return false;
+    // face whichever way gets it to you soonest
+    const len = q => q.reduce((a, n, k) => a + Math.hypot(J[n][0] - J[k ? q[k - 1] : best][0], J[n][1] - J[k ? q[k - 1] : best][1]), 0); let bn = null, bl = 1e9;
+    for (const n of V.adj[v.node]) { const q = n === pick ? [pick] : (() => { const r = this.route(n, pick, v.node); return r ? [n, ...r] : null; })(); if (q && len(q) < bl) { bl = len(q); bn = n; } }
+    if (bn != null && bn !== v.next) { v.next = bn; const [tx, tz] = V.laneTarget(v, v.node, bn), jn = J[v.node]; v.pos[0] = jn[0]; v.pos[2] = jn[1]; v.yaw = Math.atan2(tx - v.pos[0], tz - v.pos[2]); v.pos[0] += Math.sin(v.yaw) * 6; v.pos[2] += Math.cos(v.yaw) * 6; v.pos[1] = terrainH(v.pos[0], v.pos[2]); v.col.move(v.pos[0], v.pos[1], v.pos[2], v.yaw); }
+    v.cab = true; v.speedWant = 14; this.r.cab = v; this.r.pick = pick; this.go(v, pick); return true; }
+  go(v, target) { let path = null; if (v.next != null && v.next !== v.node && v.next !== target) { const rest = this.route(v.next, target, v.node); if (rest) path = [v.next, ...rest]; } else if (v.next === target) path = [target];          // keep going the way it faces
+    if (!path) path = this.route(v.node, target) || []; v.cabPath = path; v.cabStop = false; v.cabTarget = target; if (path.length) v.next = path[0]; else v.cabStop = true; }
+  board() { const g = this.g, p = g.player, v = this.r.cab; p.vehicle = v; p.state = 'ground'; p.swing = null; p.aiming = false; p.held = null; p.vel = [0, 0, 0]; g.cam.snap = true; g.audio.play('uiopen');
+    this.r.stage = 'ride'; this.r.t = 0; this.r.drop = this.nodeNear(this.r.D.x, this.r.D.z); v.speedWant = 17; v.cabStop = false;
+    this.go(v, this.r.drop);
+    g.ui.toast(`🚕 "${bgPickCab(['Where to? Oh right, you said. Buckle up.', 'Nice day for it. Hold on to your banana.', 'I know a shortcut. Kidding. I don\'t.', 'No eating in the cab. Especially bananas.'])}"`, 3); }
+  // drop-off at the end of the road part
+  arrive() { const g = this.g, R = this.r, v = R.cab, D = R.D; const off = Math.hypot(D.x - v.pos[0], D.z - v.pos[2]) > 70;
+    if (off) { this.teleport(D, 'The cab takes the highway and the ferry the rest of the way...'); return; }
+    this.leave(); g.ui.toast(`🚕 Here's ${D.name}. Thanks for riding Banana Cabs!`, 3); this.end(); }
+  leave() { const g = this.g, p = g.player, v = this.r && this.r.cab; if (v && p.vehicle === v) { g.vehicles.exit(); v.parked = false; v.pushT = 0; } if (v) { v.cab = false; v.cabPath = null; v.cabStop = false; v.speedWant = 11; } }
+  teleport(D, msg) { const g = this.g, v = this.r && this.r.cab; this.leave(); if (v && v.alive) v.alive = false;          /* gone behind the fade */
+    const ph = g.phone; if (ph) { ph.fade.classList.add('on'); ph.tele = { t: 0.7, x: D.x, z: D.z, fare: 0 }; } if (msg) g.ui.toast('🚕 ' + msg, 2.5); this.end(); }
+  skip() { if (!this.r) return; this.teleport(this.r.D, null); }
+  cancel() { const g = this.g, R = this.r; if (!R) return; if (R.stage !== 'ride') { g.systems.cash += R.fare; if (R.cab) R.cab.alive = false; g.ui.toast('🚕 Ride cancelled. Fare refunded.', 2); } else { this.leave(); g.ui.toast('🚕 You hop out early. No refunds, pal.', 2.5); } this.end(); }
+  end() { this.r = null; this.el.classList.remove('on'); }
+  update(dt, input) { const g = this.g, R = this.r; const iv = !!g.player.vehicle; if (iv !== this._iv) { this._iv = iv; document.body.classList.toggle('invehicle', iv); }          /* the phone button steps up over the car panel */
+    if (!R) { this.el.classList.remove('on'); return; } const p = g.player, v = R.cab; R.t += dt;
+    if (!v || !v.alive) { if (R.stage === 'ride') { this.end(); return; } if (!this.spawnCab()) { this.cancel(); return; } return; }
+    if (R.stage === 'ride' && p.vehicle !== v) { this.leave(); this.end(); return; }          // got out with V: the cab drives off
+    if (input && input.enter && R.t > 0.5 && g.mode === 'play' && !(g.phone && g.phone.open)) { this.skip(); return; }
+    const J = g.vehicles.J;
+    if (R.stage === 'coming') { const pk = J[R.pick], dd = Math.hypot(v.pos[0] - pk[0], v.pos[2] - pk[1]); if (v.cabStop || dd < 12) { v.cabStop = true; R.stage = 'wait'; R.t = 0; g.audio.play('honk', 0.5); g.ui.toast('🚕 Your cab is here: walk up to it to get in.', 3); }
+      if (R.t > 45) { v.pos[0] = pk[0] + 4; v.pos[2] = pk[1] + 4; v.vel = [0, 0]; v.node = R.pick; v.cabStop = true; } }
+    if (R.stage === 'wait') { const d = Math.hypot(v.pos[0] - p.pos[0], v.pos[2] - p.pos[2]); if (d < 6.5 && !p.vehicle && Math.abs(v.speed) < 3) this.board(); else if (d > 180) { v.pos = [p.pos[0], terrainH(p.pos[0], p.pos[2]), p.pos[2]]; R.stage = 'coming'; R.t = 0; v.node = this.nodeNear(p.pos[0], p.pos[2]); v.pos = [J[v.node][0] + 30, 0, J[v.node][1]]; v.pos[1] = terrainH(v.pos[0], v.pos[2]); this.go(v, R.pick); } }
+    if (R.stage === 'ride') { const dn = J[R.drop]; if (v.cabStop && Math.abs(v.speed) < 1.5) { this.arrive(); return; } if (R.t > 240) { this.skip(); return; } R.left = Math.hypot(R.D.x - v.pos[0], R.D.z - v.pos[2]); R.toDrop = Math.hypot(dn[0] - v.pos[0], dn[1] - v.pos[2]); }
+    // the bar
+    this.el.classList.add('on'); const tt = this.el.querySelector('.cb-t'), ss = this.el.querySelector('.cb-s'), cx = this.el.querySelector('.cb-x');
+    tt.textContent = `🚕 BANANA CABS → ${R.D.name}`; const dc = Math.round(Math.hypot(v.pos[0] - p.pos[0], v.pos[2] - p.pos[2]));
+    ss.textContent = R.stage === 'coming' ? `Your cab is ${dc} m away and on its way · $${R.fare} paid` : R.stage === 'wait' ? `Your cab is waiting ${dc} m away: walk up to it` : `${Math.round(R.left)} m to go · ${v.atLight ? 'waiting at a red light' : Math.round(Math.abs(v.speed) * 3.6) + ' km/h'} · V hops out`;
+    cx.textContent = R.stage === 'ride' ? '✖ GET OUT' : '✖ CANCEL'; }
+  markers() { const R = this.r; if (!R || !R.cab) return []; const out = [{ x: R.D.x, z: R.D.z, col: '#ffd447', icon: '🚕', label: 'Cab destination: ' + R.D.name, big: true }]; if (R.stage !== 'ride') out.push({ x: R.cab.pos[0], z: R.cab.pos[2], col: '#ffd447', icon: '🚕', label: 'Your cab' }); return out; }
+}
+const bgPickCab = a => a[Math.floor(Math.random() * a.length)];
+
+(() => { const hook = () => { if (typeof Vehicles === 'undefined' || typeof Phone === 'undefined' || typeof Player === 'undefined' || typeof UI === 'undefined') return setTimeout(hook, 100); if (Vehicles.prototype._cab) return; Vehicles.prototype._cab = true;
+    const cab = g => g.cab || (g.cab = new CabRide(g));
+    // the cab follows its route; at the end of it, it pulls over and waits
+    const TA = Vehicles.prototype.trafficAI; Vehicles.prototype.trafficAI = function (v, dt, dist) { if (!v.cab) return TA.call(this, v, dt, dist);
+      if (v.cabStop) { v.physics(dt, Math.abs(v.speed) > 0.5 ? -1 : 0, 0, Math.abs(v.speed) < 2); return; }
+      if (Math.abs(v.speed) < 0.5 && !v.atLight) { v.cabIdle = (v.cabIdle || 0) + dt; if (v.cabIdle > 5 && v.next != null) { const [tx, tz] = this.laneTarget(v, v.node, v.next), dx = tx - v.pos[0], dz = tz - v.pos[2], L = Math.hypot(dx, dz) || 1, k = Math.min(L - 4, 14) / L;          /* jammed: nudge past it */
+          if (k > 0) { v.pos[0] += dx * k; v.pos[2] += dz * k; } v.yaw = Math.atan2(dx, dz); v.vel = [0, 0]; v.w = 0; v.pushT = 0; v.cabIdle = 0; } } else v.cabIdle = 0;
+      const before = v.node, SG = this.signal; if (this.g.cab && this.g.cab.r && this.g.cab.r.stage === 'ride') this.signal = () => 0;          /* a cab with you in it runs the lights */
+      let r; try { r = TA.call(this, v, dt, dist); } finally { this.signal = SG; }
+      if (v.node !== before) { while (v.cabPath && v.cabPath.length && v.cabPath[0] === v.node) v.cabPath.shift(); if (v.node === v.cabTarget || !v.cabPath || !v.cabPath.length) { v.cabStop = true; } else v.next = v.cabPath[0]; }
+      else if (v.cabPath && v.cabPath.length && v.next !== v.cabPath[0]) v.next = v.cabPath[0];
+      if (!v.cabStop && v.node !== v.cabTarget && v.cabPath && v.cabPath.length === 1) { const t = this.J[v.cabTarget]; if (Math.hypot(t[0] - v.pos[0], t[1] - v.pos[2]) < 16) v.cabStop = true; }          // pull over just before the last corner
+      return r; };
+    // walking up to your waiting cab and pressing V gets you in (not a carjacking)
+    const TE = Vehicles.prototype.tryEnter; Vehicles.prototype.tryEnter = function () { const c = this.g.cab, R = c && c.r; if (R && R.stage === 'wait' && R.cab && Math.hypot(R.cab.pos[0] - this.g.player.pos[0], R.cab.pos[2] - this.g.player.pos[2]) < 9) { c.board(); return; } return TE.call(this); };
+    const VU = Vehicles.prototype.update; Vehicles.prototype.update = function (dt, input, ...a) { const r = VU.call(this, dt, input, ...a); try { cab(this.g).update(dt, input); } catch (e) { console.warn('cab', e); } return r; };
+    // in the back seat, behind the passenger seat, hands in your lap
+    const AN = Player.prototype.animate; Player.prototype.animate = function (dt, input, ...a) { const r = AN.call(this, dt, input, ...a); const v = this.vehicle; if (v && v.cab) { const rg = this.rig, b = rg.bone('pelvis') * 3;
+        rg.trans[b] = -(v.spec.seatX ?? 0.3); rg.trans[b + 2] = (v.spec.seatZ || 0) - 0.72; rg.set('uarm_l', -0.4, 0, 0.15); rg.set('uarm_r', -0.4, 0, -0.15); rg.set('farm_l', -1.1, 0, 0); rg.set('farm_r', -1.1, 0, 0); rg.set('head', -0.05, Math.sin(this.game.time * 0.4) * 0.6, 0); } return r; };
+    if (typeof World !== 'undefined') { const RS = World.prototype.resolveSphere; World.prototype.resolveSphere = function (p, r, tmp, contacts, ignore, stepTop) { const v = ignore && ignore.spec ? ignore : ignore && ignore.vehicle ? ignore.vehicle : null;          /* vehicles pass themselves as 'ignore' */
+        if (!v || !v.cab) return RS.call(this, p, r, tmp, contacts, ignore, stepTop); const NC = this.nearColliders; this.nearColliders = function (x, z, rr, out) { const o = NC.call(this, x, z, rr, out); for (let i = o.length - 1; i >= 0; i--) if (o[i].vehicle) o.splice(i, 1); return o; };          /* the cab slips past other cars */
+        try { return RS.call(this, p, r, tmp, contacts, ignore, stepTop); } finally { this.nearColliders = NC; } }; }
+    const MK = UI.prototype.markers; UI.prototype.markers = function () { const out = MK.call(this); try { if (this.g.cab) out.push(...this.g.cab.markers()); } catch (e) { } return out; };
+    // the phone: calling Banana Cabs (or opening the Cabs app) shows where you can go
+    const DO = Phone.prototype.dialOut; Phone.prototype.dialOut = function (c) { if (c && c.id === 'cab') { this.openApp('cab'); return; } return DO.call(this, c); };
+    const PR = Phone.prototype.rows; Phone.prototype.rows = function () { if (this.app !== 'cab') return PR.call(this); const g = this.g, C = cab(g), R = [], p = g.player;
+      if (C.r) { R.push({ i: '🚕', t: `Going to ${C.r.D.name}`, s: C.r.stage === 'ride' ? 'riding' : 'your cab is on its way' }); R.push({ i: '⏭', t: 'Skip the ride', s: 'arrive now', act: () => { this.close(); C.skip(); } }); R.push({ i: '✖', t: C.r.stage === 'ride' ? 'Get out here' : 'Cancel (refund)', act: () => { C.cancel(); } }); return R; }
+      for (const D of C.dests()) { const d = Math.hypot(D.x - p.pos[0], D.z - p.pos[2]); R.push({ i: D.icon, t: D.name, s: `${d < 1000 ? Math.round(d) + ' m' : (d / 1000).toFixed(1) + ' km'} · $${C.fare(D)}${D.s ? ' · ' + D.s : ''}`, dim: d < 60, act: () => { this.close(); C.request(D); } }); }
+      return R; };
+    const TT = Phone.prototype.title; Phone.prototype.title = function () { if (this.app === 'cab') return 'Banana Cabs: where to?'; return TT.call(this); };
+    const FF = Phone.prototype.footFor; Phone.prototype.footFor = function () { if (this.app === 'cab') return 'Enter: call a cab there · the fare is paid up front'; return FF.call(this); };
+    const i = PHONE_APPS.findIndex(a => a[0] === 'gps'); if (i >= 0 && !PHONE_APPS.some(a => a[0] === 'cab')) PHONE_APPS.splice(i + 1, 0, ['cab', '🚕', 'Cabs', '#f4b400']);
+  }; hook(); })();
+
+</script>
+<script>
 // ============================================================================ brains.js - smarter people and Animal Control
 // People see (a cone in front of them, blocked by walls) and hear (sprints, crashes, bangs). They REMEMBER the monkey after
 // it robs them, bumps them, or they see it commit a crime, and they keep remembering - even after they've walked off and
@@ -8006,7 +8992,7 @@ const brDir = (dx, dz) => ['north', 'north-east', 'east', 'south-east', 'south',
   if (typeof NPCs === 'undefined') return;
   const NP = NPCs.prototype, tmpA = [];
   // ---------------------------------------------------------------- perception
-  NP.canSee = function (n, maxD) { const g = this.g, p = g.player, d = n.dist(p.pos); if (d > (maxD || 24)) return false; if (p.blend && d > 3) return false; if (p.vehicle && d > 9) return false;
+  NP.canSee = function (n, maxD) { const g = this.g, p = g.player, d = n.dist(p.pos); if (d > (maxD || 24) || p.underwater) return false; if (p.blend && d > 3) return false; if (p.vehicle && d > 9) return false;
     const toP = Math.atan2(p.pos[0] - n.pos[0], p.pos[2] - n.pos[2]); if (d > 4 && Math.abs(wrapAngle(toP - n.yaw)) > 1.25 && !(n.alertT > 0)) return false;
     n.losT = (n.losT || 0) - 1; if (n.losT > 0) return n.los; n.losT = 6 + Math.floor(Math.random() * 4);
     const o = [n.pos[0], n.pos[1] + 1.55, n.pos[2]], t = [p.pos[0] - o[0], p.pos[1] + 0.6 - o[1], p.pos[2] - o[2]], L = Math.hypot(t[0], t[1], t[2]) || 1;
@@ -8081,6 +9067,7 @@ const brDir = (dx, dz) => ['north', 'north-east', 'east', 'south-east', 'south',
   NP.roleOf = function (o) { const L = this.ac.filter(q => q.alive && !(q.knock > 0)); const i = L.indexOf(o); return i <= 0 ? 'chase' : ['flank', 'cut', 'chase', 'flank'][(i - 1) % 4]; };
   NP.brainOfficer = function (o, dt) { const g = this.g, p = g.player, S = g.systems, d = o.dist(p.pos);
     if (o.knock > 0 || o.stun > 0 || o.blind > 0 || o.lasso || o.windT > 0) return false;
+    if (p.underwater && !p.vehicle) { o.state = 'search'; if (d > 6) o.steer(dt, [p.pos[0], 0, p.pos[2]], 2); this.animHuman(o, dt, d > 6 ? 2 : 0); if (Math.random() < dt * 0.05) this.radio(o, 'He went under! Nobody brought a snorkel?'); return true; }
     if (o.sideT > 0) { o.sideT -= dt; o.move(dt, o.sideDir, 5.2); o.state = 'chase'; o.yaw = angleLerp(o.yaw, Math.atan2(p.pos[0] - o.pos[0], p.pos[2] - o.pos[2]), 1 - Math.exp(-8 * dt)); this.animHuman(o, dt, 5.2); return true; }
     if (o.tackleT > 0) { o.tackleT -= dt; o.move(dt, o.tackleDir, 9.5); o.state = 'chase'; this.animHuman(o, dt, 9.5);
       if (o.tackleT <= 0) { if (d < 1.7 && p.dashT <= 0 && !(p.rollT > 0) && !p.vehicle && p.state !== 'climb') { p.stunT = Math.max(p.stunT, 0.75); p.vel = [0, p.vel[1], 0]; p.capture = Math.min(100, p.capture + 14); g.cam.shake = 0.35; g.audio.play('thud'); g.ui.toast(`${o.name} TACKLED you!`, 1.6); this.bubble(o, brPick(BR_LINES.tackle), 0.9); }
@@ -8213,6 +9200,141 @@ class Drivers {
 
 </script>
 <script>
+// ============================================================================ justice.js - the pound, the court, and fairer Animal Control
+// Getting caught now takes you to the Port Mango Pound. Choose: serve your time, try to break out, or take it to court.
+// In court you can hire a lawyer (the free public defender, Lawyer Lou, or the very expensive Silverback & Sons); the
+// judge asks questions about what you did and you pick your answers. A good lawyer sometimes whispers which answer
+// helps. Win and the fine and confiscated loot come back; lose and you pay more and serve longer.
+// Also: Animal Control escalate about half as fast (and not twice in quick succession), drones only spot you (no more
+// tranquilizer darts), and none of them can touch you while you're under water.
+'use strict';
+const LAWYERS = [
+  { id: 'pd', name: 'Public defender', who: 'Gary (first week on the job)', fee: 0, skill: 0, hint: 0.15, line: 'I\'ll... do my best. What\'s a "verdict"?' },
+  { id: 'lou', name: 'Lawyer Lou', who: 'Lawyer Lou, Esq.', fee: 300, skill: 1, hint: 0.55, line: 'Relax, kid. Answer like I tell you.' },
+  { id: 'sb', name: 'Silverback & Sons', who: 'Harriet Silverback, senior partner', fee: 1200, skill: 2.2, hint: 0.9, line: 'This court has never seen a defence like ours.' }];
+// each question: text, answers [text, points]; points: + helps, - hurts. {crime} is filled in from what you've done.
+const COURT_Q = [
+  { q: 'The defendant was seen {crime}. How do you plead?', a: [['Not guilty, Your Honour.', 1], ['Guilty, but I\'m very sorry.', 0.5], ['Guilty and I\'d do it again!', -2], ['*throws a banana at the judge*', -3]] },
+  { q: 'Where were you at the time of the incident?', a: [['Visiting my mom. She\'ll tell you.', 1.2], ['Up a tree. Minding my business.', 0.4], ['Right there, obviously. Did you see my backflip?', -1.5], ['I plead the fifth banana.', -0.2]] },
+  { q: 'Officers say you resisted capture. Is that true?', a: [['I was scared. I\'m a small monkey.', 1], ['They lassoed ME. Look at my fur!', 0.6], ['Resisted? I slapped six of them.', -2], ['No comment.', 0]] },
+  { q: 'Why were you carrying {loot}?', a: [['I found it. I was returning it.', 0.8], ['It\'s mine. I have a receipt somewhere.', 0.3], ['Shiny.', -0.8], ['Monkey business.', -1.2]] },
+  { q: 'Several witnesses identified you. Anything to say to them?', a: [['They\'re mistaken. Lots of monkeys look like me.', 1], ['Hi Mom!', 0.3], ['I remember all of your faces.', -2], ['*makes a heart with hands*', 0.6]] },
+  { q: 'If released, will you stay out of trouble?', a: [['Yes, Your Honour. Bananas only.', 1.2], ['Define "trouble".', -0.6], ['Probably not, but I\'ll be stylish.', -1], ['I\'ll volunteer at the zoo.', 0.8]] },
+  { q: 'The prosecution says you\'re a menace to Port Mango. Respond.', a: [['I\'m a beloved local icon.', 0.7], ['I have 3 stars on Bananagram, that\'s more than you.', -0.3], ['The real menace is the price of bananas.', 0.9], ['*howls*', -1.5]] }];
+const CRIMES = { 'cars jacked': 'stealing a car', 'shops robbed': 'robbing a shop', 'pockets picked': 'picking pockets', 'items stolen': 'stealing things', 'banks robbed': 'robbing a bank' };
+
+class Justice {
+  constructor(g) { this.g = g; this.el = null; }
+  ui() { if (this.el) return this.el; const st = document.createElement('style'); st.textContent = `
+#justice { position: fixed; inset: 0; z-index: 70; background: radial-gradient(circle at 50% 30%, #2b2a33ee, #0b0b10f8); color: #fff; display: none; align-items: center; justify-content: center; font: 15px system-ui, sans-serif; }
+#justice .card { width: min(640px, 92vw); max-height: 92vh; overflow-y: auto; background: #17161ce8; border: 1px solid #ffffff22; border-radius: 18px; padding: 22px 24px; box-shadow: 0 20px 60px #000a; }
+#justice h2 { margin: 0 0 4px; font-size: 24px; letter-spacing: .5px; } #justice .sub { opacity: .7; margin-bottom: 14px; } #justice .scene { font-size: 54px; text-align: center; margin: 6px 0 10px; }
+#justice .q { background: #000a; border-radius: 12px; padding: 12px 14px; margin: 10px 0; font-size: 16px; line-height: 1.4; } #justice .who { font-weight: 800; color: #ffd447; margin-right: 6px; }
+#justice .opt { display: block; width: 100%; text-align: left; margin: 7px 0; padding: 11px 14px; border-radius: 12px; border: 1px solid #ffffff30; background: #ffffff12; color: #fff; font: 600 14px system-ui; cursor: pointer; }
+#justice .opt:hover, #justice .opt:focus { background: #ffd44730; border-color: #ffd447; outline: none; } #justice .opt small { opacity: .7; font-weight: 400; } #justice .opt.hint { border-color: #5dff8f; }
+#justice .meter { height: 10px; border-radius: 6px; background: #ffffff1a; overflow: hidden; margin: 8px 0 2px; } #justice .meter i { display: block; height: 100%; background: linear-gradient(90deg, #ff5d5d, #ffd447, #5dff8f); transition: width .4s; }
+#justice .bars { display: flex; gap: 6px; justify-content: center; margin: 8px 0; } #justice .bars span { width: 10px; height: 64px; background: #888; border-radius: 4px; }`; document.head.appendChild(st);
+    this.el = document.createElement('div'); this.el.id = 'justice'; this.el.className = 'ui'; document.body.appendChild(this.el);
+    addEventListener('keydown', e => { if (!this.open || !/^Digit[1-9]$/.test(e.code)) return; const b = this.el.querySelectorAll('.opt')[+e.code.slice(5) - 1]; if (b) { e.preventDefault(); e.stopPropagation(); b.click(); } }, true); return this.el; }
+  show(build) { const g = this.g, el = this.ui(); this.open = true; g.mode = 'justice'; g.input.wantLock = false; try { document.exitPointerLock(); } catch (e) { } el.style.display = 'flex'; el.textContent = ''; const card = document.createElement('div'); card.className = 'card'; el.appendChild(card); build(card); }
+  hide() { const g = this.g; this.open = false; if (this.el) this.el.style.display = 'none'; g.mode = 'play'; g.input.wantLock = true; }
+  E(card, tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; card.appendChild(e); return e; }
+  opt(card, text, small, fn, hint) { const b = this.E(card, 'button', 'opt' + (hint ? ' hint' : ''), text); if (small) { b.appendChild(document.createElement('br')); const s = document.createElement('small'); s.textContent = small; b.appendChild(s); } b.addEventListener('click', () => { this.g.audio.play('ui'); fn(); }); return b; }
+  money(n) { return this.g.systems.money(n); }
+  // ---------------------------------------------------------------- the pound
+  pound() { const g = this.g, S = g.systems, fine = S.lostFine || 0, loot = S.lostLoot || 0; this.case = { fine, loot, time: 30 + (S.stats['times captured'] || 1) * 5 };
+    this.show(card => { this.E(card, 'h2', '', '🔒 Port Mango Pound'); this.E(card, 'div', 'sub', `Animal Control took ${this.money(fine)}${loot ? ' and ' + loot + ' stolen item' + (loot > 1 ? 's' : '') : ''}. You're in a cell that smells of wet dog.`);
+      const bars = this.E(card, 'div', 'bars'); for (let i = 0; i < 9; i++) bars.appendChild(document.createElement('span'));
+      this.opt(card, '⏳ Serve your time', `${this.case.time} seconds. Keep the fine as it is.`, () => this.serve(this.case.time, 'You served your time. The guard waves you out.'));
+      this.opt(card, '⚖️ Take it to court', 'Hire a lawyer, answer the judge. Win and you get it all back.', () => this.lawyers());
+      this.opt(card, '🥄 Try to break out', 'Dig with a spoon. If you\'re caught, you serve double.', () => this.escape());
+      if (S.cash >= 150) this.opt(card, '💸 Pay bail ($150)', 'Out right now. The fine stays paid.', () => { S.cash -= 150; this.release('Bail paid. Don\'t leave town. (You will.)'); }); }); }
+  serve(secs, msg) { const g = this.g; this.show(card => { this.E(card, 'h2', '', '⏳ Doing time'); const t = this.E(card, 'div', 'q', ''); const m = this.E(card, 'div', 'meter'); const bar = document.createElement('i'); m.appendChild(bar);
+      const tips = ['You count the ceiling tiles. There are 46.', 'Your cellmate, a raccoon, offers you half a sandwich.', 'A guard drops a banana. You don\'t take it. Character growth.', 'You write a song about bananas. It slaps.', 'The pigeon on the windowsill judges you.'];
+      let left = secs; const step = () => { if (!this.open) return; left -= 1; bar.style.width = (100 * (1 - left / secs)) + '%'; t.textContent = tips[Math.floor((secs - left) / 6) % tips.length]; g.dayTime = (g.dayTime + 0.003) % 1;
+        if (left <= 0) this.release(msg); else setTimeout(step, 250); }; step(); this.opt(card, 'Skip (sleep through it)', null, () => { left = 1; }); }); }
+  escape() { const g = this.g; this.show(card => { this.E(card, 'h2', '', '🥄 Break out'); this.E(card, 'div', 'sub', 'Mash the button (or E) to dig before the guard comes back.'); const m = this.E(card, 'div', 'meter'); const bar = document.createElement('i'); m.appendChild(bar); const g2 = this.E(card, 'div', 'q', 'The guard is at the end of the corridor...');
+      let dug = 0, t = 6; const dig = () => { dug += 7 + Math.random() * 4; bar.style.width = Math.min(100, dug) + '%'; if (dug >= 100) { done(true); } }; const b = this.opt(card, 'DIG!', null, dig); const key = e => { if (e.code === 'KeyE' || e.code === 'Space') { e.preventDefault(); dig(); } }; addEventListener('keydown', key, true);
+      const tick = () => { if (!this.open || t === null) return; t -= 0.25; g2.textContent = t > 3 ? 'The guard is at the end of the corridor...' : t > 1.5 ? 'Footsteps getting closer!' : 'HE\'S COMING BACK!'; if (t <= 0) done(false); else setTimeout(tick, 250); };
+      const done = ok => { t = null; removeEventListener('keydown', key, true); if (ok) { this.g.systems.raiseCapture(1.5, 'escape'); this.release('You squeeze out through the drain. Animal Control is NOT happy.', true); } else this.serve(this.case.time * 2, 'Caught digging. Double time served. The spoon was confiscated.'); }; tick(); }); }
+  release(msg, keepHeat) { const g = this.g, S = g.systems; const lv = S.captureLevel, h = S.heat; S.releaseFromPound(); if (keepHeat) { S.heat = Math.max(1.2, h); S.captureLevel = Math.max(1, lv); } this.hide(); g.ui.toast(msg, 4); }
+  // ---------------------------------------------------------------- court
+  lawyers() { const S = this.g.systems; this.show(card => { this.E(card, 'h2', '', '⚖️ Hire a lawyer'); this.E(card, 'div', 'sub', 'The better the lawyer, the more the judge listens, and the more often they tell you the right answer.');
+      for (const L of LAWYERS) { const can = S.cash >= L.fee; this.opt(card, `${L.name} · ${L.fee ? this.money(L.fee) : 'free'}`, `${L.who}: "${L.line}"${can ? '' : ' (you can\'t afford this one)'}`, () => { if (!can) return; S.cash -= L.fee; this.court(L); }); }
+      this.opt(card, '← Back', null, () => this.pound()); }); }
+  court(L) { const S = this.g.systems; const top = Object.entries(S.stats).filter(([k, v]) => CRIMES[k] && v > 0).sort((a, b) => b[1] - a[1]); const crime = top.length ? CRIMES[top[0][0]] : 'causing general monkey chaos';
+    const qs = COURT_Q.slice().sort(() => Math.random() - 0.5).slice(0, 4); this.trial = { L, qs, i: 0, score: L.skill * 0.9 - 0.5, crime }; this.ask(); }
+  ask() { const T = this.trial, Q = T.qs[T.i]; if (!Q) return this.verdict(); const text = Q.q.replace('{crime}', T.crime).replace('{loot}', (this.case.loot ? this.case.loot + ' stolen items' : 'a suspicious amount of bananas'));
+    const hintAt = Math.random() < T.L.hint ? Q.a.reduce((b, a, i) => a[1] > Q.a[b][1] ? i : b, 0) : -1;
+    this.show(card => { this.E(card, 'h2', '', `🏛 Court · question ${T.i + 1} of ${T.qs.length}`); this.E(card, 'div', 'scene', '🧑‍⚖️ 🐒 🦍'); const m = this.E(card, 'div', 'meter'); const bar = document.createElement('i'); bar.style.width = clamp(50 + T.score * 12, 3, 100) + '%'; m.appendChild(bar);
+      const q = this.E(card, 'div', 'q', ''); const w = document.createElement('span'); w.className = 'who'; w.textContent = 'Judge Gorilla:'; q.appendChild(w); q.appendChild(document.createTextNode(text));
+      if (hintAt >= 0) this.E(card, 'div', 'sub', `${T.L.name} whispers: "Go with the ${['first', 'second', 'third', 'fourth'][hintAt]} one."`); else if (T.L.id === 'pd' && Math.random() < 0.3) this.E(card, 'div', 'sub', 'Gary whispers: "I think we\'re doing great?"');
+      Q.a.slice().forEach((a, i) => this.opt(card, `${i + 1}. ${a[0]}`, null, () => { T.score += a[1] * (1 + T.L.skill * 0.15); T.i++; this.react(a[1]); }, i === hintAt)); }); }
+  react(pts) { const lines = pts > 0.9 ? ['The judge nods slowly.', 'A juror wipes away a tear.', '"Interesting," says the judge.'] : pts > 0 ? ['The judge raises an eyebrow.', 'Murmurs in the courtroom.'] : pts > -1.5 ? ['The prosecutor smirks.', 'The judge sighs deeply.'] : ['GASPS in the courtroom!', 'The judge bangs the gavel. "ORDER!"'];
+    this.g.ui.toast(lines[Math.floor(Math.random() * lines.length)], 1.6); this.ask(); }
+  verdict() { const g = this.g, S = g.systems, T = this.trial, C = this.case, s = T.score; let title, msg, fn;
+    if (s >= 2.5) { title = '🎉 NOT GUILTY'; msg = `Case dismissed! Your ${this.money(C.fine)} fine is refunded${C.loot ? ' and your loot is back' : ''}.`; fn = () => { S.cash += C.fine; const back = S.lostItems || []; this.release('Free monkey! The court has spoken.'); S.inventory.push(...back); }; }
+    else if (s >= 0.5) { title = '⚖️ A slap on the wrist'; msg = 'Guilty, but the judge is lenient: half your fine back and no jail time.'; fn = () => { S.cash += Math.round(C.fine / 2); this.release('Released with a warning. And a stern look.'); }; }
+    else { const extra = Math.min(S.cash, 100 + Math.round(C.fine * 0.5)); title = '🔨 GUILTY'; msg = `The judge throws the book at you: another ${this.money(extra)} fine and ${C.time} seconds inside.`; fn = () => { S.cash -= extra; this.serve(C.time, 'Time served. You\'re free... for now.'); }; }
+    this.show(card => { this.E(card, 'h2', '', title); this.E(card, 'div', 'scene', s >= 2.5 ? '🧑‍⚖️ 🎉 🐒' : s >= 0.5 ? '🧑‍⚖️ 😐 🐒' : '🧑‍⚖️ 🔨 🐒'); this.E(card, 'div', 'q', msg); this.opt(card, 'Continue', null, fn); }); }
+}
+// ---------------------------------------------------------------- hooks
+(() => { const hook = () => { if (typeof Systems === 'undefined' || typeof NPCs === 'undefined' || typeof Combat === 'undefined') return setTimeout(hook, 100); if (Systems.prototype._justice) return; Systems.prototype._justice = true;
+    const J = g => g.justice || (g.justice = new Justice(g));
+    // the pound instead of an instant release
+    const rel = Systems.prototype.releaseFromPound; Systems.prototype.releaseFromPound = function () { if (this._direct || !this.g.started) return rel.call(this); J(this.g).pound(); };
+    const Jrel = Justice.prototype.release; Justice.prototype.release = function (msg, keepHeat) { const S = this.g.systems; S._direct = true; try { return Jrel.call(this, msg, keepHeat); } finally { S._direct = false; } };
+    const cap = Systems.prototype.getCaptured; Systems.prototype.getCaptured = function () { const before = this.inventory.slice(); cap.call(this); this.lostItems = before; };
+    // escalation: about half as fast, and no second level-up within 20 s of the last (a real assault still counts)
+    const rc = Systems.prototype.raiseCapture; Systems.prototype.raiseCapture = function (n, why) { const g = this.g, p = g.player; if (p.underwater) return; n *= why === 'assault' ? 0.7 : 0.5;
+      const recent = g.time - (this.lastLevelUp || -99) < 20; if (recent && this.captureLevel > 0) { this.heat = Math.min(this.captureLevel + 0.0, this.heat + n); return; }
+      const lv = this.captureLevel; rc.call(this, n, why); if (this.captureLevel > lv) this.lastLevelUp = g.time; };
+    // under water: nobody can see or catch you
+    const su = Systems.prototype.update; Systems.prototype.update = function (dt, ...a) { const g = this.g, p = g.player, W = g.W; const v = p.vehicle;
+      p.underwater = !!((p.state === 'swim' || p.diving) && p.pos[1] < W.waterLevelAt(p.pos[0], p.pos[2]) - 0.35) || !!(v && v.spec && v.spec.sub && v.pos[1] < W.seaY - 1.2);
+      if (p.underwater) { p.capture = Math.max(0, p.capture - dt * 6); if (p.lassoed) { p.lassoed = null; } p.netT = 0; p.tranq = Math.max(0, p.tranq - dt * 2); }
+      return su.call(this, dt, ...a); };
+    if (typeof Combat !== 'undefined') { const fd = Combat.prototype.fireDart; Combat.prototype.fireDart = function (dr, p) { if (p && p.underwater) return; return fd.call(this, dr, p); }; }
+  }; hook(); })();
+
+</script>
+<script>
+// ============================================================================ ride.js - riding on top of cars and buses
+// Jump onto a bus or any car and you stay on: each frame the vehicle under your feet carries you with it (and turns
+// you with it), and when you jump off you keep its speed. Stand still on a bus roof and watch the city go by.
+'use strict';
+(() => { const hook = () => { if (typeof Vehicles === 'undefined' || typeof Player === 'undefined') return setTimeout(hook, 100); if (Vehicles.prototype._ride) return; Vehicles.prototype._ride = true;
+    // remember where every vehicle was, to know how far it moved this frame
+    // vehicle colliders stood only seat-high: a bus roof was 1.2 m up in the air of physics. Make them as tall as the body.
+    const fit = (v, W) => { v._colH = true; const m = W.meshes[v.aid] || W.assets[v.aid], bb = m && m.bb;          /* the drawn mesh (roofs were rebuilt by drivers.js), not the source asset */ const top = bb ? (Array.isArray(bb[1]) ? bb[1][1] : bb[4]) : null; if (v.col && top > v.col.hy && top < 6) { v.col.hy = top * 0.97; v.col.move(v.pos[0], v.pos[1], v.pos[2], v.yaw); } };
+    const vu = Vehicles.prototype.update; Vehicles.prototype.update = function (dt, ...a) { for (const v of this.list) { if (!v._colH) fit(v, this.g.W); v._pp = v._pp || [0, 0, 0]; v._pp[0] = v.pos[0]; v._pp[1] = v.pos[1]; v._pp[2] = v.pos[2]; v._py = v.yaw; }
+      const r = vu.call(this, dt, ...a); const p = this.g.player, W = this.g.W;
+      // moving cars kept their collision box filed under the street they spawned on, so away from it nothing could stand on
+      // (or bump into) them. Re-file each car's box under the cells it covers now.
+      for (const v of this.list) { const c = v.col; if (!v.alive || !c || c.active === false) continue; const i0 = Math.floor(c.ax0 / HCELL), i1 = Math.floor(c.ax1 / HCELL), j0 = Math.floor(c.az0 / HCELL), j1 = Math.floor(c.az1 / HCELL), k = c._hk;
+        if (k && k[0] === i0 && k[1] === i1 && k[2] === j0 && k[3] === j1) continue;
+        if (k) { for (let i = k[0]; i <= k[1]; i++) for (let j = k[2]; j <= k[3]; j++) { const l = W.hash.get(i + ',' + j); if (l) { const x = l.indexOf(c); if (x >= 0) l.splice(x, 1); } } }
+        else W.hashRemove(c);          /* a stale entry elsewhere is harmless: lookups test the box where it is now */
+        for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const key = i + ',' + j; if (!W.hash.has(key)) W.hash.set(key, []); W.hash.get(key).push(c); } c._hk = [i0, i1, j0, j1]; } if (!p.vehicle && p.ride && p.ride.alive) { const v = p.ride, dx = v.pos[0] - v._pp[0], dy = v.pos[1] - v._pp[1], dz = v.pos[2] - v._pp[2], dyaw = wrapAngle(v.yaw - v._py);
+        if (Math.abs(dx) + Math.abs(dz) < 6) { const rx = p.pos[0] - v._pp[0], rz = p.pos[2] - v._pp[2], c = Math.cos(dyaw), s = Math.sin(dyaw);              /* turn with it about its centre, then move with it */
+          p.pos[0] = v._pp[0] + rx * c + rz * s + dx; p.pos[2] = v._pp[2] - rx * s + rz * c + dz; p.pos[1] += dy; p.yaw += dyaw; p.rideVel = [dx / Math.max(dt, 1e-3), dy / Math.max(dt, 1e-3), dz / Math.max(dt, 1e-3)]; } }
+      return r; };
+    // traffic slows right down for corners: it used to sweep round them at full speed, wide, into the shop fronts
+    const TA = Vehicles.prototype.trafficAI; Vehicles.prototype.trafficAI = function (v, dt, dist) { if (v.next == null || v.wrecked || !(v.speedWant > 0)) return TA.call(this, v, dt, dist);
+      const [tx, tz] = this.laneTarget(v, v.node, v.next), err = Math.abs(wrapAngle(Math.atan2(tx - v.pos[0], tz - v.pos[2]) - v.yaw)), base = v.speedWant;
+      const cap = err > 0.9 ? 4.5 : err > 0.5 ? 6.5 : err > 0.25 ? 10 : 99; v.speedWant = Math.min(base, cap); try { return TA.call(this, v, dt, dist); } finally { if (v.speedWant === Math.min(base, cap)) v.speedWant = base; } };
+    // which vehicle am I standing on? (feet within its footprint, on its roof)
+    const pu = Player.prototype.update; Player.prototype.update = function (dt, input, ...a) { const was = this.ride, r = pu.call(this, dt, input, ...a); const g = this.game; this.ride = null;
+      if (!this.vehicle && this.captured <= 0) { const P = this.pos; for (const v of g.vehicles.list) { if (!v.alive || v.remote || v.player) continue; const dx = P[0] - v.pos[0], dz = P[2] - v.pos[2]; if (dx * dx + dz * dz > 100) continue;
+          const c = Math.cos(v.yaw), s = Math.sin(v.yaw), lx = dx * c - dz * s, lz = dx * s + dz * c, top = v.col ? v.col.top : v.pos[1] + v.spec.seatY * 1.5;
+          if (Math.abs(lx) < v.spec.wid + 0.25 && Math.abs(lz) < v.spec.len + 0.25 && P[1] - top > -0.45 && P[1] - top < 0.6 && this.vel[1] < 3) { this.ride = v; break; } } }
+      if (was && !this.ride && this.rideVel && !this.vehicle) { this.vel[0] += this.rideVel[0]; this.vel[2] += this.rideVel[2]; if (this.rideVel[1] > 0) this.vel[1] += this.rideVel[1] * 0.5; this.rideVel = null; }          // jump off: keep the bus's speed
+      if (this.ride && !was && (Math.hypot(this.ride.vel[0], this.ride.vel[1] || 0) > 3)) { g.ui.toast(`🚌 Riding on the ${this.ride.spec.name}!`, 1.6); if (this.addFlow) this.addFlow(8, 'ROOF RIDE'); }
+      return r; };
+  }; hook(); })();
+
+</script>
+<script>
 // ============================================================================ main.js - bootstrap, input, camera, loop
 'use strict';
 
@@ -8235,7 +9357,7 @@ class Input {
     const k = this.keys, p = this.pressed, r = this.released;
     const ar = !this.arrowsBusy, s = { x: (k.KeyD || ar && k.ArrowRight ? 1 : 0) - (k.KeyA || ar && k.ArrowLeft ? 1 : 0), z: (k.KeyW || ar && k.ArrowUp ? 1 : 0) - (k.KeyS || ar && k.ArrowDown ? 1 : 0), sprint: !!k.ShiftLeft || !!k.ShiftRight, jump: !!k.Space, jumpPressed: !!p.Space, jumpReleased: !!r.Space,
       crouch: !!k.ControlLeft || !!k.KeyC, crouchPressed: !!p.ControlLeft || !!p.KeyC, dashPressed: !!p.KeyQ, swingPressed: !!p.KeyR, interact: !!p.KeyE, interactHeld: !!k.KeyE, throwPressed: !!p.KeyG, blendPressed: !!p.KeyF,
-      meleePressed: this.mouse.lp, aim: this.mouse.r, aimPressed: this.mouse.rp, fire: this.mouse.lp, phone: !!p.Tab, map: !!p.KeyM, online: !!p.KeyO, chat: !!p.KeyT, wave: !!p.KeyY, photo: !!p.KeyP, vehicle: !!p.KeyV, esc: !!p.Escape, mdx: this.mouse.dx, mdy: this.mouse.dy, wheel: this.mouse.wheel,
+      meleePressed: this.mouse.lp, aim: this.mouse.r, aimPressed: this.mouse.rp, fire: this.mouse.lp, phone: !!(p.Tab || p.Backquote || p.KeyN),          /* Tab can be taken by the browser or the page around the game: N and ` open it too */ map: !!p.KeyM, online: !!p.KeyO, chat: !!p.KeyT, wave: !!p.KeyY, photo: !!p.KeyP, vehicle: !!p.KeyV, esc: !!p.Escape, mdx: this.mouse.dx, mdy: this.mouse.dy, wheel: this.mouse.wheel,
       num: [1, 2, 3, 4, 5].find(n => p['Digit' + n]) || 0, pressed: p, keys: k, enter: !!p.Enter, horn: !!k.KeyH, brake: !!k.Space, hud: !!p.KeyH };
     if (this.gamepad) this.applyGamepad(s);
     this.mouse.dx = this.mouse.dy = 0; this.mouse.wheel = 0; this.mouse.lp = this.mouse.rp = this.mouse.lr = false; this.pressed = {}; this.released = {};
@@ -8330,7 +9452,7 @@ class Game {
     if (this.frames > 2 && !this.audio.ctx && (input.jumpPressed || input.meleePressed || input.interact || this.input.locked)) this.safe('audio', () => this.audio.init());
     this.safe('ui.input', () => this.ui.handleInput(input));
     if (!this.started) { this.titleT = (this.titleT || 0) + dt; this.time += dt; this.cam.cinematic(this.titleT); this.safe('anim', () => this.player.animate(dt, input)); this.safeRender(0); return; }
-    if (this.paused || this.mode === 'phone' || this.mode === 'map') { this.safeRender(0); return; }
+    if (this.paused || this.mode === 'phone' || this.mode === 'map' || this.mode === 'justice') { this.safeRender(0); return; }
     if (this.mode === 'photo') { this.safe('cam', () => this.cam.update(dt, this.player, input, this.W, 'photo')); this.safeRender(0); return; }
     this.watchPerf(real);
     if (this.player.tranq > 0) dt *= 0.8;

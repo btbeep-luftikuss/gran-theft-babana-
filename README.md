@@ -25,7 +25,7 @@ Open it, click PLAY, and the mouse locks to the game.
 | Climb | run or jump into any wall and hold toward it; WASD on the wall, Space wall-jumps |
 | Steal | E behind pedestrians, at shop doors, trucks, houses, mansions, ATMs; E grabs loose loot |
 | Fight | left click melee combo, click while falling = dive kick, right click aims the slingshot, 1-5 ammo, G throws |
-| Vehicles | V enter/exit (hold E to hotwire parked cars), Space handbrake, H horn |
+| Vehicles | V enter/exit (hold E to hotwire parked cars), Space handbrake, H horn · flick the handbrake, then hold the throttle and countersteer to drift · jump onto a bus or car roof to ride it |
 | Aircraft | V enter/exit (bail out up high = parachute) · helicopters, the Sky Scooter and the blimp: Space climb, C descend, W/S fly, A/D turn · planes: W/S throttle, A/D bank, Space pull up, C dive, Shift afterburner (jet) · balloon: Space burner, C vent |
 | Submarines | W/S thrust, A/D turn, Space rise, C dive; they can't leave the water |
 | Monkey mode | F (act like a normal monkey; Animal Control loses interest) |
@@ -33,9 +33,11 @@ Open it, click PLAY, and the mouse locks to the game.
 | Combat | officers flash red before a pole swing; dash (Q) at the last moment for slow motion, then click to counter · click a downed enemy to finish · hit from behind unseen = silent takedown |
 | Cars | Shift = nitro · drift, near-miss and slipstream for cash and nitro · R = radio station · B = side job (taxi fares, scooter pizza runs, airboat island tours) or a time trial at a ⚑ start line |
 | Out in the world | E at viewpoints ◆ (sync), ziplines ⇘, fishing spots on piers, the groomer ✂, businesses $ for sale, chests, boat rentals ⛵ · type cheat codes (see FEATURES.md) |
-| Phone / map / photo | Tab (the Journal tab has challenges, progress, achievements) · M: drag to pan, wheel to zoom, click to set a GPS waypoint, fast travel from owned hideouts · P (Enter takes a photo; some subjects pay bounties) |
+| Phone / map / photo | Tab, N or ` (or click the 📱 button by the minimap, or PHONE in the pause menu) (the Journal tab has challenges, progress, achievements) · M: drag to pan, wheel to zoom, click to set a GPS waypoint, fast travel from owned hideouts · P (Enter takes a photo; some subjects pay bounties) |
 | Online | O opens the online menu (players, PvP slaps, Banana Tag, private session codes, Go to) · T chat · Y wave |
 | Stuck? | U puts you back on the last open ground you stood on (also GET UNSTUCK in the pause menu); the game offers it if you push and go nowhere |
+| Photo / Bananagram | P: photo mode · F flips to a selfie · B snaps and posts to Bananagram · E pose |
+| Cabs | phone: Contacts → Banana Cabs, or the Cabs app; pick a place, the cab drives you there · Enter or SKIP gets you there now |
 | Pause | Esc: Settings (graphics presets Low / Medium / High / Ultra and a dozen individual options, FPS counter), sound, save |
 
 ## Online play
@@ -52,8 +54,59 @@ type the same code. Friends need the game shared with them first (Share button o
   tag straight back for 3 seconds.
 - Go to warps you next to a player. It is blocked while you are wanted or when they are indoors.
 - Traffic, pedestrians, Animal Control, money and missions stay local to each player.
-- Online play only works in the claude.ai version. Here on GitHub Pages, or opened as a plain file, the game plays
-  solo and the online menu says so.
+- On GitHub Pages (or anywhere outside claude.ai), online play goes peer to peer: the game loads PeerJS and every
+  player who has the GitHub version open joins the same public lobby the same way (the first one hosts, the others
+  connect to them). Private session codes work there too. If PeerJS can't be reached (a school or office network
+  that blocks it), the game says so and plays solo.
+
+## Three times the map, two neighborhoods, cabs, Bananagram, jail and court
+
+- **The map is about three times bigger.** Nine new islands sit out in the open sea, which now goes on for
+  kilometers in every direction:
+  - **Coconut Grove** is a flat island suburb with curving streets, 80-odd houses with yards, pools, palms and
+    parked cars, a little shopping plaza and a harbor that rents boats.
+  - **Palm Heights** is a hill suburb with streets winding up the slopes, mansions round the top and a lookout.
+  - **Big Banana Jungle** (the biggest island, with an explorer's camp), **Mount Mango** (a volcano with a glowing
+    lava crater), **Pearl Resort**, **Turtle Island**, **Sandbar Atoll** and the **Far Point** lighthouse.
+  - Every new house has a front door, an inside and can be burgled.
+  - The map (M) zooms out far enough to show the whole archipelago, with the new islands named.
+- **The ocean.** The sea floor has rocks, seaweed, kelp forests and coral in different places, and fish, jellyfish,
+  turtles, rays, sharks, dolphins and whales live in it. Spotting a new animal pays.
+- **Traffic.** There are about twice as many cars and more buses. Traffic slows down for corners instead of
+  sweeping into shop fronts, and cars now bump into each other instead of driving through.
+- **Drifting.** Flick the handbrake at speed, then hold the throttle and countersteer to hold the slide. The rear
+  tyres bite again before the car spins.
+- **Riding on roofs.** Jump onto a bus or a car and you stay on: it carries you and turns with you, and when you
+  jump off you keep its speed.
+- **Banana Cabs.** Call one from the phone (Contacts or the Cabs app) and pick a destination: your map waypoint,
+  banks, hideouts, parks, shops, the beach, or any place you've found out of town.
+  - A cab drives over; walk up to it and you get in the back.
+  - The driver takes the streets there (a cab with you in it runs red lights and squeezes past other cars).
+  - **Skip** (or Enter) gets you there at once; V gets you out early.
+  - Places past the city's streets (the wilds, the islands) get the highway and ferry for the last part.
+- **Bananagram.** It's a phone app for posting photos.
+  - Take a photo with P; F flips the camera round for a selfie, and B snaps and posts in one go. You can also
+    post any photo from your Gallery.
+  - Likes, comments and followers depend on what's in the picture: a selfie on top of a moving bus with Animal
+    Control after you does far better than a sunset.
+  - Followers bring sponsors who pay you, from 50 up to 100,000 followers.
+  - Strangers post about your crimes, sometimes with a photo they took of you. Online players' posts show up in
+    your feed.
+- **Jail and court.** When Animal Control catches you, you can:
+  - serve your time;
+  - pay $150 bail;
+  - try to dig your way out;
+  - or go to court. You can hire a lawyer: a free public defender, Lawyer Lou ($300), or Silverback & Sons
+    ($1200), who hints at the best answers. The judge asks four questions with answers to choose from.
+  - A not-guilty verdict refunds the fine and gives your stuff back.
+
+  Animal Control also ramps up more slowly now. Drones only spot you (no more tranquilizer darts), and nothing
+  works on you underwater.
+- **The phone opens more ways now.** As well as Tab, you can use N, the backquote key, the 📱 button next to the
+  minimap, or PHONE in the pause menu.
+- **Fixes.** The vape store is gone (those shops are now a café, tacos, books and so on). Leaving a building can no
+  longer drop you into an empty, invisible city. Moving cars are now solid everywhere, not only near where they
+  were first placed, so you can stand on them and they bump into each other.
 
 ## Animation, a less square city, a coral reef, drivers and touch controls
 
