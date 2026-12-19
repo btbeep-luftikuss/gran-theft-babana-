@@ -217,7 +217,7 @@ class Features {
   updateWeather(dt) { const w = this.weather, g = this.g; w.next -= dt; if (w.next <= 0) { const opts = ['clear', 'clear', 'cloudy', 'rain', 'storm'], k = opts[Math.floor(Math.random() * opts.length)]; this.setWeather(k); }
     w.w += (w.target - w.w) * Math.min(1, dt * 0.15); if (w.flash > 0) w.flash -= dt * 3;
     if (w.kind === 'storm' && w.w > 0.6) { w.thunderT -= dt; if (w.thunderT <= 0) { w.thunderT = 6 + Math.random() * 14; w.flash = 1; setTimeout(() => { try { g.audio.tone(40, 1.6, 'sawtooth', 0.09, 25); g.audio.tone(70, 0.8, 'square', 0.03, 30); } catch (e) { } }, 300 + Math.random() * 1500); } }
-    g.npcs.maxPeds = Math.round(34 * (1 - w.w * 0.55)); this.rainGrip = 1 - w.w * 0.18; }
+    g.npcs.maxPeds = Math.round(56 * (1 - w.w * 0.55)); this.rainGrip = 1 - w.w * 0.18; }
   setWeather(k, now) { const w = this.weather; w.kind = k; w.target = { clear: 0, cloudy: 0.45, rain: 0.8, storm: 1 }[k]; w.next = 300 + Math.random() * 420; if (now) w.w = w.target; this.g.ui.toast({ clear: '☀ Skies clearing', cloudy: '☁ Clouding over', rain: '🌧 Rain rolling in — roads get slick', storm: '⛈ Storm warning!' }[k], 3); }
   applyWeather(L) { const w = this.weather.w, f = this.weather.flash; if (w < 0.01 && f <= 0) return; const grey = (c, k) => c.map(v => v * (1 - k) + (c[0] + c[1] + c[2]) / 3 * k);
     L.cloud = 0.5 + w * 1.1; L.KC = L.KC.map(v => v * (1 - w * 0.72)); L.ZEN = grey(L.ZEN, w * 0.7).map(v => v * (1 - w * 0.35)); L.HOR = grey(L.HOR, w * 0.6).map(v => v * (1 - w * 0.25)); L.FOG = grey(L.FOG, w * 0.6).map(v => v * (1 - w * 0.3));

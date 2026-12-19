@@ -273,8 +273,8 @@ class World {
       p[0] += wx * depth; p[1] += ny * depth; p[2] += wz * depth;
       if (contacts) contacts.push({ nx: wx, ny, nz: wz, col: c }); } }
   // ray vs boxes (for aiming / line of sight): returns t or Infinity
-  raycast(o, d, maxT, tmp) { let best = maxT; const cols = this.nearColliders(o[0] + d[0] * maxT / 2, o[2] + d[2] * maxT / 2, maxT / 2 + 2, tmp);
-    for (const c of cols) { if (c.kind === 'soft' || c.kind === 'curb') continue; const [lx, lz] = c.toLocal(o[0], o[2]); const ly = o[1] - c.cy;
+  raycast(o, d, maxT, tmp, noVeh) { let best = maxT; const cols = this.nearColliders(o[0] + d[0] * maxT / 2, o[2] + d[2] * maxT / 2, maxT / 2 + 2, tmp);
+    for (const c of cols) { if (c.kind === 'soft' || c.kind === 'curb' || (noVeh && c.vehicle)) continue;          /* noVeh: the camera looks past cars (yours included) */ const [lx, lz] = c.toLocal(o[0], o[2]); const ly = o[1] - c.cy;
       const dx = c.c * d[0] - c.s * d[2], dz = c.s * d[0] + c.c * d[2], dy = d[1];
       let t0 = 0, t1 = best; const L = [lx, ly, lz], D = [dx, dy, dz], H = [c.hx, c.hy, c.hz]; let ok = true;
       for (let k = 0; k < 3 && ok; k++) { if (Math.abs(D[k]) < 1e-9) { if (Math.abs(L[k]) > H[k]) ok = false; }

@@ -23,7 +23,7 @@ class NPC {
 }
 
 class NPCs {
-  constructor(game) { this.g = game; this.peds = []; this.ac = []; this.goons = []; this.animals = []; this.drones = []; this.spawnT = 0; this.maxPeds = 34; this.setupBuyers(); this.acSpawnT = 0; this.droneT = 0; this.lostT = 0; }
+  constructor(game) { this.g = game; this.peds = []; this.ac = []; this.goons = []; this.animals = []; this.drones = []; this.spawnT = 0; this.maxPeds = 56; this.setupBuyers(); this.acSpawnT = 0; this.droneT = 0; this.lostT = 0; }
   // ---------------------------------------------------------------- animals at the markets (+ a few wanderers)
   setupBuyers() { const g = this.g; for (const p of g.W.points.filter(p => p.type === 'market')) { const a = new NPC(g, g.W.rigTypes[p.faction], 'buyer'); a.pos = [p.x, p.y != null ? p.y : terrainH(p.x, p.z), p.z]; a.faction = p.faction; a.name = p.name; a.title = p.title; a.point = p; a.yaw = Math.random() * TAU; this.tintAnimal(a); this.animals.push(a); }
     for (const p of g.W.points.filter(p => p.type === 'iguana')) { const a = new NPC(g, g.W.rigTypes.iguana, 'wild'); a.pos = [p.x, p.y, p.z]; a.faction = 'iguana'; a.wander = true; this.tintAnimal(a); this.animals.push(a); }
@@ -123,6 +123,8 @@ class NPCs {
       if (L > 0.4 && !n.seated) { n.steer(dt, bp, n.speed); n.state = 'walk'; this.animHuman(n, dt, n.speed); return; }
       n.seated = true; n.pos[0] = bp[0]; n.pos[2] = bp[2]; n.yaw = angleLerp(n.yaw, b.yaw, 1 - Math.exp(-8 * dt)); n.actT -= dt; n.state = 'sit'; this.animHuman(n, dt, 0);
       if (n.actT <= 0) { n.act = 'walk'; n.seated = false; if (b.taken === n) b.taken = null; n.bench = null; } return; }
+    if (!n.seg && n.hoodPath) { const P = n.hoodPath, t = P[n.pi]; const L = n.steer(dt, [t[0], 0, t[1]], n.speed); n.pos[1] = terrainH(n.pos[0], n.pos[2]); n.state = 'walk'; this.animHuman(n, dt, n.speed);          // neighborhood sidewalks (islands2.js)
+      if (L < 0.7) { n.pi += n.dir; if (n.pi < 0 || n.pi >= P.length) { n.dir = -n.dir; n.pi = Math.max(0, Math.min(P.length - 1, n.pi + n.dir * 2)); } } return; }
     if (!n.seg) { n.state = n.act === 'phone' ? 'call' : n.act === 'chat' ? 'chat' : 'idle'; this.animHuman(n, dt, 0); return; }      // indoors: no sidewalk to walk
     // walk along the sidewalk; at the end of the block turn back or cross the street (looking for cars first)
     const s = n.seg; const ns = Math.abs(s[2] - s[0]) < 0.1; const off = g.W.world.road / 2 + 1.0;

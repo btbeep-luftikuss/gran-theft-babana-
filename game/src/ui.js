@@ -95,12 +95,12 @@ class UI {
     if (dn !== this.areaName && g.started) { this.areaName = dn; this.areaT = 4.5; this.setH(this.el.area, `<small>PORT MANGO</small>${dn}`); }
     if (this.areaT > 0) { this.areaT -= dt; this.el.area.style.opacity = this.areaT > 0.8 ? 1 : Math.max(0, this.areaT / 0.8); }
     if (g.frames % 3 === 0) {
-      const cash = '$' + S.cash.toLocaleString(); const paws = '🐾'.repeat(S.captureLevel) + '<span class="dim">' + '🐾'.repeat(5 - S.captureLevel) + '</span>';
+      const cash = '$' + S.cash.toLocaleString(); const WH = g.wanted ? g.wanted.hud(S) : null; const paws = WH ? WH.paws : '🐾'.repeat(S.captureLevel) + '<span class="dim">' + '🐾'.repeat(5 - S.captureLevel) + '</span>';
       const tier = ['FLOW', 'GROOVE', 'FLOW', 'ON FIRE'][p.flowTier];
       const held = p.held ? `<div class="held">${p.held.name} · G to throw</div>` : '';
       const ammo = S.AMMO[p.ammoType]; const ammoN = ammo.inf ? '∞' : S.ammo[ammo.id] || 0;
       const dash = '◆'.repeat(p.dashCharges) + '◇'.repeat(Math.max(0, (g.skills.has('mv_dash2') ? 3 : 2) - p.dashCharges));
-      this.setH(this.el.hud, `<div class="cash">${cash}</div><div class="paws">${paws}</div>${S.captureLevel ? `<div class="wanted">ANIMAL CONTROL${S.captureLevel >= 4 ? ' · CONTAINMENT UNIT' : ''}</div>` : ''}
+      this.setH(this.el.hud, `<div class="cash">${cash}</div><div class="paws">${paws}</div>${WH ? WH.tag : S.captureLevel ? `<div class="wanted">ANIMAL CONTROL${S.captureLevel >= 4 ? ' · CONTAINMENT UNIT' : ''}</div>` : ''}
         <div class="weapon">SLINGSHOT · ${ammo.name.toUpperCase()} ${ammoN} <small>1-5</small></div><div class="weapon" style="font-size:16px;margin-top:4px">DASH ${dash}${p.blend ? ' · <span class="ok">BLENDING IN</span>' : ''}</div>${held}`);
       this.setH(this.el.bars, `<div style="flex:1"><div class="bar stam"><div style="width:${p.stamina}%"></div></div></div><div style="flex:1"><div class="bar flow${p.flowTier >= 3 ? ' fire' : ''}"><div style="width:${p.flow}%"></div></div></div>` +
         (p.capture > 0 ? `<div style="flex:1"><div class="bar cap"><div style="width:${p.capture}%"></div></div></div>` : ''));
@@ -194,6 +194,7 @@ class UI {
     const zoom = this.miniZoom; const cx = Wc / 2, cy = Hc * 0.62;
     x.translate(cx, cy); x.rotate(g.cam.yaw); x.scale(zoom, zoom); const c = this.mapT(p.pos[0], p.pos[2]); x.translate(-c[0], -c[1]); x.drawImage(this.mapImg, 0, 0);
     const route = this.gpsRoute(); if (route) { x.strokeStyle = '#c050ff'; x.lineWidth = 5 / zoom * 2; x.lineJoin = 'round'; x.lineCap = 'round'; x.beginPath(); route.forEach((q, i) => { const r = this.mapT(q[0], q[1]); if (i) x.lineTo(r[0], r[1]); else x.moveTo(r[0], r[1]); }); x.stroke(); }
+    if (g.wanted) try { g.wanted.drawMini(x, this, zoom); } catch (e) { }
     for (const m of this.markers()) { const q = this.mapT(m.x, m.z); x.fillStyle = m.col; if (m.dot) { x.beginPath(); x.arc(q[0], q[1], (m.r || 2.5) / zoom * 2, 0, TAU); x.fill(); continue; }
       x.save(); x.translate(q[0], q[1]); x.rotate(-g.cam.yaw); const fs = (m.big ? 30 : 24) / zoom; x.font = `900 ${fs}px Inter, system-ui`; x.textAlign = 'center'; x.textBaseline = 'middle';
       x.beginPath(); x.arc(0, 0, fs * 0.72, 0, TAU); x.fillStyle = '#000b'; x.fill(); x.fillStyle = m.col; x.fillText(m.icon || '•', 0, fs * 0.05); x.restore(); }

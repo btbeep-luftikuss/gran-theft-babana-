@@ -98,19 +98,19 @@ class Phone {
 #phonebadge b { background: #ff3b30; border-radius: 8px; padding: 0 6px; margin-left: 5px; font-size: 11px; } #phonebadge.ring { animation: phshake .25s infinite; } @keyframes phshake { 50% { transform: rotate(8deg); } }
 #phonefade { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; z-index: 58; transition: opacity .5s; } #phonefade.on { opacity: 1; }
 #phonehs .xclose { display: none; }
-#phonehs.full { right: 0; left: 0; width: 100vw; height: 100vh; bottom: -105vh; border-radius: 0; padding: 0; box-shadow: none; transform: none !important; transition: bottom .3s cubic-bezier(.2,.9,.3,1.05); }
-#phonehs.full.open { bottom: 0; } #phonehs.full .scr { border-radius: 0; } #phonehs.full .notch { display: none; }
-#phonehs.full .xclose { display: grid; place-items: center; position: absolute; top: 14px; right: 18px; width: 44px; height: 44px; border-radius: 50%; background: #0007; font-size: 22px; font-weight: 800; cursor: pointer; z-index: 4; }
+#phonehs.full { left: 0; right: 0; margin: 0 auto; height: calc(100vh - 16px); width: min(calc((100vh - 16px) * 0.5), 96vw); bottom: -105vh; border-radius: clamp(28px, 5.5vh, 52px); padding: clamp(7px, 1.3vh, 13px); transform: none !important; transition: bottom .3s cubic-bezier(.2,.9,.3,1.05); box-shadow: 0 24px 70px #000c, inset 0 0 0 2px #ffffff26; }
+#phonehs.full.open { bottom: 8px; } #phonehs.full .scr { border-radius: clamp(22px, 4.6vh, 42px); } #phonehs.full .notch { width: 28%; height: clamp(16px, 2.6vh, 26px); margin-left: -14%; top: clamp(6px, 1.2vh, 12px); }
+#phonehs.full .xclose { display: grid; place-items: center; position: absolute; top: clamp(34px, 5vh, 54px); right: 14px; width: 40px; height: 40px; border-radius: 50%; background: #0007; font-size: 22px; font-weight: 800; cursor: pointer; z-index: 4; }
 #phonehs.full .xclose:hover { background: #000a; }
-#phonehs.full .stat { font-size: 15px; padding: 14px 80px 2px 28px; height: 22px; }
+#phonehs.full .stat { font-size: clamp(11px, 1.7vh, 16px); padding: clamp(8px, 1.4vh, 14px) clamp(18px, 3vh, 30px) 2px; height: clamp(18px, 2.8vh, 26px); }
 #phonehs.full .ttl, #phonehs.full .body, #phonehs.full .foot { width: 100%; max-width: 1000px; margin: 0 auto; box-sizing: border-box; }
-#phonehs.full .ttl { font-size: 28px; padding: 12px 28px; } #phonehs.full .ttl .bk { font-size: 34px; } #phonehs.full .body { padding: 0 28px 12px; font-size: 16px; }
-#phonehs.full .grid { grid-template-columns: repeat(var(--cols, 6), 1fr); gap: clamp(6px, 3vh, 30px) 14px; padding: clamp(6px, 3.2vh, 34px) 10px 6px; }
-#phonehs.full .app { font-size: clamp(12px, 2.2vh, 15px); gap: clamp(4px, 1.2vh, 9px); border-radius: 22px; padding: clamp(4px, 1.2vh, 10px) 0; } #phonehs.full .app .ic { width: clamp(50px, 11.5vh, 88px); height: clamp(50px, 11.5vh, 88px); border-radius: clamp(14px, 3vh, 24px); font-size: clamp(26px, 6vh, 46px); } #phonehs.full .app .bd { right: 22%; font-size: 13px; padding: 1px 7px; }
+#phonehs.full .ttl { font-size: clamp(17px, 3vh, 28px); padding: clamp(6px, 1.2vh, 12px) 64px clamp(6px, 1.2vh, 12px) clamp(14px, 2.4vh, 24px); } #phonehs.full .ttl .bk { font-size: clamp(22px, 3.6vh, 34px); } #phonehs.full .body { padding: 0 clamp(10px, 1.8vh, 18px) 12px; font-size: clamp(13px, 1.9vh, 16px); }
+#phonehs.full .grid { grid-template-columns: repeat(var(--cols, 4), 1fr); gap: clamp(6px, 2.2vh, 24px) 6px; padding: clamp(6px, 2.4vh, 26px) 4px 6px; }
+#phonehs.full .app { font-size: clamp(10px, 1.6vh, 14px); gap: clamp(4px, 1.2vh, 9px); border-radius: 22px; padding: clamp(4px, 1.2vh, 10px) 0; } #phonehs.full .app .ic { width: clamp(42px, 8vh, 80px); height: clamp(42px, 8vh, 80px); border-radius: clamp(12px, 2.2vh, 22px); font-size: clamp(22px, 4.4vh, 42px); } #phonehs.full .app .bd { right: 22%; font-size: 13px; padding: 1px 7px; }
 #phonehs.full .dots { gap: 10px; padding: 14px; } #phonehs.full .dots i { width: 11px; height: 11px; cursor: pointer; }
 #phonehs.full .row { padding: 13px 18px; border-radius: 16px; margin-bottom: 9px; gap: 14px; } #phonehs.full .row .t { font-size: 18px; } #phonehs.full .row .s { font-size: 14px; margin-top: 3px; } #phonehs.full .row .r { font-size: 16px; }
 #phonehs.full .row .ri { font-size: 28px; width: 38px; } #phonehs.full .row img.th { width: 72px; height: 72px; border-radius: 12px; } #phonehs.full .row img.bigpic { max-height: 62vh; object-fit: contain; background: #0006; }
-#phonehs.full .foot { font-size: 14px; padding: 8px 10px 18px; } #phonehs.full .gal { grid-template-columns: repeat(4, 1fr); gap: 10px; }
+#phonehs.full .foot { font-size: clamp(10px, 1.5vh, 14px); padding: 6px 10px clamp(8px, 1.6vh, 18px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } #phonehs.full .gal { grid-template-columns: repeat(4, 1fr); gap: 10px; }
 #phonehs.full .keys { max-width: 380px; margin: 0 auto; gap: 14px; } #phonehs.full .key { font-size: 30px; } #phonehs.full .key small { font-size: 11px; } #phonehs.full .disp { font-size: 40px; min-height: 52px; }
 #phonehs.full canvas { width: min(92%, 640px); height: auto; image-rendering: pixelated; } #phonehs.full .snakehud { max-width: 640px; margin: 0 auto; font-size: 16px; }
 #phonehs.full .callscr { gap: 18px; } #phonehs.full .av { width: 150px; height: 150px; font-size: 78px; } #phonehs.full .callscr { font-size: 20px; } #phonehs.full .cbtn { padding: 15px 30px; font-size: 19px; }
@@ -146,7 +146,7 @@ class Phone {
     if (app) { this.app = app; this.sel = 0; } this.g.audio.tone(1320, 0.05, 'sine', 0.08); this.render(); }
   close() { const g = this.g; this.open = false; this.el.classList.remove('open'); g.input.arrowsBusy = false; g.player.phoneUp = false; if (g.mode === 'play') g.input.wantLock = true; if (this.call && this.call.st !== 'in') this.endCall(); this.g.audio.tone(990, 0.05, 'sine', 0.06); }
   apps() { return PHONE_APPS; }
-  gridC() { return this.el && this.el.classList.contains('full') ? (innerWidth < 700 ? 4 : 6) : 3; } gridR() { return this.el && this.el.classList.contains('full') ? (innerHeight < 640 ? 3 : 4) : 3; } perPage() { return this.gridC() * this.gridR(); }
+  gridC() { return this.el && this.el.classList.contains('full') ? (this.el.clientWidth > 300 ? 4 : 3) : 3; } gridR() { return this.el && this.el.classList.contains('full') ? (innerHeight < 700 ? 4 : innerHeight < 900 ? 5 : 6) : 3; } perPage() { return this.gridC() * this.gridR(); }
   nav(d) { if (PHONE_BIG[this.app]) { if (d === 'Up') this.sel = Math.max(0, this.sel - 1); else if (d === 'Down') this.sel = Math.min(Math.max(0, (this.bigN || 1) - 1), this.sel + 1); this.render(); return; }
     if (!this.app) { const C = this.gridC(), Rw = this.gridR(), PP = C * Rw, n = this.apps().length, pages = Math.ceil(n / PP); let col = this.sel % C, row = Math.floor(this.sel / C);
       if (d === 'Left') { if (col > 0) col--; else if (this.page > 0) { this.page--; col = C - 1; } } else if (d === 'Right') { if (col < C - 1) col++; else if (this.page < pages - 1) { this.page++; col = 0; } }

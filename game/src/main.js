@@ -42,7 +42,8 @@ class Camera {
       if (Math.abs(input.mdx) + Math.abs(input.mdy) > 0.5) this.lookT = 1.4; else this.lookT = Math.max(0, (this.lookT || 0) - dt);
       // swing in behind the car (faster at speed, and toward where it's actually going in a slide); the mouse overrides for a moment
       const vh = sp > 4 ? Math.atan2(v.vel[0], v.vel[1]) : v.yaw, head = angleLerp(v.yaw, v.speed < -2 ? v.yaw : vh, 0.35);
-      if (this.lookT <= 0) { this.yaw = angleLerp(this.yaw, head + Math.PI, 1 - Math.exp(-(1.6 + sp * 0.12) * dt)); this.pitch = smooth(this.pitch, 0.2 + (v.air ? 0.08 : 0), dt, 1.5); }
+      const fl = v.spec.fly, path = fl ? Math.atan2(v.vy || 0, Math.max(5, sp)) : 0;          // aircraft: sit behind the flight path, below it in a climb, above it in a dive
+      if (this.lookT <= 0) { this.yaw = angleLerp(this.yaw, head + Math.PI, 1 - Math.exp(-(1.6 + sp * 0.12) * dt)); this.pitch = smooth(this.pitch, clamp((fl ? 0.17 : v.spec.boat ? 0.24 : 0.2 + (v.air ? 0.08 : 0)) - path * 0.85, -0.55, 0.95), dt, fl ? 2.6 : 1.5); }
       this.yaw += -input.mdx * 0.0025; this.pitch = clamp(this.pitch - input.mdy * 0.002, -0.2, 1.0); }
     else { this.yaw -= input.mdx * 0.0025; this.pitch = clamp(this.pitch + input.mdy * 0.0022, -0.5, 1.2);
       // leave the mouse alone while running and the camera eases round behind you
@@ -51,24 +52,28 @@ class Camera {
     { let r = Math.min(dt, 0.1); while (r > 0) { const h = Math.min(r, 1 / 120); this.dipV = (this.dipV || 0) + (-(this.dip || 0) * 110 - (this.dipV || 0) * 13) * h; this.dip = clamp((this.dip || 0) + this.dipV * h, -0.45, 0.25); r -= h; } }   // landing dip spring
     const aiming = player.aiming; this.aimZoom = smooth(this.aimZoom, aiming ? 1 : 0, dt, 12);
     const veh = mode === 'vehicle' ? player.vehicle : null, vk = veh ? clamp(Math.abs(veh.speed) / veh.spec.maxS, 0, 1) : 0;
-    const dist = lerp(veh ? (5.2 + veh.spec.len * 1.15 + (veh.spec.camD || 0)) * (1 + vk * 0.22) : this.dist * (W.game && W.game.interiors && W.game.interiors.inside ? 0.72 : 1), 2.0, this.aimZoom) * (player.quad ? 1.1 : 1) * (mode === 'vehicle' ? 1 : 1 - 0.34 * (player.posture || 0));   // closer when it's down on all fours
-    const tgt = [player.pos[0], player.pos[1] + (veh ? 1.1 + veh.spec.seatY * 0.55 + (veh.spec.camY || 0) : 1.05 - 0.32 * (player.posture || 0)), player.pos[2]];
-    if (veh) { tgt[0] += veh.vel[0] * 0.1; tgt[2] += veh.vel[1] * 0.1; }          // look a little ahead of the car
+    const VS = veh ? this.vehSize(veh, W) : null, dist = lerp(veh ? VS.d * (1 + vk * (veh.spec.fly ? 0.12 : 0.2)) : this.dist * (W.game && W.game.interiors && W.game.interiors.inside ? 0.72 : 1), 2.0, this.aimZoom) * (player.quad ? 1.1 : 1) * (mode === 'vehicle' ? 1 : 1 - 0.34 * (player.posture || 0));   // closer when it's down on all fours
+    const tgt = [player.pos[0], player.pos[1] + (veh ? VS.h + (veh.spec.camY || 0) * 0.5 : 1.05 - 0.32 * (player.posture || 0)), player.pos[2]];
+    if (veh) { const vs = Math.abs(veh.speed), la = Math.min(0.1, dist * 0.35 / Math.max(1, vs)); tgt[0] += veh.vel[0] * la; tgt[2] += veh.vel[1] * la; if (veh.spec.fly) tgt[1] += (veh.vy || 0) * la; }          // look a little ahead (not so far ahead that a fast jet leaves the picture)
     else tgt[1] += this.dip || 0;
     if (aiming) { const rx = Math.cos(this.yaw), rz = -Math.sin(this.yaw); tgt[0] += rx * 0.55; tgt[2] += rz * 0.55; tgt[1] += 0.2; }
-    this.target = this.target && !this.snap ? [smooth(this.target[0], tgt[0], dt, veh ? 10 : 18), smooth(this.target[1], tgt[1], dt, veh ? 6 : 12), smooth(this.target[2], tgt[2], dt, veh ? 10 : 18)] : tgt; this.snap = false;
+    const kv = veh ? 10 + Math.min(22, Math.abs(veh.speed) * 0.3) : 18; this.target = this.target && !this.snap ? [smooth(this.target[0], tgt[0], dt, kv), smooth(this.target[1], tgt[1], dt, veh ? (veh.spec.fly ? kv : 6) : 12), smooth(this.target[2], tgt[2], dt, kv)] : tgt; this.snap = false;
     const cp = Math.cos(this.pitch), sp = Math.sin(this.pitch);
     const dir = [Math.sin(this.yaw) * cp, sp, Math.cos(this.yaw) * cp];     // from target toward the camera
     // collision: pull in if a wall is in the way (and tilt up when cornered)
-    let d = dist; const t = W.raycast(this.target, dir, dist + 0.3, player.tmp); if (t < dist + 0.3) d = Math.max(1.1, t - 0.3);
+    let d = dist; const t = W.raycast(this.target, dir, dist + 0.3, player.tmp, true); if (t < dist + 0.3) d = Math.max(1.1, t - 0.3);
     const indoors = W.game && W.game.interiors && W.game.interiors.inside;
     if (t < 1.8 && this.pitch < 0.55 && mode !== 'vehicle' && !indoors) this.pitch = smooth(this.pitch, 0.65, dt, 2.5);
     if (indoors && mode !== 'photo') this.pitch = clamp(this.pitch, -0.3, 0.42);          // rooms are small: stay low behind the shoulder
     this.eye = [this.target[0] + dir[0] * d, this.target[1] + dir[1] * d, this.target[2] + dir[2] * d];
     const th = terrainH(this.eye[0], this.eye[2]) + 0.4; if (this.eye[1] < th) this.eye[1] = th;
     if (this.shake > 0) { this.shake -= dt; this.eye[0] += (Math.random() - 0.5) * this.shake * 0.4; this.eye[1] += (Math.random() - 0.5) * this.shake * 0.4; }
-    this.fov = lerp(1.05, 0.7, this.aimZoom) + (veh ? vk * 0.2 : Math.min(0.17, player.speed * 0.0085)) + (this.fovBoost || 0);
+    this.fov = lerp(1.05, 0.7, this.aimZoom) + (veh ? vk * (veh.spec.fly ? 0.12 : 0.16) : Math.min(0.17, player.speed * 0.0085)) + (this.fovBoost || 0);
   }
+  // how far back and how high to sit for a vehicle: from the size of its model (a jet ski is not a blimp)
+  vehSize(v, W) { if (v._cam && v._cam.aid === v.aid) return v._cam; const m = (W.meshes && W.meshes[v.aid]) || (W.assets && W.assets[v.aid]), bb = m && m.bb, s = v.spec;
+    let hx = s.wid || 1, hz = s.len || 2, hy = (s.seatY || 1) * 1.6; if (bb && bb[0] && bb[1]) { hx = Math.max(Math.abs(bb[0][0]), Math.abs(bb[1][0])); hz = Math.max(Math.abs(bb[0][2]), Math.abs(bb[1][2])); hy = Math.max(0.6, bb[1][1]); }
+    const r = Math.max(hz, hx * 1.15, hy * 0.85); return v._cam = { aid: v.aid, d: 3.0 + r * 2.15 + (s.camD || 0) * 0.3, h: Math.min(hy * 0.75 + 0.55, 1.1 + hy * 0.45) }; }
   updateFree(dt, input, player) { if (!this.freePos) this.freePos = [...this.eye]; this.yaw -= input.mdx * 0.0025; this.pitch = clamp(this.pitch + input.mdy * 0.0022, -1.4, 1.4);
     const cp = Math.cos(this.pitch); const f = [-Math.sin(this.yaw) * cp, -Math.sin(this.pitch), -Math.cos(this.yaw) * cp], r = [Math.cos(this.yaw), 0, -Math.sin(this.yaw)]; const sp = (input.sprint ? 18 : 6) * dt;
     this.freePos[0] += (f[0] * input.z + r[0] * input.x) * sp; this.freePos[1] += (f[1] * input.z + (input.jump ? 1 : 0) * sp * 0.6 - (input.crouch ? 1 : 0) * sp * 0.6) * (input.z ? sp : 1) + f[1] * input.z * 0; this.freePos[2] += (f[2] * input.z + r[2] * input.x) * sp;

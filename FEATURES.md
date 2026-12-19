@@ -149,3 +149,18 @@ the map and minimap, the phone (Journal tab), and the save file.
 - Traffic AI: lane following, gap keeping, corner braking, junction yielding, overtaking parked cars, and reversing
   out of jams. Parked cars moved to the kerb.
 - The cursor shows on every menu, and the court buttons work again.
+
+## Update: GTA-style wanted level, Bananagram World, island towns
+- Wanted level modelled on GTA V's: officers, vans and drones see in cones that walls block (cones on the minimap,
+  red when they're on you). Out of sight, the stars (paws) flash and a search area is drawn around where they think
+  you went; stay hidden long enough and the whole level clears at once. Seen again, the timer resets; a reported
+  crime puts them back on you.
+- Hiding in buildings: unseen, they lose you and check the doors near their best guess; seen going in, they follow.
+- Rooftops: officers keep their distance and lob nets, two at a time, and climb up after you if you get tangled.
+- Police that act like police: commands on sight, radio chatter, search sweeps that stop to look around, a perimeter
+  at high levels, torches at night, backup calls, and giving up out loud. Vans and drones go where they think you are.
+- A shared, Facebook-style feed for every player (Bananagram World): reactions, preset comments, friends, hiding
+  players, over public Nostr relays plus the live online room. Posts carry only a photo "recipe", so each game
+  re-takes the shot itself: only in-game pictures, no uploads, no free text.
+- Online play on GitHub: PeerJS first, then a Trystero / Nostr backup.
+- Island towns and five new boats; a size-aware vehicle camera; more pedestrians; highway cars that brake.

@@ -38,7 +38,8 @@ class Systems {
   update(dt, input) {
     const g = this.g, p = g.player;
     // capture level decay / escalation
-    if (this.captureLevel > 0) { if (this.seenByAC && !p.blend && p.captured <= 0) { this.lostT = 0; this.heat = Math.min(this.heat + dt * 0.02, this.captureLevel + 0.99); } else { this.lostT += dt; const near = this.baseAt(p.pos); const k = (near && near.owned ? 2.2 + (near.upgrades.camo || 0) * 0.6 : 1) * (g.skills.has('bb_camo') && near ? 1.5 : 1) * (p.blend ? 1.8 : 1);
+    if (this.captureLevel > 0 && g.wanted) g.wanted.tick(dt);          /* wanted.js: line of sight, search area, GTA-style */
+    else if (this.captureLevel > 0) { if (this.seenByAC && !p.blend && p.captured <= 0) { this.lostT = 0; this.heat = Math.min(this.heat + dt * 0.02, this.captureLevel + 0.99); } else { this.lostT += dt; const near = this.baseAt(p.pos); const k = (near && near.owned ? 2.2 + (near.upgrades.camo || 0) * 0.6 : 1) * (g.skills.has('bb_camo') && near ? 1.5 : 1) * (p.blend ? 1.8 : 1);
         if (this.lostT > 6) this.heat -= dt * 0.11 * k; }
       this.heat = Math.max(0, this.heat); const lvl = Math.ceil(this.heat - 0.001); if (lvl < this.captureLevel) { this.captureLevel = lvl; g.ui.toast(lvl ? `Capture level ${lvl}` : 'You lost Animal Control. For now.', 2.5); if (!lvl) { p.capture = 0; g.audio.setMusic(0, true); } else g.audio.setMusic(Math.min(3, lvl), true); } }
     if (p.capture > 0 && !p.lassoed && p.netT <= 0 && p.tranq <= 0) p.capture = Math.max(0, p.capture - dt * 4);

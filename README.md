@@ -54,10 +54,87 @@ type the same code. Friends need the game shared with them first (Share button o
   tag straight back for 3 seconds.
 - Go to warps you next to a player. It is blocked while you are wanted or when they are indoors.
 - Traffic, pedestrians, Animal Control, money and missions stay local to each player.
-- On GitHub Pages (or anywhere outside claude.ai), online play goes peer to peer: the game loads PeerJS and every
-  player who has the GitHub version open joins the same public lobby the same way (the first one hosts, the others
-  connect to them). Private session codes work there too. If PeerJS can't be reached (a school or office network
-  that blocks it), the game says so and plays solo.
+- On GitHub Pages (or anywhere outside claude.ai), the game tries two ways to connect, in this order:
+  1. **PeerJS**, peer to peer through the free PeerJS cloud server, with public TURN relays for strict networks. The
+     first player hosts and the others connect to them.
+  2. **Nostr relays through Trystero (the backup).** If PeerJS can't be reached, players find each other through
+     public Nostr relays and then connect directly.
+
+  Neither needs an account, and there is no server of ours in between. The online menu says which one you're on.
+  Private session codes work on both. If neither can be reached (a school or office network that blocks them), the
+  game says so and plays solo.
+
+### Ways to run online play (what was looked at)
+
+| Option | What it needs | Used for |
+|---|---|---|
+| claude.ai shared room | nothing: built into claude.ai artifacts | the claude.ai copy |
+| PeerJS cloud + TURN | nothing; the PeerJS cloud server is free and community-run, with no uptime promise | GitHub, first choice |
+| Trystero over Nostr | nothing; matchmaking runs over public Nostr relays (Trystero can also use MQTT, BitTorrent trackers, Supabase or Firebase) | GitHub, backup |
+| Open Relay TURN (Metered) | a free API key; 20 GB a month | not set up: helps players behind very strict networks |
+| Your own PeerServer or TURN server | a small always-on server | not set up: the most reliable choice if the free services go down; put its address in `game/src/p2p.js` |
+| Firebase or Supabase | an account and project keys | not used |
+
+## A GTA-style wanted level, Bananagram World, island towns and boats
+
+![Spotted (red cones on the minimap) and searching (flashing paws, the blue search area)](renders/wanted.jpg)
+
+- **A wanted level that works like GTA's.**
+  - Officers, vans and drones each have a cone of vision. Walls, buildings and hills block it. The cones show on
+    the minimap and turn red when one of them is on you.
+  - While anyone can see you, the paws stay solid and the HUD says SPOTTED.
+  - Break the line of sight and the paws flash. Animal Control radio where you were last seen and guess where you
+    went from how you were moving. The circle on the minimap is the area they're searching. It grows the longer
+    you stay hidden.
+  - Stay out of sight long enough and the whole level drops at once: 10 seconds at one paw, up to 42 at five. It
+    goes faster outside the circle, inside a building they didn't see you enter, in monkey mode or at an owned
+    hideout. Get seen again and the clock starts over. A new crime that someone calls in puts them back on you.
+  - **Buildings:** go in where nobody sees you and they lose you. They search the streets and try the doors near
+    where they think you went. If they pick yours, they come in. If they see you go in, they follow you inside.
+  - **Roofs:** on a roof, a wall or the highway, officers back off for a clear shot and lob nets at you, two at a
+    time. Get tangled in one up there and an officer climbs up after you.
+  - **More like real officers:** they shout commands when they spot you and radio what they see. They walk the
+    search area, check corners and look around. From three paws they also hold a perimeter. At night they carry
+    torches. They radio for backup when one of them goes down, and they say so when they give up and leave. Vans
+    and drones head for where they think you are, not where you are.
+
+![Bananagram World on the phone, and a post from another player](renders/bananagram_world.jpg)
+
+- **Bananagram World: one feed for every player.**
+  - What you post on Bananagram also goes to everyone playing the game, wherever they are. Open Bananagram →
+    Bananagram World to see their posts.
+  - React with ❤️ 😂 😮 🔥 🐒, comment, add players as friends (they get their own Friends feed) or hide them.
+    You get a notice when someone reacts to your post.
+  - On GitHub Pages, posts travel over public Nostr relays (relay.damus.io, nos.lol, relay.primal.net,
+    relay.nostr.band), so other players don't need to be online at the same time as you. There's no account or
+    sign-in: each copy of the game makes its own random key. Players in your online room also get your posts live,
+    which is how they reach other players in the claude.ai copy.
+  - **Only pictures from the game.** A shared post carries no image at all. It carries the photo's recipe: where the
+    camera was, what it looked at, the time of day, the filter and where your monkey stood. Each player's game
+    then takes the photo again. Captions, reactions and comments are picked from the game's own lists, and
+    nicknames are short plain names. So nothing anyone types or uploads ever reaches another player's screen.
+  - You can turn sharing off in Bananagram to keep your posts to yourself.
+
+  ![Left: a photo as it was taken. Right: the same photo taken again from its recipe in another player's game](renders/photo_recipe.jpg)
+
+- **Every outer island has a small town now**, with at least two boats at its pier: Keyport (Lighthouse Key),
+  Smugglers' Cove (Skull Key), Dig Camp Landing, Cay Beach Bar, Gull Rock Hut, Banana Village in the jungle, Mango
+  Research Station, Turtle Rescue Station, Sandbar Shack, Little Sandbar and Far Point Landing. Five new boats to
+  drive: a dinghy, a fishing boat, a sailboat, a jet ski and a yacht. There are more at the Grove and Heights
+  harbors and at the resort.
+
+  ![Island towns](renders/island_towns.jpg)
+
+- **A better camera in vehicles.** It sits farther back and higher for bigger vehicles. In planes and jets it
+  follows the climb and the dive. It no longer gets stuck inside tall vehicles like the bus and the jet.
+
+  ![The vehicle camera: jet, climbing jet, bus and yacht](renders/vehicle_camera.jpg)
+
+- **More people:** up to 56 pedestrians, neighbors chatting in their yards, and walkers and joggers on the
+  neighborhood sidewalks.
+- **Bridges:** every bridge was driven end to end in both directions and no invisible walls turned up. Highway
+  cars now brake for traffic ahead and only loop back round where you can't see them.
+- **The phone looks like a phone again:** a tall phone that reaches from the top of the screen to the bottom.
 
 ## Wildlife, a full-screen phone and smarter traffic
 
@@ -77,7 +154,7 @@ type the same code. Friends need the game shared with them first (Share button o
   flying. Each new kind you see pays $60; seeing all of them pays a $2000 bonus. The phone's Wildlife app lists what
   you've seen and where to look for the rest. Photos with an animal in them do much better on Bananagram. Big Banana
   Jungle is now a real jungle, with banyans, palms and banana plants.
-- **The phone fills the whole screen**, with big apps and a ✕ to close it. Pockets' menus (Jobs, Fences, Ransom,
+- **The phone got bigger**, with big apps and a ✕ to close it. Pockets' menus (Jobs, Fences, Ransom,
   Hideouts, Skills, Wardrobe, Journal, Stats, Help) now open inside the phone as apps instead of a separate window.
 - **Smarter traffic:**
   - Cars follow their lane properly and keep a safe gap.

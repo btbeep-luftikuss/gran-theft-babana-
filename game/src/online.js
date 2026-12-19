@@ -64,6 +64,8 @@ class Online {
     if (C && typeof C.use === 'function') { try { [room, user] = await Promise.all([C.use('room'), C.use('user')]); } catch (e) { room = null; } }
     // not on claude.ai (GitHub Pages, any other site): peer-to-peer rooms, as in Tiny Titans (p2p.js)
     if (!room && typeof window.p2pLobby === 'function') { try { const L = window.p2pLobby(); room = await L.join('public'); room.join = n => L.join(n); this.via = 'p2p'; } catch (e) { room = null; this.p2pErr = (e && e.message) || 'unreachable'; } }
+    // PeerJS or its server unreachable: find each other over Nostr relays instead (p2p.js: Trystero)
+    if (!room && typeof window.tryLobby === 'function') { try { const L = window.tryLobby(); room = await L.join('public'); room.join = n => L.join(n); this.via = 'trystero'; } catch (e) { room = null; this.p2pErr = (this.p2pErr ? this.p2pErr + '; ' : '') + ((e && e.message) || 'unreachable'); } }
     if (!room) { this.status = 'offline'; this.renderHud(); return; } this.lobby = room; this.user = user;
     if (user) { try { this.myId = await user.id(); } catch (e) { this.myId = null; } }
     room.onConnection(c => { this.status = c ? 'online' : 'connecting'; this.renderHud(); }, () => { this.status = 'offline'; this.renderHud(); });

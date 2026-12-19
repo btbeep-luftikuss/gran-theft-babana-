@@ -197,7 +197,7 @@ class P2PRoom {
   // introduction server can't be reached (code 'p2p_server'), or the room's hub can't be (code 'p2p_host').
   // (0.82) It keeps trying for the whole time: one failed try (the free server slow to answer, a blip on the
   // line) used to end it at once with "couldn't reach the server".
-  async start(timeoutMs = 30000) { await p2pLoadLib();
+  async start(timeoutMs = 15000) { await p2pLoadLib();
     const until = performance.now() + timeoutMs;
     this.tries = 0;
     while (!this.closed) {
@@ -405,4 +405,40 @@ function p2pLobby(opts = {}) {
 }
 
 window.p2pLobby = p2pLobby;
+
+// ---------------------------------------------------------------- a second way in: Trystero (Nostr relays)
+// If PeerJS or its free introduction server can't be reached, players find each other through Trystero instead:
+// it introduces browsers over public Nostr relays (dozens of them, run by different people), then the game talks
+// browser to browser exactly as before (same STUN/TURN servers). Every player sends their whole presence ten times
+// a second; there is no hub. Loaded from a CDN the first time it's needed. (window.__trysteroMock: tests.)
+const TRY_LIBS = ['https://cdn.jsdelivr.net/npm/trystero@0.21.4/+esm', 'https://esm.sh/trystero@0.21.4', 'https://esm.run/trystero@0.21.4'];
+let Try = null;
+async function tryLoad() { if (Try) return Try; if (window.__trysteroMock) return (Try = window.__trysteroMock); let err = null;
+  for (const u of TRY_LIBS) { try { const m = await import(/* webpackIgnore: true */ u); if (m && typeof m.joinRoom === 'function') return (Try = m); } catch (e) { err = e; } }
+  throw Object.assign(new Error('could not load the backup online library'), { code: 'p2p_server', cause: err }); }
+class TryRoom {
+  constructor(name) { this.name = name; this.me = null; this.mine = Object.freeze({}); this.others = new Map(); this.peerHandlers = new Set(); this.connHandlers = new Set(); this.ok = false; this.closed = false; this.snap = this._snapshot(); this.dirty = true; }
+  setLow() { } congested() { return 0; }
+  async presence(patch) { const next = { ...this.mine }; for (const [k, v] of Object.entries(patch)) if (v === null) delete next[k]; else next[k] = v; this.mine = Object.freeze(next); this.dirty = true; this._changed(); }
+  peers() { return this.snap; }
+  onPeers(h) { this.peerHandlers.add(h); queueMicrotask(() => h({ peers: this.snap, joined: this.snap, left: [], updated: [] })); return () => this.peerHandlers.delete(h); }
+  onConnection(h) { this.connHandlers.add(h); queueMicrotask(() => h(this.ok)); return () => this.connHandlers.delete(h); }
+  connected() { return this.ok; } emit() { return Promise.resolve(); } on() { return () => {}; }
+  async leave() { this.closed = true; clearInterval(this.tick); try { this.sendBye && this.sendBye(1); } catch { } await wait(60); try { this.room && this.room.leave(); } catch { } }
+  async start() { const T = await tryLoad(); this.me = T.selfId || rid();
+    const cfg = { appId: 'grantheftbanana-v1', rtcConfig: { iceServers: ICE }, turnConfig: ICE.filter(s => String(s.urls).includes('turn:')) };
+    this.room = T.joinRoom(cfg, 'room-' + String(this.name).toLowerCase().replace(/[^a-z0-9_.-]/g, '').slice(0, 40));
+    const [sendP, getP] = this.room.makeAction('pres'), [sendBye, getBye] = this.room.makeAction('bye'); this.sendP = sendP; this.sendBye = sendBye;
+    getP((data, peer) => { if (this.closed || typeof peer !== 'string' || peer.length > 64) return; if (!isObj(data)) return; let size = 0; try { size = JSON.stringify(data).length; } catch { return; } if (size > MAX_BYTES * 2) return;
+      const was = this.others.has(peer); this.others.set(peer, { presence: Object.freeze(data), seen: Date.now() }); if (!was || this._due()) this._changed(); });
+    getBye((x, peer) => { if (this.others.delete(peer)) this._changed(); });
+    this.room.onPeerJoin(() => { this.dirty = true; }); this.room.onPeerLeave(peer => { if (this.others.delete(peer)) this._changed(); });
+    this.ok = true; for (const h of this.connHandlers) try { h(true); } catch { }
+    this.tick = setInterval(() => { if (this.closed) return; try { this.sendP(this.mine); } catch { } const now = Date.now(); let gone = false; for (const [id, v] of this.others) if (now - v.seen > STALE_MS) { this.others.delete(id); gone = true; } if (gone || this._due()) this._changed(); }, 100); }
+  _due() { const t = performance.now(); if (t - (this.lastCh || 0) > 95) { this.lastCh = t; return true; } return false; }
+  _snapshot() { const list = [{ peer: this.me || 'me', by: null, isMe: true, sameTab: true, kind: 'viewer', guest: false, presence: this.mine, updatedAt: Date.now() }];
+    for (const [peer, v] of this.others) list.push({ peer, by: null, isMe: false, sameTab: false, kind: 'viewer', guest: false, presence: v.presence, updatedAt: v.seen }); return Object.freeze(list); }
+  _changed() { this.snap = this._snapshot(); for (const h of this.peerHandlers) try { h({ peers: this.snap, joined: [], left: [], updated: [] }); } catch { } }
+}
+window.tryLobby = () => ({ kind: 'trystero', async join(name) { const r = new TryRoom(name); try { await r.start(); } catch (e) { await r.leave(); throw e; } return r; } });
 })();

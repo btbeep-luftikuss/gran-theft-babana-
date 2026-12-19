@@ -302,12 +302,16 @@ class Vehicles {
   // is the other lane free for a pass? (nothing coming within reach, nothing parked in it either)
   laneClear(v, F, reach) { for (const o of this.list) { if (o === v || !o.alive || o.highway) continue; const rel = this.inMyLane(v, o, F, -1.95); if (rel.along < -4 || rel.along > reach || Math.abs(rel.lat) > (v.spec.wid + (o.spec ? o.spec.wid : 0.9)) * 0.9) continue; return false; } const g = this.g, p = g.player;
     if (!p.vehicle) { const rel = this.inMyLane(v, { pos: p.pos }, F, -1.95); if (rel.along > -2 && rel.along < 20 && Math.abs(rel.lat) < 2) return false; } return true; }
-  highwayAI(v, dt) { const y = this.g.W.world.hwy_y; const f = v.fwd; v.physics(dt, v.speed < 26 ? 1 : 0, 0, false); v.pos[1] = y;
+  highwayAI(v, dt) { const y = this.g.W.world.hwy_y; const f = v.fwd; let want = 26;
+    for (const o of this.list) { if (o === v || !o.alive) continue; const rx = o.pos[0] - v.pos[0], rz = o.pos[2] - v.pos[2]; if (Math.abs(rx) > 60 || Math.abs(rz) > 60 || Math.abs(o.pos[1] - y) > 3) continue; const al = rx * f[0] + rz * f[2], lat = Math.abs(rx * f[2] - rz * f[0]);
+      if (al > 1 && al < 55 && lat < 2.2) { const gap = al - v.spec.len - (o.spec ? o.spec.len : 2), os = Math.abs(o.speed) < 0.5 ? 0 : o.speed * Math.sign(o.fwd[0] * f[0] + o.fwd[2] * f[2]); want = Math.min(want, Math.max(0, Math.min(os + gap * 0.5, gap * 0.9 - 2))); } }          // keep a gap; stop for a stopped car
+    if (want < 1 && Math.abs(v.speed) < 1) { v.honkT = (v.honkT || 0) - dt; if (v.honkT <= 0) { v.honkT = 3 + Math.random() * 3; if (Math.hypot(v.pos[0] - this.g.player.pos[0], v.pos[2] - this.g.player.pos[2]) < 60) this.g.audio.play('honk', 0.35); } }
+    v.physics(dt, v.speed < want - 0.5 ? 1 : v.speed > want + 1 ? -1 : 0, 0, want < 0.5 && Math.abs(v.speed) < 2); v.pos[1] = y;
     const Wd = this.g.W.world, E = (Wd.hwy_ext || 505) - 5, ZE = Wd.hwy_ew_z ?? 180, XN = Wd.hwy_ns_x ?? 232;
     // the causeways end on Lighthouse Key, Skull Key and in the wilds: out of sight, cars wrap round; in sight, they turn round at the end
-    const P = this.g.player.pos, far = Math.hypot(v.pos[0] - P[0], v.pos[2] - P[2]) > 170, uturn = () => { v.yaw += Math.PI; v.vel[0] *= -0.3; v.vel[1] *= -0.3; };
-    if (Math.abs(f[0]) > 0.5) { if (v.pos[0] > 1180 && far) v.pos[0] = -1170; else if (v.pos[0] < -1180 && far) v.pos[0] = 1170; else if (Math.abs(v.pos[0]) > 1285 && v.pos[0] * f[0] > 0) uturn(); v.pos[2] = ZE + (Math.sin(v.yaw) > 0 ? -3.5 : 3.5); }
-    else { if (v.pos[2] > ZE - 10) v.pos[2] = -1170; if (v.pos[2] < -1180 && far) v.pos[2] = ZE - 10; else if (v.pos[2] < -1285 && f[2] < 0) uturn(); v.pos[0] = XN + (Math.cos(v.yaw) > 0 ? -3.5 : 3.5); } v.col.move(v.pos[0], v.pos[1], v.pos[2], v.yaw); }
+    const P = this.g.player.pos, clearAt = (x, z) => !this.list.some(o => o !== v && o.alive && Math.hypot(o.pos[0] - x, o.pos[2] - z) < 14) && Math.hypot(P[0] - x, P[2] - z) > 160, far = Math.hypot(v.pos[0] - P[0], v.pos[2] - P[2]) > 170, uturn = () => { v.yaw += Math.PI; v.vel[0] *= -0.3; v.vel[1] *= -0.3; };
+    if (Math.abs(f[0]) > 0.5) { if (v.pos[0] > 1180 && far && clearAt(-1170, v.pos[2])) v.pos[0] = -1170; else if (v.pos[0] < -1180 && far && clearAt(1170, v.pos[2])) v.pos[0] = 1170; else if (Math.abs(v.pos[0]) > 1285 && v.pos[0] * f[0] > 0) uturn(); v.pos[2] = ZE + (Math.sin(v.yaw) > 0 ? -3.5 : 3.5); }
+    else { if (v.pos[2] > ZE - 10 && clearAt(v.pos[0], -1170)) v.pos[2] = -1170; if (v.pos[2] < -1180 && far && clearAt(v.pos[0], ZE - 10)) v.pos[2] = ZE - 10; else if (v.pos[2] < -1285 && f[2] < 0) uturn(); v.pos[0] = XN + (Math.cos(v.yaw) > 0 ? -3.5 : 3.5); } v.col.move(v.pos[0], v.pos[1], v.pos[2], v.yaw); }
   vanAI(v, dt) {
     const g = this.g, p = g.player; const dist = Math.hypot(v.pos[0] - p.pos[0], v.pos[2] - p.pos[2]);
     if (v.wrecked) { v.physics(dt, 0, 0, true); v.siren = false; if (!v.unloaded) this.unload(v); return; }
