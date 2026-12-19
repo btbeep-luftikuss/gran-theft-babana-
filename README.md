@@ -75,6 +75,45 @@ type the same code. Friends need the game shared with them first (Share button o
 | Your own PeerServer or TURN server | a small always-on server | not set up: the most reliable choice if the free services go down; put its address in `game/src/p2p.js` |
 | Firebase or Supabase | an account and project keys | not used |
 
+## A big all-round update: sound, light, streets, missions
+
+![Estates streets back on the hill, speed blur in a long fall, a rainy night street, and the what's-new card](renders/update-sound-light-missions.jpg)
+
+- **A new soundscape.** Everything is still made in the browser with no sound files, but now in layers that follow
+  where you are, the time of day, the weather and what you're doing:
+  - **The city:** a traffic rumble and tyre hiss that rise with the cars around you, a murmur where people crowd,
+    and distant horns. Cars that pass you have their own engines, panned left and right, with a doppler slide as
+    they go by.
+  - **Nature:** birdsong by day, crickets and frogs at night, gulls and surf on the shore, insects and howler
+    monkeys in the jungle.
+  - **Wind** gets up on high ground, out at sea and whenever you move fast: falling, gliding, flying or driving.
+  - **Rain** you hear on the street and muffled once you're indoors. Rooms have an echo, and everything is muffled
+    under water.
+  - **Footsteps** sound like what you walk on: grass, sand, pavement, wood, metal or water.
+  - **New music** that keeps time properly. It's calm and sparse while you explore by day, moodier at night, and
+    drums and bass come in when Animal Control is after you, louder with each paw. It steps aside when the car
+    radio is on.
+  - A limiter on the whole mix, so big crashes don't distort.
+  - Settings has new **Volume**, **Music** and **Ambience** sliders.
+- **Light:**
+  - **Eye adaptation:** the picture adjusts to bright and dark places the way your eyes do, gently, and only when a
+    frame is much brighter or darker than that time of day should be.
+  - **Wet streets:** when it rains, the ground darkens and turns glossy, with puddles, and dries slowly after.
+  - **The monkey at night:** a soft light follows it after dark, so its fur doesn't disappear against a dark sky.
+  - **Speed blur:** the edges of the screen blur when you go fast.
+  - Eye adaptation and speed blur can each be turned off in Settings.
+- **Streets on the hills fixed.** In Cul-de-Sac Estates, the Mangroves and on the slopes to the shore, each block of
+  street used to be laid flat at one height. Where the ground rose, the street was buried and grass grew where the
+  road should be. Those streets now follow the ground, and grass can't grow on any street. Eight Estates houses and
+  the mansions' pools that stood on streets the hill had been hiding are gone.
+- **Dust:** hard landings kick up dust, and so does galloping or sliding across sand and dirt.
+- **Four new missions** (Journal or phone), open once you've finished Pockets Full:
+  - **Off the Grid:** get spotted, break line of sight, slip into a building unseen and wait out the search.
+  - **Island Hopper:** get a boat, sail to Keyport, and post a photo from the islands.
+  - **Influencer Monkey:** post a wild animal, a selfie from up high, and a shot taken mid-chase.
+  - **Rooftop Runner:** hold out on the rooftops for 20 seconds against the net launchers, then lose them.
+- A **what's new** card the first time an updated game opens.
+
 ## A GTA-style wanted level, Bananagram World, island towns and boats
 
 ![Spotted (red cones on the minimap) and searching (flashing paws, the blue search area)](renders/wanted.jpg)

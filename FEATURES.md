@@ -164,3 +164,14 @@ the map and minimap, the phone (Journal tab), and the save file.
   re-takes the shot itself: only in-game pictures, no uploads, no free text.
 - Online play on GitHub: PeerJS first, then a Trystero / Nostr backup.
 - Island towns and five new boats; a size-aware vehicle camera; more pedestrians; highway cars that brake.
+
+## Update: sound, light, streets, missions
+- Layered procedural ambience by place, time and weather (city traffic and crowds, birds, crickets, frogs, gulls,
+  surf, wind with speed, rain, jungle), room reverb, muffling indoors and under water, a master limiter.
+- Surface-aware footsteps, passing-car engine voices with panning and doppler.
+- An audio-clock music sequencer with day / night / chase moods; ducks under the car radio. Volume, Music and
+  Ambience sliders.
+- Eye adaptation (centre-weighted geometric-mean metering against a time-of-day target), wet glossy ground with
+  puddles in rain, a night fill light on the player, speed blur, landing and gallop dust.
+- City streets follow the terrain on slopes; no grass on streets; Estates buildings cleared off streets.
+- Chapter 2 missions: Off the Grid, Island Hopper, Influencer Monkey, Rooftop Runner.

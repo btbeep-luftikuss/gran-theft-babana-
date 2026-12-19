@@ -64,7 +64,7 @@ class UI {
       case 'newgame_no': this.confirmNew = false; this.renderPause(); break;
       case 'settings': this.settingsOpen = true; g.settings.render(this.el.pause); break;
       case 'set_preset': case 'set_toggle': case 'set_choice': case 'set_back': g.settings.action(act, arg); break;
-      case 'volume': g.audio.setVolume(g.audio.vol > 0.1 ? 0 : 0.7); this.renderPause(); break;
+      case 'volume': g.audio.setVolume(g.audio.vol > 0.01 ? 0 : (g.settings && g.settings.v.vol) || 0.7); this.renderPause(); break;
       case 'mission': g.missions.setActive(arg); this.renderPhone(); break;
       case 'ransom_accept': S.ransomAction(+arg, 'accept'); this.renderPhone(); break;
       case 'ransom_demand': S.ransomAction(+arg, 'demand'); this.renderPhone(); break;

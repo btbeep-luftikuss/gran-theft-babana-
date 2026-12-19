@@ -137,6 +137,10 @@
   .setval { width: 46px; text-align: right; font-variant-numeric: tabular-nums; color: #ddd; }
   .btn.setbtn { padding: 4px 9px; font-size: 12px; margin: 0; } .btn.on { background: #ffd84a; color: #111; }
   #fpsc { position: fixed; left: 10px; top: 8px; z-index: 60; font: 700 12px ui-monospace, monospace; color: #9f9; background: rgba(0,0,0,0.45); padding: 3px 7px; border-radius: 4px; pointer-events: none; }
+  #newsCard { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(560px, 92vw); z-index: 60; background: rgba(14, 18, 26, 0.94); border: 1px solid #ffffff22; border-radius: 16px; padding: 18px 20px 14px; color: #eef2f8; font: 400 14px/1.45 var(--ui, system-ui); box-shadow: 0 18px 60px #0009; pointer-events: auto; }
+  #newsCard .nc-t { font: 400 24px/1.1 var(--disp, system-ui); color: #ffd447; margin-bottom: 10px; letter-spacing: .02em; }
+  #newsCard .nc-r { display: flex; gap: 12px; margin: 8px 0; } #newsCard .nc-r span:first-child { font-size: 20px; line-height: 1.2; }
+  #newsCard .nc-x { margin: 12px 0 0 auto; width: max-content; padding: 7px 16px; border-radius: 999px; background: #ffd447; color: #1a1a1a; font-weight: 600; cursor: pointer; }
 </style>
 </head>
 <body class="title">
@@ -168,6 +172,7 @@
 <script src="src/world.js"></script>
 <script src="src/player.js"></script>
 <script src="src/audio.js"></script>
+<script src="src/soundscape.js"></script>
 <script src="src/ui.js"></script>
 <script src="src/npc.js"></script>
 <script src="src/vehicles.js"></script>
@@ -198,6 +203,7 @@
 <script src="src/onlineui.js"></script>
 <script src="src/phone.js"></script>
 <script src="src/social.js"></script>
+<script src="src/chapter2.js"></script>
 <script src="src/cab.js"></script>
 <script src="src/wildlife.js"></script>
 <script src="src/bgworld.js"></script>
@@ -205,6 +211,7 @@
 <script src="src/drivers.js"></script>
 <script src="src/justice.js"></script>
 <script src="src/wanted.js"></script>
+<script src="src/polish.js"></script>
 <script src="src/ride.js"></script>
 <script src="src/main.js"></script>
 <script src="src/touch.js"></script>

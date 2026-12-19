@@ -116,6 +116,17 @@ class World {
         this.groundChunks.push({ mesh: m, x: a + sx / 2, y: (hmin + hmax) / 2, z: c + sz / 2, r: Math.hypot(sx / 2, sz / 2, (hmax - hmin) / 2) }); (this.groundRects || (this.groundRects = [])).push([a, a + sx, c, c + sz]); } }
     this.groundMesh = this.groundChunks[0].mesh;
   }
+  // Cul-de-Sac Estates was laid out with a few houses (and their pools, fences, palms and parked cars) right on its
+  // east-west streets, and the mansions' pools on the street in front of them. Those streets used to be buried under
+  // the hill, so it didn't show; now that the streets follow the ground, nothing may stand on them.
+  clearEstateStreets() { const W = this.world, half = W.road / 2, est = (x, z) => x < -235 && z > -250 && z < 230; if (!W.places || !W.roads) return;
+    const onRoad = (x, z, m) => W.roads.some(r => r[0] === 'ns' ? Math.abs(x - r[1]) < half + m && z > r[2] - half && z < r[3] + half : Math.abs(z - r[1]) < half + m && x > r[2] - half && x < r[3] + half);
+    const gone = [], drop = /^(house|mansion|pool|fence|palm|bush|grass_clump|car_|trashbag|parkbench)/;
+    W.places = W.places.filter(r => { const [aid, x, , z] = r; if (!est(x, z) || !drop.test(aid)) return true; const m = /^house|^mansion/.test(aid) ? 6 : /^pool|^fence/.test(aid) ? 2.5 : 1; if (!onRoad(x, z, m)) return true; if (/^house/.test(aid)) gone.push([x, z]); return false; });
+    // the robbable spot and the yard bits that went with each house that was moved off the street
+    W.places = W.places.filter(r => { const [aid, x, , z] = r; return !(est(x, z) && /^(pool|fence|palm|grass_clump|car_)/.test(aid) && gone.some(([hx, hz]) => Math.abs(x - hx) < 16 && Math.abs(z - hz) < 17)); });
+    if (W.points) W.points = W.points.filter(pt => { const x = pt.x ?? pt[1], z = pt.z ?? pt[3]; return !(Number.isFinite(x) && Number.isFinite(z) && gone.some(([hx, hz]) => Math.hypot(x - hx, z - hz) < 8)); });
+    this.points = W.points; this.estateCleared = gone.length; }
   // ---------------------------------------------------------------- roads: asphalt segments between junctions + junction squares
   buildRoads() {
     const W = this.world, R = W.road, seg = this.meshes.road_seg, jn = this.meshes.junction;
@@ -131,10 +142,28 @@ class World {
       else { const z = rd[1]; const cuts = [rd[2], ...ns.filter(a => z >= a[2] - 0.1 && z <= a[3] + 0.1 && a[1] > rd[2] && a[1] < rd[3]).map(a => a[1]).sort((p, q) => p - q), rd[3]];
         for (let i = 0; i < cuts.length - 1; i++) { let x0 = cuts[i], x1 = cuts[i + 1]; const j0 = isJ(x0, z), j1 = isJ(x1, z); if (j0) x0 += R / 2; if (j1) x1 -= R / 2; segs.push({ x0, z0: z, x1, z1: z, ns: false, j0, j1 }); } }
     }
+    // Streets lie on the ground. Where it's flat, one stretched road piece per block (as before). Where it isn't (the hill in
+    // Cul-de-Sac Estates, the Mangroves, the slopes down to the shore), the street is built to follow the ground, so it is
+    // never buried under the grass or left floating over a dip.
+    const flatH = (pts, y) => pts.every(([x, z]) => Math.abs(terrainH(x, z) + 0.03 - y) < 0.05), bentM = (b, id, cx, cz, r) => { const m = b.build(this.R, id, { icap: 1 }); m.noShadow = true; return { mesh: m, M: M4.translate(cx, 0, cz), x: cx, y: terrainH(cx, cz), z: cz, r }; };
+    const nrm = (x, z) => { const e = 0.8, dx = terrainH(x + e, z) - terrainH(x - e, z), dz = terrainH(x, z + e) - terrainH(x, z - e), l = Math.hypot(dx, 2 * e, dz); return [-dx / l, 2 * e / l, -dz / l]; };
+    const G0 = seg.groups[0] || {}, J0 = jn.groups[0] || {}, mat = G => ({ tex: G.tex, ntex: G.ntex, otex: G.otex, rough: G.rough ?? 1, flags: G.flags || 0 }); let nBent = 0;
     for (const s of segs) { const L = Math.hypot(s.x1 - s.x0, s.z1 - s.z0); if (L < 0.5) continue; const cx = (s.x0 + s.x1) / 2, cz = (s.z0 + s.z1) / 2;
-      const yaw = s.ns ? 0 : Math.PI / 2; const y = terrainH(cx, cz) + 0.03;
-      this.roadInst.push({ mesh: seg, M: M4.trs([cx, y, cz], yaw, [1, 1, L / 52]), x: cx, y, z: cz, r: L / 2 + R }); }
-    for (const [x, z] of junctions.values()) this.roadInst.push({ mesh: jn, M: M4.trs([x, terrainH(x, z) + 0.03, z], 0, 1), x, y: terrainH(x, z), z, r: R });
+      const yaw = s.ns ? 0 : Math.PI / 2; const y = terrainH(cx, cz) + 0.03, dx = (s.x1 - s.x0) / L, dz = (s.z1 - s.z0) / L, ax = -dz, az = dx, probe = [];
+      for (let t = 0; t <= L + 0.01; t += 2) for (const o of [-R / 2, 0, R / 2]) probe.push([s.x0 + dx * t + ax * o, s.z0 + dz * t + az * o]);
+      if (flatH(probe, y)) { this.roadInst.push({ mesh: seg, M: M4.trs([cx, y, cz], yaw, [1, 1, L / 52]), x: cx, y, z: cz, r: L / 2 + R }); continue; }
+      const b = new MeshBuilder(); b.group('road', mat(G0)); const n = Math.max(1, Math.ceil(L / 2.5)), K = 4; let prev = null;
+      for (let i = 0; i <= n; i++) { const t = L * i / n, row = [];
+        for (let k = 0; k <= K; k++) { const o = -R / 2 + R * k / K, x = s.x0 + dx * t + ax * o, z = s.z0 + dz * t + az * o; row.push(b.vert([x - cx, terrainH(x, z) + 0.03, z - cz], nrm(x, z), [1, 1, 1], [k / K, (t - L / 2) / R])); }
+        if (prev) for (let k = 0; k < K; k++) b.quad(prev[k], prev[k + 1], row[k + 1], row[k]); prev = row; }
+      this.roadInst.push(bentM(b, 'road_bent_' + nBent++, cx, cz, L / 2 + R)); }
+    for (const [x, z] of junctions.values()) { const y = terrainH(x, z) + 0.03, K = 4, probe = []; for (let i = 0; i <= K; i++) for (let k = 0; k <= K; k++) probe.push([x - R / 2 + R * i / K, z - R / 2 + R * k / K]);
+      if (flatH(probe, y)) { this.roadInst.push({ mesh: jn, M: M4.trs([x, y, z], 0, 1), x, y: terrainH(x, z), z, r: R }); continue; }
+      const b = new MeshBuilder(); b.group('junction', mat(J0)); const rows = [];
+      for (let i = 0; i <= K; i++) { const row = []; for (let k = 0; k <= K; k++) { const ox = -R / 2 + R * i / K, oz = -R / 2 + R * k / K; row.push(b.vert([ox, terrainH(x + ox, z + oz) + 0.03, oz], nrm(x + ox, z + oz), [1, 1, 1], [ox / 4, oz / 4])); } rows.push(row); }
+      for (let i = 0; i < K; i++) for (let k = 0; k < K; k++) b.quad(rows[i][k], rows[i][k + 1], rows[i + 1][k + 1], rows[i + 1][k]);
+      this.roadInst.push(bentM(b, 'junction_bent_' + nBent++, x, z, R)); }
+    this.bentRoads = nBent;
     // road graph for traffic: nodes at junctions, edges along segments
     this.roadSegs = segs.filter(s => Math.hypot(s.x1 - s.x0, s.z1 - s.z0) > 0.5).map(s => [s.x0, s.z0, s.x1, s.z1]);
     this.segs = segs; this.junctions = [...junctions.values()];
@@ -205,6 +234,7 @@ class World {
   waterLevelAt(x, z) { for (const w of this.waterZones) if (x >= w.x0 && x <= w.x1 && z >= w.z0 && z <= w.z1) return w.y; return this.seaY; }
   // ---------------------------------------------------------------- placement
   place() {
+    this.clearEstateStreets();
     const tint = s => { if (!s) return null; const [a, b] = s.split(':'); const c = hexrgb(a); let p = 0; if (b) { const q = hexrgb(b); p = Math.round(q[0] * 255) * 65536 + Math.round(q[1] * 255) * 256 + Math.round(q[2] * 255); } return [c[0], c[1], c[2], p]; };
     for (const rec of this.world.places) {
       const [aid, x, y, z, yawDeg, sc] = rec; const tintA = rec[6], tintB = rec[7], meta = rec[8] || null;

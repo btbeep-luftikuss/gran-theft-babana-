@@ -154,7 +154,7 @@ uniform mat4 uS0; uniform mat4 uS1; uniform sampler2DShadow uSM0; uniform sample
 uniform sampler2D uAlb; uniform sampler2D uNrm; uniform sampler2D uEmi; uniform sampler2D uOrm;
 uniform sampler2DArray uTerrA; uniform sampler2DArray uTerrN;
 uniform int uHasA; uniform int uHasN; uniform int uHasE; uniform int uHasO; uniform int uUnlit; uniform int uKeepN; uniform int uSlot; uniform int uFlags;
-uniform float uCut; uniform float uRough; uniform float uMetal; uniform vec4 uEM; uniform float uNStr;
+uniform float uCut; uniform float uRough; uniform float uMetal; uniform vec4 uEM; uniform float uNStr; uniform float uWet;
 uniform float uFogD; uniform float uFogB; uniform vec3 uFogCol; uniform float uAmb; uniform float uNight; uniform float uEmiMul;
 uniform vec4 uPL[12]; uniform vec3 uPLC[12]; uniform int uNPL;
 uniform vec3 uFill; uniform vec3 uFillDir;
@@ -338,6 +338,14 @@ void main() {
     vec3 roomC = mix(vec3(1.0, 0.74, 0.42), vec3(0.95, 0.85, 0.7), h2);
     winEm = roomC * lit * (0.5 + 0.5 * h3) * mix(1.0, 0.65, curtain) * 1.3;
   }
+#ifndef SHELL
+  // rain: flat ground darkens and turns glossy, puddles most of all
+  if (uWet > 0.002 && uUnlit == 0 && (uFlags & 3) == 0 && Ng.y > 0.55) {
+    vec2 pq = vW.xz * 0.16; vec2 pi = floor(pq), pf = fract(pq); pf = pf * pf * (3.0 - 2.0 * pf);
+    float h00 = fract(sin(dot(pi, vec2(127.1, 311.7))) * 43758.55), h10 = fract(sin(dot(pi + vec2(1.0, 0.0), vec2(127.1, 311.7))) * 43758.55), h01 = fract(sin(dot(pi + vec2(0.0, 1.0), vec2(127.1, 311.7))) * 43758.55), h11 = fract(sin(dot(pi + vec2(1.0, 1.0), vec2(127.1, 311.7))) * 43758.55);
+    float pud = smoothstep(0.52, 0.72, mix(mix(h00, h10, pf.x), mix(h01, h11, pf.x), pf.y)), wk = uWet * smoothstep(0.55, 0.92, Ng.y) * (0.6 + 0.4 * pud);
+    base *= mix(1.0, 0.6, wk); rough = mix(rough, mix(0.3, 0.05, pud), wk); }
+#endif
 #ifdef SHELL
   float longFur = smoothstep(0.2, 0.7, vFurL);
   base *= mix(mix(0.85, 0.42, longFur), 1.12, uShellH); ao *= mix(mix(0.9, 0.55, longFur), 1.0, uShellH);       // deep roots, sunlit tips (short fur at the edges stays light)
@@ -585,6 +593,7 @@ uniform sampler2D uColor; uniform sampler2D uBloom; uniform sampler2D uAO; unifo
 uniform float uExposure; uniform float uBloomStr; uniform float uAOStr; uniform float uVig; uniform float uGrain; uniform float uTime; uniform float uSat; uniform float uContrast;
 uniform vec3 uShadowTint; uniform vec3 uHighTint; uniform float uCA; uniform vec2 uRes; uniform int uUseAO; uniform int uUseShafts; uniform int uFilter;
 uniform float uRain; uniform float uRainSlant; uniform float uRainT;
+uniform sampler2D uLum; uniform float uKey; uniform int uAdapt; uniform float uBlur;
 out vec4 o;
 vec3 aces(vec3 x) { const float a = 2.51, b = 0.03, c = 2.43, d = 0.59, e = 0.14; return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0); }
 float h12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
@@ -601,10 +610,12 @@ void main() {
   vec2 ca = q * uCA * r2;
   vec4 s = texture(uColor, vUV);
   vec3 c = vec3(texture(uColor, vUV - ca).r, s.g, texture(uColor, vUV + ca).b);
+  if (uBlur > 0.002) { vec2 dir = q * uBlur * 0.075; c = (c + texture(uColor, vUV - dir * 0.33).rgb + texture(uColor, vUV - dir * 0.66).rgb + texture(uColor, vUV - dir).rgb) * 0.25; }          // speed: the edges stream past
   if (uUseAO == 1) { float ao = texture(uAO, vUV).r; c *= mix(1.0, ao, s.a * uAOStr); }
   c += texture(uBloom, vUV).rgb * uBloomStr;
   if (uUseShafts == 1) c += texture(uShafts, vUV).rgb;
   c *= uExposure;
+  if (uAdapt == 1) { float la = texture(uLum, vec2(0.5)).r * 24.0 - 12.0; c *= clamp(exp2((log2(uKey) - la) * 0.55), 0.5, 1.75); }          // eye adaptation
   c = aces(c);
   float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
   c = mix(vec3(l), c, uSat);
@@ -623,6 +634,18 @@ void main() {
   c += (h12(vUV * uRes + fract(uTime) * 100.0) - 0.5) * uGrain;
   o = vec4(pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2)), 1.0);
 }`;
+
+// eye adaptation: the frame's average brightness (a geometric mean, weighted to the middle of the screen), eased over
+// time into a 1x1 target. Stored as (log2 + 12) / 24 so it fits any texture format.
+const SH_LUM_FS = `
+precision highp float; in vec2 vUV; uniform sampler2D uColor; uniform sampler2D uPrev; uniform float uExposure; uniform float uRate; out vec4 o;
+void main() { float acc = 0.0, ws = 0.0;
+  for (int j = 0; j < 8; j++) for (int i = 0; i < 12; i++) { vec2 uv = (vec2(float(i), float(j)) + 0.5) / vec2(12.0, 8.0);
+    vec3 c = texture(uColor, uv).rgb * uExposure; float l = clamp(dot(c, vec3(0.2126, 0.7152, 0.0722)), 1e-4, 16.0);
+    float w = 1.0 - 0.7 * smoothstep(0.0, 0.5, length((uv - 0.5) * vec2(1.0, 1.3))); acc += log2(l) * w; ws += w; }
+  float cur = acc / ws, prev = texture(uPrev, vec2(0.5)).r * 24.0 - 12.0;
+  float v = uRate >= 0.999 ? cur : mix(prev, cur, clamp(cur > prev ? uRate * 2.5 : uRate, 0.0, 1.0));
+  o = vec4(clamp((v + 12.0) / 24.0, 0.0, 1.0), 0.0, 0.0, 1.0); }`;
 
 // ---------------------------------------------------------------- renderer
 class Renderer {
@@ -643,7 +666,7 @@ class Renderer {
     this.progW = P(SH_WATER_VS, SH_WATER_FS, '');
     this.progAO = P(SH_FULL_VS, SH_SSAO_FS, ''); this.progAOB = P(SH_FULL_VS, SH_BLUR_AO_FS, '');
     this.progBright = P(SH_FULL_VS, SH_BRIGHT_FS, ''); this.progDown = P(SH_FULL_VS, SH_DOWN_FS, ''); this.progUp = P(SH_FULL_VS, SH_UP_FS, '');
-    this.progShafts = P(SH_FULL_VS, SH_SHAFTS_FS, ''); this.progComp = P(SH_FULL_VS, SH_COMPOSITE_FS, '');
+    this.progShafts = P(SH_FULL_VS, SH_SHAFTS_FS, ''); this.progComp = P(SH_FULL_VS, SH_COMPOSITE_FS, ''); try { this.progLum = P(SH_FULL_VS, SH_LUM_FS, ''); } catch (e) { this.progLum = null; }
     this.meshes = new Map(); this.skinMeshes = new Map(); this.skinDraws = [];
     this.textures = []; this.white = this.tex1x1([255, 255, 255, 255]); this.flatN = this.tex1x1([128, 128, 255, 255]); this.ormDef = this.tex1x1([255, 255, 255, 255]);
     this.terrA = null; this.terrN = null;
@@ -737,7 +760,7 @@ class Renderer {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); return ok; }
   allocTargets(w, h) {
     const gl = this.gl; const old = this.T;
-    if (old) { for (const k of ['cA', 'cB', 'dA', 'dB', 'ao', 'ao2', 'shafts']) gl.deleteTexture(old[k]); for (const t of old.bloom) gl.deleteTexture(t.tex); for (const f of old.fbos) gl.deleteFramebuffer(f); gl.deleteRenderbuffer(old.rbC); gl.deleteRenderbuffer(old.rbD); }
+    if (old) { for (const k of ['cA', 'cB', 'dA', 'dB', 'ao', 'ao2', 'shafts']) gl.deleteTexture(old[k]); for (const t of old.bloom) gl.deleteTexture(t.tex); for (const t of old.lum || []) gl.deleteTexture(t.tex); for (const f of old.fbos) gl.deleteFramebuffer(f); gl.deleteRenderbuffer(old.rbC); gl.deleteRenderbuffer(old.rbD); }
     const T = { w, h, fbos: [] };
     T.msaa = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, T.msaa);
     T.rbC = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, T.rbC);
@@ -754,7 +777,8 @@ class Renderer {
     T.ao = this.colorTex(hw, hh); T.fAO = this.fbo(T.ao); T.ao2 = this.colorTex(hw, hh); T.fAO2 = this.fbo(T.ao2);
     T.shafts = this.colorTex(hw, hh); T.fSh = this.fbo(T.shafts);
     T.bloom = []; let bw = hw, bh = hh; for (let i = 0; i < 6; i++) { const tex = this.colorTex(bw, bh); T.bloom.push({ tex, fb: this.fbo(tex), w: bw, h: bh }); bw = Math.max(1, bw >> 1); bh = Math.max(1, bh >> 1); }
-    T.fbos.push(T.fA, T.fB, T.fAO, T.fAO2, T.fSh, ...T.bloom.map(b => b.fb)); this.T = T;
+    T.lum = [0, 1].map(() => { const tex = this.colorTex(1, 1, gl.NEAREST); return { tex, fb: this.fbo(tex) }; }); this.lumI = 0; this.lumSnap = true;
+    T.fbos.push(T.fA, T.fB, T.fAO, T.fAO2, T.fSh, ...T.bloom.map(b => b.fb), ...T.lum.map(b => b.fb)); this.T = T;
   }
 
   // ---------------------------------------------------------------- meshes
@@ -841,7 +865,7 @@ class Renderer {
     if (u.uBenders) gl.uniform4fv(u.uBenders, this.benders || (this.benders = new Float32Array(32)));
     gl.uniformMatrix4fv(u.uVP, false, VP); gl.uniform3fv(u.uEye, eye);
     gl.uniformMatrix4fv(u.uS0, false, this.shadow[0].VP); gl.uniformMatrix4fv(u.uS1, false, this.shadow[1].VP); gl.uniform1f(u.uSMTexel0, this.shadow[0].texel); gl.uniform1f(u.uSMTexel1, this.shadow[1].texel);
-    gl.uniform1f(u.uShadowOn, this.shadowsOn ? 1 : 0); gl.uniform1f(u.uFogD, L.fogD); gl.uniform1f(u.uFogB, L.fogB); gl.uniform3fv(u.uFogCol, L.FOG); gl.uniform1f(u.uAmb, L.amb);
+    gl.uniform1f(u.uShadowOn, this.shadowsOn ? 1 : 0); gl.uniform1f(u.uWet, this.wet || 0); gl.uniform1f(u.uFogD, L.fogD); gl.uniform1f(u.uFogB, L.fogB); gl.uniform3fv(u.uFogCol, L.FOG); gl.uniform1f(u.uAmb, L.amb);
     gl.uniform1f(u.uNight, L.nightMix); gl.uniform1f(u.uEmiMul, L.emiMul); gl.uniform3fv(u.uFill, L.fill); gl.uniform3fv(u.uFillDir, L.fillDir);
     gl.uniform1i(u.uAlb, 0); gl.uniform1i(u.uNrm, 1); gl.uniform1i(u.uEmi, 2); gl.uniform1i(u.uOrm, 3); gl.uniform1i(u.uSM0, 4); gl.uniform1i(u.uSM1, 5); gl.uniform1i(u.uTerrA, 6); gl.uniform1i(u.uTerrN, 7);
     const pl = this.pointLights; gl.uniform1i(u.uNPL, pl.length);
@@ -942,6 +966,12 @@ class Renderer {
     if (shafts) { p = this.progShafts; gl.useProgram(p.p); gl.bindFramebuffer(gl.FRAMEBUFFER, T.fSh); gl.viewport(0, 0, hw, hh);
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, T.dB); gl.uniform1i(p.u.uDepth, 0); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, T.bloom[1].tex); gl.uniform1i(p.u.uSrc, 1);
       gl.uniform2f(p.u.uSunUV, sunUV[0], sunUV[1]); gl.uniform3fv(p.u.uSunCol, [1, 0.9, 0.75]); gl.uniform1f(p.u.uStrength, (L.shafts || 0.35) * clamp(1 - Math.hypot(sunUV[0] - 0.5, sunUV[1] - 0.5) * 0.9, 0, 1)); this.full(); }
+    // eye adaptation
+    const adapt = this.adaptOn !== false && !!this.progLum && !!T.lum;
+    if (adapt) { const now = this.time || 0, dtA = clamp(now - (this.lumLast ?? now), 0, 0.25); this.lumLast = now; const rate = this.lumSnap ? 1 : 1 - Math.exp(-dtA * 1.3); this.lumSnap = false;
+      const src = T.lum[this.lumI], dst = T.lum[1 - this.lumI]; p = this.progLum; gl.useProgram(p.p); gl.bindFramebuffer(gl.FRAMEBUFFER, dst.fb); gl.viewport(0, 0, 1, 1);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, T.cA); gl.uniform1i(p.u.uColor, 0); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, src.tex); gl.uniform1i(p.u.uPrev, 1);
+      gl.uniform1f(p.u.uExposure, L.exposure); gl.uniform1f(p.u.uRate, rate); this.full(); this.lumI = 1 - this.lumI; }
     // composite to the canvas
     p = this.progComp; gl.useProgram(p.p); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, outW, outH);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, T.cA); gl.uniform1i(p.u.uColor, 0);
@@ -952,6 +982,7 @@ class Renderer {
     gl.uniform1f(p.u.uTime, this.time || 0); gl.uniform1f(p.u.uSat, L.sat); gl.uniform1f(p.u.uContrast, L.contrast); gl.uniform3fv(p.u.uShadowTint, L.shadowTint); gl.uniform3fv(p.u.uHighTint, L.highTint);
     gl.uniform1f(p.u.uCA, 0.012); gl.uniform2f(p.u.uRes, outW, outH); gl.uniform1i(p.u.uUseAO, this.aoOn ? 1 : 0); gl.uniform1i(p.u.uUseShafts, shafts ? 1 : 0); gl.uniform1i(p.u.uFilter, this.filter || 0);
     gl.uniform1f(p.u.uRain, this.rain || 0); gl.uniform1f(p.u.uRainSlant, this.rainSlant || 0.1); gl.uniform1f(p.u.uRainT, this.rainT || 0);
+    gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, adapt ? T.lum[this.lumI].tex : this.white); gl.uniform1i(p.u.uLum, 4); gl.uniform1f(p.u.uKey, this.adaptKey || lerp(lerp(0.42, 0.15, L.dusk || 0), 0.1, L.nightMix || 0));          /* how bright a frame is meant to be at this time of day: the eye only corrects big departures from it */ gl.uniform1i(p.u.uAdapt, adapt ? 1 : 0); gl.uniform1f(p.u.uBlur, this.speedBlur || 0);
     this.full(); gl.bindVertexArray(null); gl.enable(gl.DEPTH_TEST);
   }
 }

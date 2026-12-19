@@ -9,7 +9,7 @@
 
 class GrassField {
   constructor(g) { this.g = g; this.W = g.W; this.R = g.R; this.TS = 16; this.tiles = new Map(); this.trail = []; this.trailT = 0; this.tmp = [];
-    this.build();
+    this.build(); this.paved = this.pavedIndex();
     // the plants that already dot the world bend too: soft ones a lot, bushes and banana plants a little
     const bend = { grass_clump: 1, od_fern0: 0.75, od_fern1: 0.75, od_flowers0: 0.85, od_flowers1: 0.85, od_flowers2: 0.85, od_flowers3: 0.85, od_reeds: 0.8, bush: 0.32, od_banana0: 0.22, od_banana1: 0.22, od_banana2: 0.22 };
     for (const id in bend) if (this.W.meshes[id]) this.W.meshes[id].bend = bend[id]; }
@@ -22,8 +22,16 @@ class GrassField {
         v3 = b.vert([x0 - cx * 0.65 + lx * 0.4, h * 0.5, z0 - cz * 0.65 + lz * 0.4], n, col(0.55)), v4 = b.vert([x0 + lx, h, z0 + lz], n, col(1));
       b.quad(v0, v1, v2, v3); b.tri(v3, v2, v4); }
     this.mesh = b.build(this.R, 'grassfield', { icap: 8192, noShadow: true, wind: 26 }); this.mesh.bend = 1; this.mesh.noShadow = true; }
+  // every street's asphalt, as segments with a half-width, filed by grass tile: the city's streets lie flat on the ground,
+  // so the 'anything on top' test below can't see them, and grass used to come up through them
+  pavedIndex() { const TS = this.TS, idx = new Map(), add = (ax, az, bx, bz, hw) => { const m = hw + 0.5;
+      for (let tx = Math.floor((Math.min(ax, bx) - m) / TS); tx <= Math.floor((Math.max(ax, bx) + m) / TS); tx++) for (let tz = Math.floor((Math.min(az, bz) - m) / TS); tz <= Math.floor((Math.max(az, bz) + m) / TS); tz++) {
+        const k = tx + ',' + tz; let l = idx.get(k); if (!l) idx.set(k, l = []); l.push([ax, az, bx, bz, hw]); } };
+    const Wd = this.W.world; if (Wd && Wd.roads) { const hw = Wd.road / 2 + 0.4; for (const r of Wd.roads) { if (r[0] === 'ns') add(r[1], r[2], r[1], r[3], hw); else add(r[2], r[1], r[3], r[1], hw); } }
+    if (typeof HOODS !== 'undefined' && typeof crSample === 'function') for (const Hd of Object.values(HOODS)) for (const [, pts] of Hd.streets) { const L = crSample(pts, 3); for (let i = 0; i < L.length - 1; i++) add(L[i][0], L[i][1], L[i + 1][0], L[i + 1][1], 4.1); }
+    return idx; }
   // a tile's tufts: a jittered grid on grassy, gentle, open ground (no water, roads, decks or buildings on top)
-  makeTile(tx, tz) { const W = this.W, TS = this.TS, x0 = tx * TS, z0 = tz * TS, step = 0.8, list = []; let ys = 0;
+  makeTile(tx, tz) { const W = this.W, TS = this.TS, x0 = tx * TS, z0 = tz * TS, step = 0.8, list = [], pv = this.paved && this.paved.get(tx + ',' + tz); let ys = 0;
     // the grass weight and the ground height on a coarse grid (2 m in the city's parks, 4 m outside), interpolated per tuft
     const city = Math.abs(x0 + TS / 2) < 570 && Math.abs(z0 + TS / 2) < 570, cs = city ? 2 : 4, n = TS / cs + 1, gw = new Float32Array(n * n), gh = new Float32Array(n * n);
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const x = x0 + i * cs, z = z0 + j * cs, h = terrainH(x, z); gh[j * n + i] = h; gw[j * n + i] = splatAt(x, z, h)[0]; }
@@ -33,7 +41,8 @@ class GrassField {
       const x = x0 + gx + _hh(ix, iz) * step, z = z0 + gz + _hh(iz + 7, ix - 3) * step, u = (x - x0) / cs, v = (z - z0) / cs;
       if (at(gw, u, v) < 0.55) continue; const h = terrainH(x, z); if (h < W.waterLevelAt(x, z) + 0.3) continue;
       const i = Math.min(n - 2, Math.floor(u)), j = Math.min(n - 2, Math.floor(v)), sx = (gh[j * n + i + 1] - gh[j * n + i]) / cs, sz = (gh[(j + 1) * n + i] - gh[j * n + i]) / cs; if (sx * sx + sz * sz > 0.8) continue;
-      if (typeof roadAt === 'function' && roadAt(x, z)[0] < 4.2) continue;
+      if (typeof roadAt === 'function' && roadAt(x, z)[0] < 5.0) continue;
+      if (pv && pv.some(q => segInfo(x, z, q[0], q[1], q[2], q[3])[0] < q[4])) continue;          /* never on a street */
       if (W.groundAt(x, z, h + 2.2, 0, this.tmp).y > h + 0.08) continue;          /* anything on top, even a 15 cm sidewalk */
       const k = _hh(iz * 3 + 1, ix * 5 + 2); list.push(M4.trs([x, h - 0.03, z], k * TAU * 9, 0.8 + k * 0.5)); ys += h; }
     for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(_hh(tx * 131 + i, tz * 71 - i) * (i + 1)); const t = list[i]; list[i] = list[j]; list[j] = t; }   // shuffled: drawing the first n thins it evenly

@@ -25,6 +25,8 @@ const SET_ROWS = [
   ['ao', 'Ambient occlusion', 'bool', null, null, null, null, 'Soft contact shadows in corners and under things.'],
   ['shafts', 'Sun rays', 'bool', null, null, null, null, 'Light shafts when looking towards the sun.'],
   ['bloom', 'Bloom', 'bool', null, null, null, null, 'The glow round neon, lamps and the sun.'],
+  ['speedfx', 'Speed blur', 'bool', null, null, null, null, 'The edges of the screen blur when you go fast.'],
+  ['adapt', 'Eye adaptation', 'bool', null, null, null, null, 'The picture adjusts to bright and dark places, like your eyes do.'],
   ['World'],
   ['view', 'Draw distance', 'range', 0.4, 1.5, 0.05, v => Math.round(v * 100) + '%', 'How far away buildings, trees and props are still drawn.'],
   ['foliage', 'Foliage density', 'range', 0.25, 1, 0.05, v => Math.round(v * 100) + '%', 'How many bushes, flowers, ferns, reeds and rocks are drawn.'],
@@ -32,12 +34,17 @@ const SET_ROWS = [
   ['traffic', 'Traffic', 'range', 0, 1.5, 0.05, v => Math.round(v * 100) + '%', 'How many cars drive round the city.'],
   ['peds', 'Pedestrians', 'range', 0, 1.5, 0.05, v => Math.round(v * 100) + '%', 'How many people walk the streets.'],
   ['fur', 'Fur detail', 'range', 0.3, 1, 0.05, v => Math.round(v * 100) + '%', "Layers in the monkey's fur up close."],
+  ['Sound'],
+  ['vol', 'Volume', 'range', 0, 1, 0.05, v => Math.round(v * 100) + '%', 'Everything together.'],
+  ['music', 'Music', 'range', 0, 1.5, 0.05, v => Math.round(v * 100) + '%', 'The score: calm while you explore, faster when Animal Control is after you. The car radio has its own stations.'],
+  ['amb', 'Ambience', 'range', 0, 1.5, 0.05, v => Math.round(v * 100) + '%', 'The world around you: traffic, birds, crickets, surf, wind and rain.'],
 ];
 class Settings {
   constructor(g) {
     this.g = g; let saved = null; try { saved = JSON.parse(localStorage.getItem('ps-settings') || 'null'); } catch (e) { }
     if (saved && saved.v) { this.preset = saved.preset || 'custom'; this.v = Object.assign({}, SET_PRESETS.high, { fpsShow: false }, saved.v); this.detected = saved.detected; }
     else { const d = this.detect(); this.detected = d; this.preset = d.preset; this.v = Object.assign({ fpsShow: false }, SET_PRESETS[d.preset]); this.firstRun = true; }
+    if (this.v.speedfx == null) this.v.speedfx = true; if (this.v.adapt == null) this.v.adapt = true; if (this.v.vol == null) this.v.vol = 0.7; if (this.v.music == null) this.v.music = 1; if (this.v.amb == null) this.v.amb = 1;
     this.fpsEl = null; this.lastDraw = 0; this.dynScale = 1; this.dynAcc = 0; this.dynN = 0; this.dynT = 0;
   }
   // how strong is this computer? the graphics chip's name, memory, cores and screen size decide the starting preset
@@ -61,6 +68,8 @@ class Settings {
   apply(heavy) {
     const g = this.g, R = g.R, v = this.v;
     g.quality = v.scale; if (heavy) { g.autoLevel = 0; this.dynScale = 1; g.resize(); }
+    const A = g.audio; if (A) { A.setVolume(v.vol ?? 0.7); A.musicVol = v.music ?? 1; A.ambVol = v.amb ?? 1; if (A.scape) A.scape.outBus.gain.value = 1.6 * A.ambVol; }
+    R.adaptOn = v.adapt !== false;
     R.msaaUser = v.msaa; R.setMSAA(v.msaa); R.aoOn = v.ao; R.shaftsOn = v.shafts; R.bloomOn = v.bloom; R.shadowsOn = v.shadows > 0; R.shadowFar = v.shadows > 1;
     if (R.setShadowRes && heavy) R.setShadowRes(v.shadowRes);
     g.userAO = v.ao; g.userShafts = v.shafts;
